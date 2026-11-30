@@ -56,23 +56,23 @@ plataforma no guarda tramas rechazadas en las series (van a cuarentena, que sí 
 ### 2.1 Una flota: cuánto ocupa y cuánto procesa (medido el 24/10/2026)
 
 Las cuentas salen de tres mediciones, no de supuestos: **180 B por lectura** (arriba), **≈ 610 B por trama cruda**
-guardada (tabla `trama`, con sus tres índices: 1 440 tramas SenML del nodo propio ocupan 884 736 B; se retienen 30 días,
+guardada (tabla `trama`, con sus tres índices: 1 440 tramas SenML del nodo propio ocupan 884 736 B; se retienen 3 650 días por omisión desde el 30/11/2026, antes 30,
 `RETENCION_TRAMA_DIAS`) y el procesamiento de `docs/16 §10`: **sin pérdida hasta 409 tramas por segundo, de 2 lecturas cada una (≈ 818 lecturas/s)**, en el equipo de desarrollo, con
 los techos de `docs/10 §6` (la base usa su núcleo entero: el límite es la CPU de la base, no la memoria), y 324 MiB de memoria
 sumada en pico en la corrida de carga; hasta 402 MiB con dos inicios de sesión simultáneos (`docs/16 §59`). En reposo, con un nodo, la pila completa usaba 193 MiB (`docker stats`, 24/10, en reposo).
 
 Fórmulas: lecturas por día = canales × 86 400 / intervalo; tramas por segundo = nodos / intervalo; disco por año = lecturas
-por día × 365 × 180 B; tramas retenidas = nodos × (86 400 / intervalo) × 30 × 610 B (fijo, no crece).
+por día × 365 × 180 B; tramas crudas por año = nodos × (86 400 / intervalo) × 365 × 610 B (crecen durante los 3 650 días de `RETENCION_TRAMA_DIAS`; con el plazo de 30 días que rigió hasta el 30/11/2026 eran un monto fijo, la doceava parte de esa cifra).
 
-| Flota (cada nodo con 6 canales) | Intervalo | Tramas/s | Lecturas por día | Disco de mediciones por año | Tramas retenidas (30 días) |
+| Flota (cada nodo con 6 canales) | Intervalo | Tramas/s | Lecturas por día | Disco de mediciones por año | Tramas crudas por año |
 |---|---|---|---|---|---|
-| 1 nodo (el propio, `docs/17`) | 60 s | 0,017 | 8 640 | 0,57 GB | 26 MB |
-| 100 nodos (un sector) | 60 s | 1,7 | 864 000 | 57 GB | 2,6 GB |
-| 100 nodos | 300 s | 0,33 | 172 800 | 11 GB | 0,5 GB |
-| 1 000 nodos (diez sectores de 100) | 60 s | 16,7 | 8,6 millones | 568 GB | 26 GB |
-| 1 000 nodos | 300 s | 3,3 | 1,7 millones | 114 GB | 5,3 GB |
+| 1 nodo (el propio, `docs/17`) | 60 s | 0,017 | 8 640 | 0,57 GB | 0,32 GB |
+| 100 nodos (un sector) | 60 s | 1,7 | 864 000 | 57 GB | 32 GB |
+| 100 nodos | 300 s | 0,33 | 172 800 | 11 GB | 6,4 GB |
+| 1 000 nodos (diez sectores de 100) | 60 s | 16,7 | 8,6 millones | 568 GB | 321 GB |
+| 1 000 nodos | 300 s | 3,3 | 1,7 millones | 114 GB | 64 GB |
 
-Con un disco de 40 GB (el del servidor de referencia, §3): 100 nodos cada 5 min suman ≈ 11,5 GB por año (mediciones más tramas retenidas), es decir ≈ 3,5 años; ≈ 3 años contando sistema, imágenes, cuarentena y registros (≤ 200 MB, §1). Es la cifra de la presentación.
+Con un disco de 40 GB (el del servidor de referencia, §3): 100 nodos cada 5 min suman ≈ 17,8 GB por año (11,4 de mediciones más 6,4 de tramas crudas), es decir ≈ 2,2 años; ≈ 2 años contando sistema, imágenes, cuarentena y registros (≤ 200 MB, §1). Es la cifra de la presentación. Conservar la trama cruda cuesta ese disco (con el plazo de 30 días eran ≈ 3,5 años): quien tenga poco disco define `RETENCION_TRAMA_DIAS` y renuncia a rellenar más atrás de ese plazo (`docs/10 §8.4` punto 73 viii).
 
 **Lo que dice la tabla.** (1) La CPU y la memoria sobran: mil nodos de 6 canales cada minuto son 100 lecturas/s, ≈ 12 % de las ≈ 818 medidas (4 % si se cuenta en tramas, pero cada trama de 6 lecturas pesa más que las de 2 del emulador). (2) El
 que manda es el **disco**, y lo mueve el intervalo: pasar de 60 a 300 s lo divide por cinco; por eso el intervalo se declara
@@ -321,10 +321,10 @@ SELECT coalesce(d.via, 'pasarela') AS titular, count(*) AS por_convertir
 
 La fila `http` es la que importa: cuando llega a cero, la caché de verificaciones y el cupo de la vía HTTP dejan de usarse (`docs/10 §8.4`
 punto 52). En la base de desarrollo cuentan también las credenciales de la semilla completa (`db/semillas/demo-completa.sql`): tienen la
-forma `scrypt$…` pero no verifican nada (no existe secreto), así que nunca se convierten; una rotación desde la ficha las reemplaza.
+forma `scrypt$…` pero no verifican nada (no existe secreto), así que nunca se convierten; una rotación (en «Configurar» del dispositivo, sección «Credencial y baja») las reemplaza.
 
 ## 8. Pendiente
 
 - [ ] Recotizar en la calculadora de cada proveedor la semana previa a contratar; registrar fecha.
-- [ ] Vistas materializadas horaria y diaria (Etapa 3; edición Apache). La tarea de retención ya existe (`RetencionService`, 07/10): `trama` y `cuarentena` a 30 días; mediciones sin límite salvo que se configure.
+- [ ] Vistas materializadas horaria y diaria (Etapa 3; edición Apache). La tarea de retención ya existe (`RetencionService`, 07/10): `cuarentena` a 30 días y `trama` a 3 650 (desde el 30/11/2026; antes, 30); mediciones sin límite salvo que se configure.
 - [ ] Medir el consumo real bajo carga en el banco de pruebas (Etapa 4) y contrastar con el plan elegido.

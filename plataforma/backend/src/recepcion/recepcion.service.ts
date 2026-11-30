@@ -82,13 +82,13 @@ interface Canal { id: string; magnitud: string; unidad_canonica: string; rango_m
 //             ▼
 //           [4] convertir a unidad canónica · fijar tiempo · INSERT medicion (hypertable)
 //             │  (rechazos de [3] acumulados → UNA fila de cuarentena con todos los porqués)
-//             │  (si guardó al menos una lectura → INSERT trama cruda, 30 días)
+//             │  (si guardó al menos una lectura, o su único reparo es «canal no declarado» → INSERT trama cruda, RETENCION_TRAMA_DIAS)
 //             │
 //             ▼
 //           [5] umbrales con histéresis → abre/cierra condición "umbral" (AlertasService)
 //             │
 //             ▼
-//           [6] estado_dispositivo.visto_por_ultima_vez = now() · ultimo_fcnt si guardó alguna lectura · cierra "sin_comunicacion"
+//           [6] estado_dispositivo.visto_por_ultima_vez = now() · ultimo_fcnt si la trama dejó huella (lectura o trama cruda) · cierra "sin_comunicacion"
 //               (corre SIEMPRE tras [1], aunque [2] o [3] hayan mandado la trama a cuarentena)
 //               (la APERTURA de "sin_comunicacion" la hace el barrido periódico de SupervisionService)
 @Injectable()
@@ -338,9 +338,11 @@ export class RecepcionService implements OnModuleInit {
     const retiradas: string[] = [];
     let guardadas = 0;
     let duplicadas = 0;
+    // Cuántos de los rechazos son solo «canal no declarado» (docs/10 §8.4 punto 73 viii): la trama se entendió y el equipo no se equivocó.
+    let sinDeclarar = 0;
     for (const l of lecturas) {
       const r = await this.guardarLectura(l, ctx, dispositivo, recibidoEn, adaptador);
-      if (typeof r === 'object') rechazos.push(r.rechazo);
+      if (typeof r === 'object') { rechazos.push(r.rechazo); if (r.sinDeclarar) sinDeclarar++; }
       else if (r === 'duplicada') duplicadas++;
       else if (r === 'retirada') retiradas.push(l.magnitud);
       else guardadas++;
@@ -363,12 +365,18 @@ export class RecepcionService implements OnModuleInit {
     // solo si se intentaron: con ninguna del sensor guardada no se examinan (corrección del 25/11/2026).
     const examinadas = (): number => lecturas.length + (guardadas > 0 ? enlace.length : 0);
     if (rechazos.length) await this.cuarentena(trama, 'invalida', rechazos.join('; '), cuota);
-    // Trama cruda aceptada (migración 09): solo si dejó al menos una lectura nueva. Una reentrega duplicada
+    // Trama cruda aceptada (migración 09): si dejó al menos una lectura nueva (y los dos casos de abajo). Una reentrega duplicada
     // no se vuelve a guardar: su original ya está. Vence a los RETENCION_TRAMA_DIAS (RetencionService).
     // También la que solo trae magnitudes de canales retirados y ningún rechazo (docs/10 §8.4 punto 73 iii y vi; decidido el 27/11/2026): no es
     // inválida, así que no va a cuarentena, pero tampoco se pierde: queda en `trama` para que «volver a ofrecer» con `rellenar` encuentre lo que
     // el equipo siguió enviando, y para que «lo que la trama trae y no se guarda» lo vea y ofrezca volver a ofrecerlo.
-    if (guardadas || (retiradas.length > 0 && rechazos.length === 0 && duplicadas === 0)) {
+    // Y la que el adaptador entendió y cuyo único reparo es que alguna magnitud no tiene canal declarado (punto 73 viii; decidido el
+    // 27/11/2026): sigue yendo a las rechazadas, que es donde se lee el porqué, pero esa tabla tiene cupo por hora y un equipo sin canales
+    // lo agota; la trama cruda queda además aquí, sin cupo, para que declarar la magnitud después con `rellenar` recupere todo lo enviado.
+    // Con una lectura rechazada por otra causa (unidad, rango, hora) no: esa trama sí tiene un error del equipo y va solo a las rechazadas.
+    const soloSinDeclarar = rechazos.length > 0 && sinDeclarar === rechazos.length;
+    const tramaGuardada = guardadas > 0 || (duplicadas === 0 && (soloSinDeclarar || (retiradas.length > 0 && rechazos.length === 0)));
+    if (tramaGuardada) {
       await this.pool.query(
         'INSERT INTO trama (dispositivo_id, recibido_en, topico, payload, adaptador) VALUES ($1, $2, $3, $4, $5)',
         [dispositivo.id, recibidoEn, topico, carga, adaptador?.nombre],
@@ -393,7 +401,7 @@ export class RecepcionService implements OnModuleInit {
          ventana_omitidas = CASE WHEN estado_dispositivo.ventana_inicio = EXCLUDED.ventana_inicio THEN estado_dispositivo.ventana_omitidas + EXCLUDED.ventana_omitidas ELSE EXCLUDED.ventana_omitidas END
        RETURNING visto_por_ultima_vez`,
       [dispositivo.id, ctx.fcnt ?? null, ventanaInicio, examinadas(),
-        cuota.guardadas - antes.cuarentena, sobreTope, cuota.omitidas - antes.omitidas, guardadas + duplicadas + retiradas.length > 0],
+        cuota.guardadas - antes.cuarentena, sobreTope, cuota.omitidas - antes.omitidas, tramaGuardada || duplicadas > 0 || retiradas.length > 0],
     );
     this.eventos.publicar({
       tipo: 'visto', dispositivo_id: dispositivo.id,
@@ -416,9 +424,9 @@ export class RecepcionService implements OnModuleInit {
   // Filtros 3 a 5 para UNA lectura: canal declarado, unidad, rango, INSERT idempotente, evento en vivo y umbral. Devuelve el motivo del
   // rechazo, o si quedó guardada o ya estaba.
   // `'retirada'` (docs/10 §8.4 punto 73 iii): el canal de esa magnitud está retirado; la lectura se omite, sin cuarentena.
-  private async guardarLectura(l: Lectura, ctx: ContextoTrama, dispositivo: Dispositivo, recibidoEn: Date, adaptador: Adaptador | undefined): Promise<{ rechazo: string } | 'guardada' | 'duplicada' | 'retirada'> {
+  private async guardarLectura(l: Lectura, ctx: ContextoTrama, dispositivo: Dispositivo, recibidoEn: Date, adaptador: Adaptador | undefined): Promise<{ rechazo: string; sinDeclarar?: true } | 'guardada' | 'duplicada' | 'retirada'> {
     const canal = await this.buscarCanal(dispositivo.id, l.magnitud);
-    if (!canal) return await this.canalRetirado(dispositivo.id, l.magnitud) ? 'retirada' : { rechazo: `${l.magnitud}: canal no declarado para este dispositivo` };
+    if (!canal) return await this.canalRetirado(dispositivo.id, l.magnitud) ? 'retirada' : { rechazo: `${l.magnitud}: canal no declarado para este dispositivo`, sinDeclarar: true };
     // Unidad, finitud, rango y hora plausible: la misma función que usa el relleno desde las tramas retenidas (validar-lectura.ts).
     const v = validarLectura(l, canal, recibidoEn, adaptador?.origenTiempo);
     if ('rechazo' in v) return v;
@@ -445,7 +453,7 @@ export class RecepcionService implements OnModuleInit {
     } catch (e) {
       // 23503: el canal se borró (DELETE /canales/{id}, un canal sin lecturas) entre buscarCanal y este INSERT. La clave foránea lo impide y la
       // lectura se trata como la de un canal que ya no está declarado (migración 31): rechazo normal, no un error que corte el pipeline.
-      if ((e as { code?: string }).code === '23503') return { rechazo: `${l.magnitud}: canal no declarado para este dispositivo (se borró mientras llegaba la lectura)` };
+      if ((e as { code?: string }).code === '23503') return { rechazo: `${l.magnitud}: canal no declarado para este dispositivo (se borró mientras llegaba la lectura)`, sinDeclarar: true };
       throw e;
     }
     if (r.rowCount === 0) return 'duplicada'; // ya estaba: no se reevalúa el umbral ni se cuenta como nueva
@@ -567,7 +575,7 @@ export class RecepcionService implements OnModuleInit {
         const filas = await q<FilaRetenida>(
           `SELECT payload, topico, recibido_en FROM (
              (SELECT payload, topico, recibido_en FROM trama WHERE dispositivo_id = $1 ORDER BY recibido_en DESC LIMIT $2)
-             UNION ALL
+             UNION -- sin ALL: la trama que está en las dos tablas (docs/10 §8.4 punto 73 viii) cuenta una vez entre las más recientes
              (SELECT payload_crudo, topico, recibido_en FROM cuarentena WHERE dispositivo_id = $1 ORDER BY recibido_en DESC LIMIT $2)) u
             ORDER BY recibido_en DESC LIMIT $2`, [dispositivoId, MAX_TRAMAS_SIN_GUARDAR]);
         const catalogo = await q<{ codigo: string }>('SELECT codigo FROM magnitud');

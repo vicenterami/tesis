@@ -267,7 +267,7 @@ export class SitiosController {
     description:
       `Un archivo por descarga con los tres conjuntos del rango [desde, hasta) de todos los dispositivos del sitio, en cualquier estado, sin datos de personas ` +
       `(versión del formato \`${VERSION_FORMATO}\`): mediciones (\`${COLUMNAS.mediciones.join(', ')}\`), tramas aceptadas con su carga exacta en base64 y su huella ` +
-      `SHA-256 calculada en la base (\`${COLUMNAS.tramas.join(', ')}\`; solo las que siguen guardadas: RETENCION_TRAMA_DIAS, 30 por omisión) y eventos del ciclo ` +
+      `SHA-256 calculada en la base (\`${COLUMNAS.tramas.join(', ')}\`; solo las que siguen guardadas: RETENCION_TRAMA_DIAS, 3650 por omisión) y eventos del ciclo ` +
       `de vida (\`${COLUMNAS.eventos.join(', ')}\`), ordenados por dispositivo, magnitud y tiempo. \`csv\` (por omisión): un .zip con mediciones.csv, tramas.csv, ` +
       'eventos.csv (coma, punto decimal, UTF-8, CRLF; apóstrofo reversible contra fórmulas) y LEEME.txt con los conteos al final; un CSV que pasaría de 1 GiB sigue en ' +
       '`mediciones-2.csv`. `xlsx`: un libro con las hojas «Acerca de» (primera pestaña), «Mediciones», «Tramas» y «Eventos», la primera fila fija, una columna ' +

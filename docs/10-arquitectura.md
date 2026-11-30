@@ -544,7 +544,7 @@ cliente ──HTTP──► Express ⊂ NestJS ──► servicio ──► pg �
 - **La ficha `GET /dispositivos/{id}`** trae además `intervalo_observado_s` (22/10/2026, `docs/19 §4`, incremento 1): la mediana, en
   segundos enteros, de las diferencias entre los `recibido_en` de las últimas 20 filas de `trama` del dispositivo (por su índice
   `(dispositivo_id, recibido_en DESC)`), calculada por una subconsulta de la misma consulta (sin una ida más a la base); nulo con menos
-  de 3 instantes o si no quedan tramas retenidas (`RETENCION_TRAMA_DIAS`, 30 días por defecto). Informa; la alarma de silencio usa solo el intervalo esperado (§4.1 y §4.3).
+  de 3 instantes o si no quedan tramas retenidas (`RETENCION_TRAMA_DIAS`, 3 650 días por defecto). Informa; la alarma de silencio usa solo el intervalo esperado (§4.1 y §4.3).
   Por canal trae también `actualizado_en`, con microsegundos, que se devuelve tal cual en **`PATCH /canales/{id}`** (calibración con bloqueo optimista, clave de administrador; §8.4 punto 51).
 - **El histórico `GET /canales/{id}/historico` tiene tope de cubos** (22/10/2026, `docs/19 §4`, incremento 2, punto 4): si la ventana
   dividida por el intervalo da más de 5 000 cubos, responde 400 **antes de consultar** (`consulta/validacion.ts`, `exigirTopeCubos`); un año
@@ -990,9 +990,9 @@ del fabricante de la pasarela (137 afirmaciones, en un registro del autor que no
    (`docs/16 §3–4`): misma tasa (59,7 tramas/s), pico 81, p95 1 ms; la prueba de carrera «una sola trama cruda» pasó. Con QoS 1 y sesión persistente,
    un mensaje no confirmado se reentrega al volver; el índice único `(canal, instante)` evita duplicarlo. Esto
    habilita lotes transaccionales si la carga lo exige (se mide con el emulador, TT-28).
-5. **Trama cruda aceptada, con retención corta.** Además de la cuarentena, se guarda la trama original de
+5. **Trama cruda aceptada, con retención propia.** Además de la cuarentena, se guarda la trama original de
    cada mensaje aceptado (tabla `trama`, `docs/08 §8`) con retención configurable (variable de entorno,
-   30 días por defecto) para auditoría y re-decodificación si un adaptador tuvo un error.
+   30 días por defecto; 3 650 desde el 30/11/2026, §8.4 punto 73 viii) para auditoría y re-decodificación si un adaptador tuvo un error.
 6. **Vista pública de solo lectura por enlace, no un tercer rol.** Lo que pide el entrevistado (dashboard
    simplificado para estudiantes, sin datos crudos) se resuelve con un dashboard publicable: enlace con
    token, solo lectura, con las magnitudes, la ventana y las zonas que elige el administrador; la agregación es solo el promedio. Es el patrón de los referentes
@@ -1031,7 +1031,7 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
 11. **Base de datos: edición Apache 2.0 de TimescaleDB** (`timescale/timescaledb:2.24.0-pg16-oss`; desde el 08/10/2026, `2.30.2-pg16-oss` con parches de seguridad: `docs/16 §12`; desde el 13/11/2026, sin la copia de PostgreSQL y de Python que arrastraba el paquete de PL/Python —el servidor que corre y sus herramientas son los compilados en `/usr/local`— y sin PL/Python; desde el 20/11/2026, `2.32.1-pg16-oss`, la primera con el servidor PostgreSQL 16.16: cierra el riesgo aceptado transitorio de `docs/11 §4`, `docs/16 §92`). Probado con el
     esquema real: fallan solo la compresión y su política, `add_retention_policy` y los agregados continuos; todo lo
     que el sistema usa (hypertable, `time_bucket` con zona, `drop_chunks`) funciona. Se quitan las líneas de
-    compresión del esquema, la retención de `medicion` (2 años; **corregido por el punto 19: no vence por defecto**), `trama` y `cuarentena` (30 días) la ejecuta una
+    compresión del esquema, la retención de `medicion` (2 años; **corregido por el punto 19: no vence por defecto**), `trama` y `cuarentena` (30 días; la de `trama`, 3 650 desde el punto 73 viii) la ejecuta una
     tarea programada del backend con `drop_chunks`, y los agregados se materializan por tarea. En desarrollo se
     recrea el volumen (datos de demo); no hay datos reales que migrar. RNF-15 vuelve a cumplirse literalmente
     (`docs/02`, `docs/14 §2`).
@@ -1071,7 +1071,7 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
     retención del sistema es la tarea del backend (`RetencionService`); `drop_chunks` es una función y no
     necesita el programador.
 19. **Limpieza programada** (nombre para el usuario desde el 14/10/2026; en el código y en la base se llama «retención»). Cada 24 h el
-    backend borra los fragmentos vencidos: tramas crudas y cuarentena a los 30 días, métricas del broker a los 90, y las mediciones
+    backend borra los fragmentos vencidos: cuarentena a los 30 días, tramas crudas a los 3 650 (diez años; punto 73 viii), métricas del broker a los 90, y las mediciones
     nunca, salvo que se configure (decisión del 07/10, abajo). **Cómo se cambia:** una línea en el `.env`
     (`RETENCION_TRAMA_DIAS`, `RETENCION_CUARENTENA_DIAS`, `RETENCION_METRICA_BROKER_DIAS`, `RETENCION_MEDICION_DIAS`) y reiniciar el
     backend; el compose la pasa sola desde el 14/10. Una pantalla para el administrador queda para la Etapa 4, con la sesión.
@@ -2101,7 +2101,7 @@ entra. Lo que aquí se marca «a fijar al implementar» es un detalle que el dis
     (i) **`GET /dispositivos/{id}/sin-guardar`** (acción `escribir`: lee cargas crudas, que no son públicas, punto 6; 404 si es de otro
     sitio). **Decisión: no se guarda nada nuevo.** Las claves que el pipeline ignora hoy solo se cuentan en la línea de registro (punto 47),
     y guardarlas exigía una tabla por equipo, su retención y sus permisos. En su lugar, en cada petición se releen las **20 tramas más
-    recientes** del equipo entre `trama` (las aceptadas, 30 días) y `cuarentena` (las rechazadas, con su cuota por hora), con el adaptador de
+    recientes** del equipo entre `trama` (las aceptadas, mientras dure su retención) y `cuarentena` (las rechazadas, con su cuota por hora), con el adaptador de
     su formato declarado y la receta y los alias vigentes, igual que en la recepción pero sin escribir nada: lo que lee el adaptador y el
     equipo no tiene como canal (una magnitud del catálogo sin canal, con su valor), las claves fuera del mapa (sin magnitud en el catálogo) y,
     en LoRaWAN, la señal del enlace (`rssi`, `snr`) si el equipo no la guarda. Por clave: la más reciente, con su último valor **numérico**
@@ -2169,12 +2169,30 @@ entra. Lo que aquí se marca «a fijar al implementar» es un detalle que el dis
     se detiene con 409 (corregido el 29/11/2026). (vii) **Límite declarado:** solo
     alcanza lo que la retención de tramas conserva (y un equipo con más tramas en un mismo milisegundo que el tope de una petición no
     avanzaría al continuar: el relleno lo declara incompleto); por eso la ficha y el tablero avisan antes lo que un equipo trae y no guarda.
-    (viii) **La retención de la trama cruda puede quedar sin límite** (decidido el 27/11/2026, por construir): hoy `RETENCION_TRAMA_DIAS`
-    exige un número de días (30 por omisión, mínimo 7, punto 11); pasará a admitir «sin límite», como las mediciones (punto 19), para la
-    instalación que prefiere disco a perder lo que nadie declaró a tiempo. El valor por omisión no cambia: una instalación con muchos
-    equipos y poco disco sigue con su plazo. Con dos nodos que envían cada 18 s son unas 9 600 tramas diarias, cerca de 2 MB al día si cada fila
-    pesa unos 200 bytes (estimación: se medirá al construirlo). Lo que no entra a la tabla de tramas sigue igual: la trama repetida se descarta, y la
-    que no dejó ninguna lectura guardada va a las rechazadas, con su plazo y su cuota propios (el relleno lee las dos tablas).
+    (viii) **La trama cruda de un equipo registrado se conserva diez años por omisión** (decidido el 27/11/2026 y precisado el
+    30/11/2026; construido ese día): `RETENCION_TRAMA_DIAS` pasa de 30 a 3 650 días por omisión (mínimo 7, punto 11). El principio es que
+    nada de lo que llega de un equipo registrado se pierde porque alguien no lo declaró a tiempo; acortar el plazo es una decisión que
+    toma quien instala con poco disco, no un valor que se hereda sin saberlo. Sigue siendo un número de días y no un valor «sin
+    límite»: el tablero y la exportación del sitio calculan con él y lo dicen en sus textos. Las rechazadas conservan sus 30 días y su
+    cuota, porque ahí cae también lo que envía quien no está registrado. Con dos nodos que envían cada 18 s son unas 9 600 tramas diarias,
+    unos 6 MB al día con los ≈ 610 B por trama medidos con sus índices (`docs/14 §2.1`). Límite declarado: en una instalación que ya corría con
+    el plazo anterior, lo que ya venció no vuelve; el plazo nuevo rige para lo que todavía está guardado. **Lo que cuesta y lo que no
+    cubre:** (a) disco: la trama cruda deja de ser un monto fijo y crece cada año (100 nodos cada 5 min, ≈ 6,4 GB al año sobre los ≈ 11
+    de mediciones; `docs/14 §2.1`); (b) el peor caso es un equipo registrado y comprometido que envía tramas grandes dentro de su
+    presupuesto de lecturas por hora: ese presupuesto cuenta lecturas, no bytes, y con el plazo largo lo que deja no vence pronto; hoy no
+    hay alerta de disco en el sistema: es un riesgo declarado, no cubierto; (c) una reentrega del broker
+    tras un corte entre guardar la trama y anotar el estado del equipo deja dos filas de la misma trama cuando ninguna de sus lecturas
+    se guardó (con lecturas guardadas, la unicidad de la medición lo impide); (d) la trama que está en las dos tablas cuenta como
+    recibida y también como rechazada en el tablero, y sale en la exportación entre las tramas guardadas; «lo que la trama trae y no
+    se guarda» la cuenta una sola vez. **La trama que el equipo
+    envió bien y nadie declaró también se guarda cruda** (decidido el 27/11/2026, construido el 30/11/2026): si el adaptador la entendió,
+    cabe en el presupuesto de la hora y su único reparo es que alguna magnitud no tiene canal declarado, queda en la tabla de tramas además
+    de su fila entre las rechazadas, que es donde se lee el porqué. Antes iba solo a las rechazadas, que tienen cuota por hora: un equipo sin
+    canales la agotaba y lo que seguía enviando se perdía. Ahora declarar la magnitud más tarde y rellenar recupera todo lo enviado
+    (el relleno lee las dos tablas y revisa cada trama una sola vez), y esa trama avanza el contador de trama del nodo como cualquier
+    otra guardada. Lo que no entra a la tabla de tramas sigue igual: la trama repetida se descarta; la que trae una lectura rechazada
+    por otra causa (unidad, rango, hora) va solo a las rechazadas, con su plazo y su cuota propios; y la que supera el presupuesto de
+    lecturas de la hora se rechaza entera: ese exceso es el único límite declarado para un equipo registrado que envía bien.
 
 
 ## 9. Crecimiento, resiliencia y respaldo (aprobado el 06/10/2026)

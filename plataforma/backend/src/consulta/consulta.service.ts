@@ -16,8 +16,8 @@ import { Cursor, FiltroInventario, SQL_EN_LINEA, SQL_ESPERA_HASTA, SQL_ESTADO_VI
 // sin ella Postgres emite '+00:00' y la API mezclaría dos formatos.
 // Intervalo observado (docs/19 §4, incremento 1, punto 3): la mediana, en segundos enteros, de las diferencias entre los
 // instantes de recepción (`trama.recibido_en` truncado al segundo, distintos) de las últimas 20 tramas del dispositivo; nulo con
-// menos de 3 instantes (menos de 2 diferencias). Sobre `trama` (una fila por mensaje con al menos una lectura guardada) y su índice
-// (dispositivo_id, recibido_en DESC): lee 20 filas, no el historial. La trama vence a los 30 días (RETENCION_TRAMA_DIAS): un
+// menos de 3 instantes (menos de 2 diferencias). Sobre `trama` (una fila por mensaje con al menos una lectura guardada, o entendido y sin canal para lo que trae: docs/10 §8.4 punto 73 viii) y su índice
+// (dispositivo_id, recibido_en DESC): lee 20 filas, no el historial. La trama vence a los RETENCION_TRAMA_DIAS (3650 por omisión): un
 // dispositivo callado desde antes da nulo. Informa, no decide: la alarma de silencio sigue usando el intervalo esperado.
 // Va como subconsulta de la ficha: ninguna ida más a la base por petición.
 export const SQL_INTERVALO_OBSERVADO = `(

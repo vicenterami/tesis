@@ -181,8 +181,8 @@ describe('entregasDelResumen', () => {
 });
 
 describe('diasRetencionTrama: la misma fila de límites que RetencionService', () => {
-  it('ausente → 30; un entero ≥ 7 → ese; vacío, menor que 7 o no entero → error (antes, 30 en silencio)', () => {
-    expect(diasRetencionTrama(undefined)).toBe(30);
+  it('ausente → 3650; un entero ≥ 7 → ese; vacío, menor que 7 o no entero → error (antes, 30 en silencio)', () => {
+    expect(diasRetencionTrama(undefined)).toBe(3650);
     expect(diasRetencionTrama('45')).toBe(45);
     for (const malo of ['', '3', 'treinta', '7.5']) expect(() => diasRetencionTrama(malo)).toThrow(/RETENCION_TRAMA_DIAS/);
   });

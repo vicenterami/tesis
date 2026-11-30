@@ -9,7 +9,7 @@ describe('RetencionService', () => {
 
   it('variable ausente → valor por defecto (mediciones: sin límite); presente y válida → ese valor', () => {
     expect(leerEntero(undefined, medicion)).toBeNull();
-    expect(leerEntero(undefined, PLAZOS.find((p) => p.tabla === 'trama')!)).toBe(30);
+    expect(leerEntero(undefined, PLAZOS.find((p) => p.tabla === 'trama')!)).toBe(3650);
     expect(leerEntero('365', medicion)).toBe(365);
   });
 
@@ -46,7 +46,7 @@ describe('RetencionService', () => {
     const { servicio, query, release, consultas, registrar } = armar();
     await servicio.corridaSegura();
     expect(query.mock.calls.filter(([sql]) => String(sql).includes('drop_chunks')).map(([, p]) => p)).toEqual([
-      ['trama', 30], ['cuarentena', 30], ['metrica_broker', 90], ['acceso', 90],
+      ['trama', 3650], ['cuarentena', 30], ['metrica_broker', 90], ['acceso', 90],
     ]);
     expect(consultas.filter((c) => c.includes('lock_timeout'))).toHaveLength(4);
     expect(release).toHaveBeenCalledTimes(4);
@@ -61,7 +61,7 @@ describe('RetencionService', () => {
     const [sql, params] = registrar.mock.calls[3];
     expect(sql).toContain("'retencion'");
     expect(params?.[0]).toMatchObject({
-      plazos_dias: { medicion: null, trama: 30, cuarentena: 30, acceso: 90 },
+      plazos_dias: { medicion: null, trama: 3650, cuarentena: 30, acceso: 90 },
       fragmentos_borrados: { medicion: 'sin_limite', trama: 2, cuarentena: 0, acceso: 0, sesiones: 3, accesos_publicos: 5, enlaces_anonimizados: 2 },
       fallos: 0,
     });
@@ -71,7 +71,7 @@ describe('RetencionService', () => {
     const { servicio, query, consultas, release } = armar(undefined, { RETENCION_MEDICION_DIAS: '730' });
     await servicio.corridaSegura();
     expect(query.mock.calls.filter(([sql]) => String(sql).includes('drop_chunks')).map(([, p]) => p)).toEqual([
-      ['medicion', 730], ['trama', 30], ['cuarentena', 30], ['metrica_broker', 90], ['acceso', 90],
+      ['medicion', 730], ['trama', 3650], ['cuarentena', 30], ['metrica_broker', 90], ['acceso', 90],
     ]);
     expect(consultas.filter((c) => c.includes('lock_timeout'))).toHaveLength(5);
     expect(release).toHaveBeenCalledTimes(5);

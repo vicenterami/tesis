@@ -99,11 +99,11 @@ describe('RecepcionService: lectura de un canal retirado', () => {
     expect(c[0].detalle).toBe('presion: canal no declarado para este dispositivo');
     expect(sentencias(consultas, 'INSERT INTO medicion')).toHaveLength(1);
   });
-  it('retirada y un rechazo, sin nada guardado: la cuarentena es por el rechazo, y la trama cruda no se duplica en `trama`', async () => {
+  it('retirada y una magnitud sin declarar, sin nada guardado: la cuarentena es por la no declarada, y la trama cruda queda también en `trama` (punto 73 viii)', async () => {
     const { servicio, consultas } = armar();
     await servicio.procesar(TOPICO, pack(HUM, PRES));
     expect(cuarentenas(consultas).map((x) => x.detalle)).toEqual(['presion: canal no declarado para este dispositivo']);
-    expect(sentencias(consultas, 'INSERT INTO trama')).toHaveLength(0);
+    expect(sentencias(consultas, 'INSERT INTO trama')).toHaveLength(1);
   });
   it('la búsqueda del canal y las magnitudes declaradas excluyen los retirados; el conteo de canales del presupuesto NO (retirar no achica el tope)', async () => {
     const { servicio, consultas } = armar();

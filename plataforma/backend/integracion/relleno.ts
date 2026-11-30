@@ -169,12 +169,12 @@ async function principal() {
     const cuar = await q('SELECT motivo, left(detalle, 80) AS detalle, count(*)::int AS n FROM cuarentena WHERE dispositivo_id = $1 GROUP BY 1, 2', [d]);
     const mixtasEnAmbas = await cuenta(`SELECT count(*) AS n FROM trama t WHERE t.dispositivo_id = $1 AND EXISTS (SELECT 1 FROM cuarentena c WHERE c.dispositivo_id = t.dispositivo_id AND c.recibido_en = t.recibido_en)`, [d]);
     console.log(`INFO  d) evidencia: ${ND_MIXTAS} tramas con temperatura declarada + humedad NO declarada y ${ND_SOLO} solo con humedad → trama: ${nTrama} fila(s); cuarentena: ${JSON.stringify(cuar.rows)}; tramas que están también en cuarentena (mismo recibido_en): ${mixtasEnAmbas}`);
-    comprobar(nTrama === ND_MIXTAS && mixtasEnAmbas === ND_MIXTAS && cuar.rows.reduce((s, x) => s + (x.n as number), 0) === ND_MIXTAS + ND_SOLO,
-      `d) hoy, la trama con una magnitud declarada y otra no entra a trama (por la declarada) Y a cuarentena «invalida» (por la otra); la que solo trae la no declarada, solo a cuarentena`);
+    comprobar(nTrama === ND_MIXTAS + ND_SOLO && mixtasEnAmbas === ND_MIXTAS + ND_SOLO && cuar.rows.reduce((s, x) => s + (x.n as number), 0) === ND_MIXTAS + ND_SOLO,
+      `d) la trama con una magnitud declarada y otra no entra a trama (por la declarada) Y a cuarentena «invalida» (por la otra); la que solo trae la no declarada, también a las dos (docs/10 §8.4 punto 73 viii)`);
     r = await rellenar(operador, d, { magnitud: 'humedad', rellenar: true });
     const rd = rel(r);
     comprobar(r.estado === 200 && rd?.rellenadas === ND_MIXTAS + ND_SOLO && await mediciones(d, 'humedad') === ND_MIXTAS + ND_SOLO,
-      `d) agregar humedad con relleno recupera las ${ND_MIXTAS} lecturas de las tramas mixtas y las ${ND_SOLO} de cuarentena (${ND_MIXTAS + ND_SOLO} en total, sin duplicar la mixta que está en las dos tablas)`, JSON.stringify(r.cuerpo));
+      `d) agregar humedad con relleno recupera las ${ND_MIXTAS} lecturas de las tramas mixtas y las ${ND_SOLO} de las que solo traían humedad (${ND_MIXTAS + ND_SOLO} en total, sin duplicar las que están en las dos tablas)`, JSON.stringify(r.cuerpo));
     comprobar(rd?.revisadas === ND_MIXTAS + ND_SOLO, `d) revisadas cuenta cada trama una vez (${ND_MIXTAS + ND_SOLO}), no dos veces la que está en trama y en cuarentena`, JSON.stringify(rd));
     const valoresD = (await q(`SELECT string_agg(m.valor::text, ',' ORDER BY m.valor) AS s FROM medicion m JOIN canal c ON c.id = m.canal_id WHERE c.dispositivo_id = $1 AND c.magnitud_codigo = 'humedad'`, [d])).rows[0].s;
     comprobar(valoresD === '40,41,42,43,60,61,62', 'd) los valores recuperados son los de las tramas (40–43 y 60–62)', String(valoresD));

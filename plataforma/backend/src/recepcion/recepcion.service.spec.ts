@@ -140,6 +140,25 @@ describe('RecepcionService: filtro 6 (supervisar) corre siempre tras autenticar'
     expect(evaluar).not.toHaveBeenCalled();
   });
 
+  // docs/10 §8.4 punto 73 (viii): la trama entendida cuyo único reparo es «canal no declarado» queda además cruda en `trama`.
+  it('filtro 3: la trama con solo magnitudes sin canal declarado se guarda cruda en `trama` además de la fila de cuarentena', async () => {
+    const { servicio, query } = armar({ id: 'd1', estado: 'activo' });
+    await servicio.procesar('sitio/uct/dispositivo/dev-0001/presion', Buffer.from('1013'));
+    expect(cuarentenas(query)).toEqual(['invalida']);
+    const guardadas = query.mock.calls.filter(([sql]) => String(sql).startsWith('INSERT INTO trama'));
+    expect(guardadas).toHaveLength(1);
+    expect((guardadas[0][1] as unknown[])[0]).toBe('d1');
+    expect((guardadas[0][1] as unknown[])[3]).toEqual(Buffer.from('1013'));
+  });
+
+  it('filtro 3: con el cupo de cuarentena de la hora lleno, esa trama no deja fila de cuarentena pero sí queda cruda en `trama`', async () => {
+    const { servicio, query } = armar({ id: 'd1', estado: 'activo', ventana_inicio: new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000), ventana_cuarentena: 2 },
+      false, undefined, null, { TOPE_CUARENTENA_HORA: '2' });
+    await servicio.procesar('sitio/uct/dispositivo/dev-0001/presion', Buffer.from('1013'));
+    expect(cuarentenas(query)).toEqual([]);
+    expect(query.mock.calls.filter(([sql]) => String(sql).startsWith('INSERT INTO trama'))).toHaveLength(1);
+  });
+
   it('filtro 3: unidad no convertible a la canónica → cuarentena "invalida"', async () => {
     const { servicio, query, evaluar } = armar({ id: 'd1', estado: 'activo' });
     await servicio.procesar(TOPICO, Buffer.from('{"v":300,"u":"furlongs"}'));
@@ -181,7 +200,7 @@ describe('RecepcionService: filtro 6 (supervisar) corre siempre tras autenticar'
     expect(filas[0].detalle).toBe('temperatura: 500 Cel fuera del rango físico [-40, 85]; presion: canal no declarado para este dispositivo');
     expect(filas[0].dispositivoId).toBe('d1');
     expect(filas[0].recibidoEn).toBeInstanceOf(Date);
-    expect(tramas(query)).toHaveLength(0); // nada se guardó: no hay trama aceptada
+    expect(tramas(query)).toHaveLength(0); // una lectura fuera de rango es un error del equipo: la trama va solo a las rechazadas (punto 73 viii)
   });
 
   it('no registrado → sin dispositivo_id; dado de baja → identificado y con la pista de revocar la credencial', async () => {

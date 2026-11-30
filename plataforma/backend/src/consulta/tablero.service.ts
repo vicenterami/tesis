@@ -20,7 +20,7 @@ import { PLAZOS, leerEntero } from '../retencion/retencion.service.js';
 // la consulta; el alcance por sitio lo resuelve el controlador (permitir) y, en las listas, va en el WHERE (punto 36).
 
 // Retención de `trama` (RETENCION_TRAMA_DIAS): antes de ese horizonte no hay con qué contar la entrega. La misma fila de límites y la misma
-// lectura que RetencionService (por defecto 30, mínimo 7, y un valor inválido es error, no un 30 en silencio: el arranque ya lo rechazó).
+// lectura que RetencionService (por defecto 3650, mínimo 7, y un valor inválido es error, no un 30 en silencio: el arranque ya lo rechazó).
 const PLAZO_TRAMA = PLAZOS.find((p) => p.tabla === 'trama');
 export function diasRetencionTrama(valor = process.env.RETENCION_TRAMA_DIAS): number {
   if (PLAZO_TRAMA === undefined || PLAZO_TRAMA.porDefecto === null) throw new Error('falta el plazo de retención de trama en PLAZOS');
