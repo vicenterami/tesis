@@ -34,10 +34,13 @@
   $effect(() => {
     if (!visible) return;
     const alTeclear = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape') descartada = true;
+      if (e.key !== 'Escape') return;
+      descartada = true;
+      e.preventDefault(); // este Escape ya se usó: quien escucha después (el menú de la cuenta) no se cierra con la misma tecla
     };
-    document.addEventListener('keydown', alTeclear);
-    return () => document.removeEventListener('keydown', alTeclear);
+    // En captura: corre antes que los que escuchan en el documento en la fase de burbuja.
+    document.addEventListener('keydown', alTeclear, true);
+    return () => document.removeEventListener('keydown', alTeclear, true);
   });
   $effect(() => () => {
     if (salida !== null) clearTimeout(salida);

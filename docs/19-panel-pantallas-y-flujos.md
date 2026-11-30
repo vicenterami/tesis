@@ -244,9 +244,10 @@ persona lo encuentra:
    no obligatoria, se abre desde «Cambiar la clave» en la cabecera.
    **Ver lo que se escribe (27/11/2026).** Todo campo donde la persona teclea una clave (el de «Entrar», los tres de esta pantalla y el
    de «Darme de baja») es el mismo componente (`CampoClave.svelte`) y lleva al lado «Mostrar», con el icono del ojo y su texto (la regla
-   de `§6`: ningún botón solo con icono), que pasa a «Ocultar» con el ojo tachado y `aria-pressed`. Nace oculto; mostrar es por campo, no
+   de `§6`: ningún botón solo con icono), que pasa a «Ocultar» con el ojo tachado (la etiqueta es la única señal del estado, sin `aria-pressed`, y
+   `aria-controls` dice de qué campo es). Nace oculto; mostrar es por campo, no
    para toda la pantalla; al enviar el formulario vuelve a ocultarse, así una clave no queda a la vista mientras el servidor responde ni
-   después de un rechazo. Visible u oculto, el campo conserva su `autocomplete` (el gestor de claves lo sigue reconociendo) y nunca pasa
+   después de un rechazo, y también si la pestaña pasa a segundo plano. Visible u oculto, el campo conserva su `autocomplete` (el gestor de claves lo sigue reconociendo) y nunca pasa
    por el corrector ortográfico ni por las mayúsculas automáticas del navegador (`spellcheck="false"`, `autocapitalize="off"`): un
    corrector en línea recibiría la clave. El botón no envía el formulario y no guarda nada: la clave sigue viviendo solo en el campo.
 3. **Dentro.** La cabecera dice quién soy: nombre y cada sitio con su rol («Campus (administrador)»), y ofrece «Cambiar la clave», «Salir»
@@ -437,7 +438,7 @@ servidor.
    eventos del rango» (D5) piden esa misma ventana, el vivo no agrega puntos y la cabecera dice «rango fijo · Volver a ahora». La
    resolución es la que el tablero da a ese ancho (la del menor rango de la lista que lo contiene: 1 min, 15 min, 1 h, 6 h, y 1 día más
    allá de 30 días), siempre de la lista cerrada de la API; el zoom por arrastre sigue refinando con la más fina admisible.
-2. **Varias series sin dos ejes.** ✅ panel, 11/11/2026; ✅ backend, 11/11/2026. Botón «Todos los canales»: una gráfica pequeña por canal (misma ventana, cursor sincronizado, un eje
+2. **Varias series sin dos ejes.** ✅ panel, 11/11/2026; ✅ backend, 11/11/2026. Botón «Todos los canales» (desde el 27/11/2026 no es un botón: la ficha abre con esa cuadrícula, bloque AE): una gráfica pequeña por canal (misma ventana, cursor sincronizado, un eje
    cada una) en una fila que se envuelve; se pide todo de una vez con `GET /dispositivos/{id}/historico` (Etapa 4), no un pedido por canal. P3b
    (comparar dispositivos) sigue como está.
 3. **Agregados con su nombre y su banda.** ✅ panel, 11/11/2026; ✅ backend, 11/11/2026. El histórico trae, por cubo, promedio, mínimo y máximo (campos nuevos, compatibles); el gráfico
@@ -505,7 +506,8 @@ magnitud, sin guardar.
 longitud, zona horaria «la del sitio» o una IANA, tema, tipos de condición con notificación del navegador, vistas guardadas con nombre
 —filtros de P2, rango y resolución de P3— y `actualizado_en`); `GET` y `PUT /preferencias` propias (Etapa 4), con bloqueo optimista; se aplican al
 cargar la sesión (`GET /sesion` las trae) y el panel las guarda de forma optimista (reversible). **Mi cuenta:** nombre, correo, sitios y
-perfiles, **sesiones abiertas** (Etapa 4) con `GET /sesiones` (creada, última actividad, navegador acotado, origen truncado; «cerrar» con
+perfiles (cada dato bajo su rótulo; quien es administrador del sistema lee además «Perfil global: Administrador del sistema: alcanza a
+todos los sitios, también a los que se creen después», y sus roles por sitio como «Perfil propio en un sitio»; 27/11/2026), **sesiones abiertas** (Etapa 4) con `GET /sesiones` (creada, última actividad, navegador acotado, origen truncado; «cerrar» con
 `DELETE /sesiones/{id}` (Etapa 4); decidido aquí porque la fila faltaba en el backlog y cuesta una tarde), versión de términos aceptada, «Exportar
 mis datos» (JSON por `descargar`) y «Darme de baja» (`docs/20 §11`).
 
@@ -522,6 +524,8 @@ mis datos» (JSON por `descargar`) y «Darme de baja» (`docs/20 §11`).
 | `GET /dispositivos/{id}/eventos?desde&hasta&cursor` · `GET /condiciones` · `GET /cuarentena` · `GET /sitios/{id}/actividad` | keyset (`docs/10 §8.4` punto 58): el cursor de la página siguiente en la cabecera `X-Siguiente`; el cuerpo sigue siendo la lista; `GET /condiciones` admite además `desde` y `hasta` (las franjas del gráfico de la ficha; con 500 filas el panel avisa que muestra las más recientes) | según la ruta (Etapa 4) |
 | `GET /cuarentena/detectados?sitio` | emisores no registrados de los últimos 7 días: identificador o tópico, cuántas tramas, última | administrador de sitio hoy; operador técnico cuando exista el perfil (Etapa 4) |
 | `PATCH /dispositivos/{id}` | nombre, estado, intervalo esperado, zona y, en un nodo lorawan, la receta de decodificación (TT-12, 23/11/2026); `actualizado_en` obligatorio; 409 si cambió | la acción `configurar`: operador técnico, administrador del sitio y del sistema (`docs/20 §6`) |
+| `PATCH /canales/{id}` (§4 AB, 27/11/2026) | dos cuerpos que no se combinan: la calibración (`escala_cero`, `escala_cien`, `actualizado_en`) o `{retirado: boolean}`: `true` retira el canal (cierra sus condiciones de umbral abiertas), `false` lo vuelve a ofrecer sobre la misma fila; 200 con `cambio` (falso si ya estaba así), 409 `canal_retirado` al calibrar o poner reglas a uno retirado | la acción `escribir` (administrador del sitio y del sistema, operador técnico) |
+| `DELETE /canales/{id}` (§4 AB, 27/11/2026) | borra un canal sin lecturas; 409 `canal_con_lecturas` si tiene alguna (el mensaje propone retirarlo); deja el evento `canal_borrado` | la acción `escribir` |
 | `PUT /canales/{id}/reglas` | reemplaza las reglas del canal (alto, bajo, histéresis, retardo); `actualizado_en`; 409 | administrador de sitio hoy; operador técnico cuando exista el perfil (Etapa 4) |
 | `POST /dispositivos/lote?modo=validar\|crear` | informe fila por fila; en `crear`, las credenciales una sola vez; desde el bloque N, el plan por fila con su huella, y en `crear` la huella y `Idempotency-Key`, todo o nada (409 `plan_cambio` o `lote_en_curso`); desde el 24/11/2026 (bloque U2), el campo opcional `zonas_nuevas_en: <UUID del sitio>` (exige `ajustes` en él: 403; sitio ajeno o inexistente: 404) crea las zonas que no existan en la misma transacción, con un tope de 20 zonas nuevas por lote (si el archivo pide más, ninguna se ofrece y la respuesta suma `zonas_nuevas_excedidas: {pedidas, maximo}`); `zonas_por_nombre` marca `nueva: true`; 409 `choque_sin_cambio` si la base rechaza algo que el plan recalculado no ve (misma huella) | administrador de sitio hoy; operador técnico cuando exista el perfil (Etapa 4) |
 | `GET /dispositivos/lote/plantilla` (bloque N) | columnas del lote (nombre, obligatoria, tope, ayuda, ejemplo), `max_filas`, `max_bytes` y separadores | operador técnico y administradores (la acción «escribir») |
@@ -594,7 +598,10 @@ segundo para mover un cubo de seis horas) y volver a pedir datos por cada trama 
    destino); mientras está abierto el foco no sale de él —si quedó fuera, en el cuerpo de la página, Tab lo devuelve al cajón, y
    «Saltar al contenido» queda inerte como lo demás— y, al cerrarlo,
    vuelve al botón. No hay barra fija abajo. (d) **Barra superior:** «Menú», el sitio (selector si la persona tiene más de uno; el
-   nombre si no), el botón de tema (punto 5) y el menú de cuenta de hoy. El estado del canal en vivo sigue en cada pantalla, como
+   nombre si no), el botón de tema (punto 5) y el menú de cuenta de hoy, que se cierra al tocar fuera de él, con Escape (el foco vuelve a
+   «Cuenta») o al elegir «Preferencias y mi cuenta» o «Cambiar la clave», sin volver a pulsar «Cuenta» (si hay una ayuda emergente
+   abierta, el primer Escape la cierra a ella; «Salir» lo deja abierto para que se lea «Saliendo…»), y que al administrador del sistema le dice primero «Administrador del
+   sistema: todos los sitios» (27/11/2026). El estado del canal en vivo sigue en cada pantalla, como
    decidió A1. La línea «servicio: ok, base conectada, N tablas» sale de la cabecera: describe la instalación y no ayuda a quien mira
    datos; pasa a «Legal y acerca de» (con sesión), y si el servicio falla se dice con un aviso. (e) **Solo icono, en un único
    lugar.** Los enlaces de la barra lateral contraída son los únicos controles sin texto visible: cada uno lleva como nombre accesible
@@ -1999,8 +2006,8 @@ antes del código; la regla del pipeline, en `docs/10 §8.4` punto 71).**
    guarda junto a una lectura del sensor. Con otra vía no aparecen (un nodo Wi-Fi que manda su `rssi` lo escribe como cualquier canal).
 3. **«Agregar una magnitud» en P6 Configurar** (acción `escribir`): una sección «Magnitudes que guarda» con las que ya tiene y un selector
    con las del catálogo que aún no tiene, y el botón «Agregar una magnitud». Responde sin tocar lo que se está editando en los otros
-   canales; el canal nuevo aparece al final con su editor de reglas. Lo que llegó antes no se rellena: la serie empieza con la próxima
-   trama (el aviso lo dice). Sin el permiso, la sección se ve y el botón dice por qué no. En «Actividad» queda «agregó una magnitud a
+   canales; el canal nuevo aparece al final con su editor de reglas. Lo que llegó antes no se rellena, salvo que se pida (bloque AB, punto 4, desde
+   el 27/11/2026): sin eso la serie empieza con la próxima trama (el aviso lo dice). Sin el permiso, la sección se ve y el botón dice por qué no. En «Actividad» queda «agregó una magnitud a
    «Nodo» (snr)».
 4. **«Red → Calidad del enlace»**, después de la entrega: una lista por equipo con canal de señal (`enlace[]` de
    `GET /sitios/{id}/resumen`): nombre, última intensidad y última relación señal/ruido con su unidad, y hace cuánto; sin lectura todavía,
@@ -2047,6 +2054,82 @@ antes del código; la regla del pipeline, en `docs/10 §8.4` punto 71).**
    texto no mostrado, el tope de claves, la señal), la preferencia (forma, tope y, ausente en el PUT de un panel anterior, conservada) y «Ahora» filtrando antes del corte de
    tres sin una consulta más; por el DOM, «Agregar» desde la lista y «Elegir qué ver»; en la base desechable, la ruta, la migración 30 y la
    preferencia aplicada por la base.
+
+**AB. Quitar y volver a poner un canal, rellenar al agregar y avisar lo que no se guarda (RF-09, RF-27; diseñado el 27/11/2026; ✅ base,
+servidor y panel, 27/11/2026, salvo el punto 5 (a) y (b): la revisión sola al abrir la ficha y el aviso en el tablero, por construir).** **Problema:** una magnitud se podía agregar a un equipo y no quitar (un canal agregado por error quedaba para siempre, «sin
+lecturas»); lo que la trama traía antes de declarar el canal no llegaba nunca a la gráfica, aunque la trama cruda seguía guardada; y nada
+avisaba, sin pulsar «Revisar las tramas», que un equipo trae datos que no se guardan. **Regla que lo ordena:** toda acción del panel que
+crea o cambia algo tiene su inversa en el mismo lugar, y la inversa no pierde datos.
+1. **Retirar un canal** (P6 Configurar, acción `escribir`). En «Magnitudes que guarda», cada magnitud lleva «Retirar». Pide confirmación
+   con sus consecuencias, escritas: «Vas a retirar «Nivel de batería» de «nombre». Deja de guardarse y de mostrarse; lo ya guardado
+   (N lecturas, desde el …) se conserva y puedes volver a ofrecerla. Se cierran sus alertas abiertas (N) y sus reglas quedan guardadas, sin
+   efecto.» Un canal retirado no recibe lecturas y no aparece en la ficha, el inventario, el tablero, la comparación, la vista pública ni,
+   por omisión, en la exportación (que gana «Incluir canales retirados»); no admite reglas nuevas ni calibración; no cuenta para el
+   máximo de canales del equipo. Su histórico por dirección directa sigue respondiendo. Se guarda como una fecha en el canal
+   (`canal.retirado_en`, migración 31), no como un borrado. ✅ servidor, 27/11/2026 (`PATCH /canales/{id}` con `retirado`, `docs/16 §108`).
+2. **Volver a ofrecer.** Bajo la lista, «Retiradas»: cada una con desde cuándo, cuántas lecturas conserva y «Volver a ofrecer», que
+   reactiva el mismo canal con su historia (nunca crea otro). El selector «Agregar una magnitud» no las ofrece como nuevas: elegirlas es
+   volver a ofrecerlas. `PATCH /canales/{id}` gana el campo `retirado`. ✅ servidor, 27/11/2026: la ficha trae `canales_retirados`.
+3. **Borrar un canal vacío.** Solo si tiene 0 lecturas, «Borrar» lo quita de verdad, con confirmación (`DELETE /canales/{id}`);
+   con lecturas, el servidor se niega (409 `canal_con_lecturas`) y el panel ofrece retirarlo. ✅ servidor, 27/11/2026 (`docs/16 §108`).
+4. **Rellenar al agregar o al volver a ofrecer.** Una casilla, sin marcar por omisión: «Rellenar con lo que ya traían las tramas
+   retenidas» (cuántas y desde cuándo lo dice la respuesta, no la casilla: no se cuentan tramas antes de pedirlo); en «lo que la trama
+   trae y no se guarda», «Rellenar también lo que ya llegó»; y por cada magnitud que el equipo ya guarda, «Rellenar desde las tramas
+   retenidas». Si el servidor corta por su tope, el aviso lo dice y ofrece «Seguir rellenando». Vuelve a leer las tramas y las rechazadas retenidas del equipo y crea las lecturas que faltan de esa magnitud, con la
+   hora del emisor si la trama la trae y, si no, la de su recepción. No abre condiciones ni avisos por el pasado, no mueve «en vivo» y no
+   cuenta para el tope de lecturas por hora; repetirlo no duplica (la misma hora del mismo canal no entra dos veces). Al terminar dice
+   cuántas revisó, cuántas rellenó y desde cuándo. Solo alcanza lo retenido (`RETENCION_TRAMA_DIAS`). ✅ servidor y
+   panel, 27/11/2026 (`rellenar` en `POST /dispositivos/{id}/canales`, `docs/16 §107`), también al volver a ofrecer (`docs/16 §108`).
+5. **Que no haga falta rescatar.** (a) La ficha revisa sola al abrirse, con los mismos topes de «Revisar las tramas», y dice «Este equipo
+   trae N datos que no guardas» con «Agregar» al lado de cada uno. (b) La pestaña Red del tablero dice en cuántos equipos del sitio pasa.
+   (c) La revisión ofrece también lo inverso: «Ninguna de las tramas revisadas trae «X»: puedes retirarla» (el servidor entrega `no_vienen`: los canales
+   en uso que ninguna de las tramas revisadas trae). (d) Una magnitud retirada que
+   el equipo sigue enviando no es un error del equipo: no va a las rechazadas y aparece en la revisión con «Volver a ofrecer» (el servidor la marca
+   `retirada` en `GET /dispositivos/{id}/sin-guardar`, con el `canal_id`). ✅ servidor, 27/11/2026.
+6. **Constancia.** Retirar, volver a ofrecer, borrar y rellenar dejan cada uno su línea en «Actividad», con quién.
+
+**AC. Un color por magnitud (diseñado el 27/11/2026 tras una revisión de uso del panel; ✅ panel, el mismo día).** **Problema:** todas las tarjetas, líneas de tendencia y
+gráficas de una sola serie usan el mismo azul; para saber qué se mira hay que leer cada rótulo. **Decisión:**
+1. **Cada magnitud tiene un color propio, el mismo en todo el panel**, tomado de los seis de la paleta ya validada (punto 3 del
+   bloque de tokens: no se agrega ningún color nuevo ni se cambia su orden). Por familia: temperatura (del aire y del suelo), naranja;
+   humedad (relativa y del suelo), azul; batería y tensión, verde; presión, amarillo; material particulado, rosa; señal del enlace
+   (intensidad y relación señal/ruido), celeste. Una magnitud del catálogo que no es de ninguna familia recibe uno de los seis por una
+   función estable de su código: siempre el mismo, en cualquier navegador.
+2. **Dónde se aplica:** el filete superior y la línea de tendencia de las tarjetas de «Ahora», el filete de las tarjetas de canal de
+   la ficha, la línea de cada gráfica de «Tendencias» (una magnitud por gráfica) y las tarjetas y gráficas de la vista pública.
+3. **Dónde no:** en una gráfica con varias series las series siguen el orden fijo de la paleta (comparar equipos: una serie por
+   equipo), donde el color distingue equipos y no magnitudes; en la gráfica de un canal de la
+   ficha siguen «promedio» en azul y «lectura actual» en naranja (decisión A3); los colores de estado (§2) no cambian ni se reutilizan.
+4. **El color nunca es la única señal:** el nombre de la magnitud va siempre escrito al lado. Amarillo, rosa y celeste quedan bajo 3:1
+   sobre el fondo claro (la excepción ya declarada en el punto 3): por eso van como filete o línea junto al rótulo, nunca como texto.
+
+**AD. Últimas tramas a la vista (RF-27, RF-09, HU-15; diseñado el 27/11/2026; por construir).** Una tabla en la pestaña Red del tablero y en la
+ficha: las tramas más recientes del sitio o del equipo, una fila por trama, con hora, equipo, contador de trama cuando lo hay, lo que
+midió cada magnitud que guarda y la señal con que llegó (intensidad y relación señal/ruido, con «buena», «regular» o «débil» escrito,
+no solo en color). Se arma con las mediciones ya guardadas que comparten hora de recepción, sin volver a leer la trama cruda; página de
+50, «Ver más», y «en vivo» agrega arriba la que llega. Solo lectura, con el permiso `leer` del sitio.
+
+**AE. Varias gráficas a primera vista y lo secundario plegado (diseñado el 27/11/2026 tras una revisión de uso del panel; ✅ la ficha,
+el mismo día; el tablero, punto 3, por construir).** **Problema:** la ficha muestra una gráfica a la vez (hay que tocar cada tarjeta de canal para ver la suya) y, antes de
+llegar a ella, la pantalla se llena de bloques que se usan de vez en cuando. **Decisión:**
+1. **La ficha abre con una gráfica por canal**, en una cuadrícula (dos columnas en una pantalla ancha, una bajo 700 px), todas con el
+   mismo eje de tiempo y el mismo rango elegido, cada una con el color de su magnitud (AC) y su último valor al lado. Es la regla de
+   siempre —nunca dos magnitudes en un eje— vista de una vez: una gráfica por magnitud, alineadas en el tiempo. Tocar una la abre en
+   grande con lo que hoy tiene la gráfica única (mínimo y máximo, resolución, acercar, «Ver los datos»). Con más de seis canales se
+   dibujan las seis primeras (lo que se mide antes que la salud del equipo) y «Ver las N restantes». Al construirlo: la gráfica
+   grande vive encima de la cuadrícula y se cierra con «Volver a las gráficas pequeñas»; la dirección de la ficha lleva `canal` solo
+   mientras hay una grande abierta (un enlace con `canal` abre ya en grande, como antes); y la cuadrícula reemplaza al botón «Todos
+   los canales», que mostraba lo mismo.
+2. **Lo secundario va plegado, con su título a la vista y un resumen de una línea**, y se abre al pulsarlo: «Lo que la trama trae y no
+   se guarda» (plegado dice «nada que agregar» o «trae N datos que no guardas», que lo abre solo), «Identificación y registro» (vía,
+   formato, intervalo, fechas), «Condiciones», «Eventos del rango» y «Tramas rechazadas» (cada uno dice cuántos; si hay una condición
+   abierta, ese bloque nace abierto y una línea arriba lo dice) y «Exportar», que nace abierto: descargar es de uso frecuente. Lo que alguien abrió queda abierto
+   para esa persona en ese navegador. Nada esencial queda solo dentro de algo plegado: el estado, la última lectura y una condición
+   abierta se leen sin abrir nada.
+3. **El mismo patrón en el tablero:** «Tendencias» ya dibuja varias gráficas; las secciones largas de «Red» y «Resumen» ganan el mismo
+   plegado con resumen.
+4. **Accesible por construcción:** cada bloque plegable es un `<details>` con su `<summary>` (teclado y lector de pantalla sin código
+   propio), con el foco visible de siempre; plegar no quita nada del documento que la búsqueda del navegador deba encontrar.
 
 ## 5. Flujos
 **F1 · Alta y primera trama.** Ya está dibujado en el diagrama de secuencia del alta (`docs/10`, figura del informe): el
@@ -2118,7 +2201,7 @@ administrador); la vista pública nunca ofrece exportar (punto 6).
   información; error y conflicto como alerta, lo demás como estado), y un error de la API se convierte en aviso con una sola función
   (`lib/avisos.ts`). Migrados en este bloque: «Comparar (N)» (su `title` pasó a ayuda y motivo escrito), «Pausar»/«Reanudar», «Reintentar»,
   «Actualizar», «Ver la última medición» y las dos descargas de la ficha. Quedan como botones propios, a propósito: las fichas de conteo por
-  estado del inventario (en el tablero son enlaces desde el bloque L) y las tarjetas de canal (botones con contenido rico y texto visible) y los botones de rango de `SelectorRango.svelte`. El paso 2y3
+  estado del inventario (en el tablero son enlaces desde el bloque L) y las tarjetas de canal (botones con contenido rico y texto visible), la cabecera de cada gráfica pequeña de la ficha (`CuadriculaCanales.svelte`, el mismo caso; bloque AE, 27/11/2026) y los botones de rango de `SelectorRango.svelte`. El paso 2y3
   del guardián falla si aparece `<button` en cualquier otro componente.
 - **Tablas y formularios con la misma regla** (08/11/2026; TT-43, RF-58): cada columna con un encabezado de texto, y con ayuda cuando es
   una abreviatura o una unidad; la acción de una fila es un `Boton` con etiqueta, nunca la fila entera como enlace sin decirlo; cada campo

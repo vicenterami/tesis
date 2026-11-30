@@ -417,3 +417,25 @@ describe('P8, sin la acción', () => {
     expect(pedidas).toEqual([]);
   });
 });
+
+describe('P8, canales retirados (docs/19 §4 AB, punto 1)', () => {
+  it('la casilla «Incluir canales retirados» (sin marcar) añade `retirados=si` a la estimación y a la descarga, las dos con lo mismo', async () => {
+    montar();
+    await listo();
+    expect(($('[data-incluir-retirados]') as HTMLInputElement).checked).toBe(false);
+    expect(texto('[data-retirados-exportar]')).toContain('sin marcar, el archivo no las trae');
+    expect(estimaciones().every((r) => !r.includes('retirados'))).toBe(true);
+    await descargar();
+    await waitFor(() => expect(descargas()).toHaveLength(1));
+    expect(descargas()[0]).not.toContain('retirados');
+    await fireEvent.click($('[data-incluir-retirados]')); // otra estimación (otra clave): la anterior ya no vale
+    await waitFor(() => expect(estimaciones().filter((r) => r.includes('retirados=si'))).toHaveLength(1));
+    await waitFor(() => expect(document.querySelector('[data-estimacion-texto]')).toBeTruthy());
+    await descargar();
+    await waitFor(() => expect(descargas()).toHaveLength(2));
+    expect(descargas()[1]).toMatch(/&retirados=si$/);
+    const estimada = new URLSearchParams(estimaciones().at(-1)!.slice(estimaciones().at(-1)!.indexOf('?') + 1));
+    const bajada = new URLSearchParams(descargas()[1]!.slice(descargas()[1]!.indexOf('?') + 1));
+    expect(estimada.get('retirados')).toBe(bajada.get('retirados')); // lo que se cuenta es lo que se baja
+  });
+});

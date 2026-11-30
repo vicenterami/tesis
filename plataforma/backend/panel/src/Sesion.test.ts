@@ -145,6 +145,18 @@ describe('P10: entrar, clave temporal, quién soy', () => {
     expect(cambio).toMatchObject({ metodo: 'POST', pedido: 'panel', cuerpo: { actual: TEMPORAL, nueva: NUEVA } });
     expect(document.querySelector('[data-quien-nombre]')!.textContent).toBe('Ana');
     expect(document.querySelector('[data-quien-sitios]')!.textContent).toBe('Campus (administrador)');
+    // El menú de la cuenta se cierra al tocar fuera y con Escape (no hace falta volver a pulsar «Cuenta»); tocar dentro no lo cierra.
+    const menu = document.querySelector('[data-quien]') as HTMLDetailsElement;
+    menu.open = true;
+    await fireEvent(menu, new Event('toggle'));
+    await fireEvent.pointerDown(menu.querySelector('[data-quien-sitios]')!);
+    expect(menu.open).toBe(true);
+    await fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(menu.open).toBe(false));
+    menu.open = true;
+    await fireEvent(menu, new Event('toggle'));
+    await fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(menu.open).toBe(false));
     expect(screen.getByRole('link', { name: 'Usuarios' })).toBeTruthy();
     expect(abiertas()).toHaveLength(1); // el canal en vivo del inventario, abierto recién ahora
   });

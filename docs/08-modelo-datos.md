@@ -24,12 +24,12 @@ uniformidad es la que resuelve la causa C1 (formatos dispares).
 | 2 | **zona** | Subdivisión lógica de un sitio (edificio, sector, sala) | Un sitio tiene muchas zonas; su nombre no se repite en el sitio sin distinguir mayúsculas ni espacios de más, y una zona no se borra: se retira (`activo`, migración 28, `docs/19 §4` U) |
 | 3 | **magnitud** | Catálogo de lo que se puede medir (temperatura, humedad, nivel…) | Define la unidad canónica (fija desde que se crea) y el rango válido (obligatorio, finito y con mínimo < máximo); desde la migración 27, el umbral alto, el bajo y la histéresis **sugeridos** (nulos hasta que se fijen; no crean reglas, rellenan el editor de reglas del canal). La aplicación crea magnitudes y cambia nombre, rango y sugeridos; ninguna se borra |
 | 4 | **dispositivo** | Un nodo físico que reporta (ESP32, sensor LoRa…) | Pertenece a una zona; se identifica por un id físico (MAC/DevEUI, lista blanca `[a-z0-9-]`); declara su **vía** (mqtt, http, lorawan), su **formato** (`senml` o `plano` si llega directo; en la vía lorawan, el de su pasarela: `milesight` o `chirpstack`) y, si llega por LoRaWAN, su **pasarela** (migraciones 11 y 15) y, si su pasarela entrega la trama sin decodificar, su **perfil de decodificación** (`decodificador`, migración 17). Desde la migración 26, `en_servicio_desde`: desde cuándo se espera que reporte (el alta, y cada vuelta a `activo` desde `mantenimiento`; las filas anteriores, su `creado_en`), de donde se cuentan el plazo de la primera trama, el silencio que vigila el supervisor y las tramas esperadas de la entrega (`docs/10 §8.4` punto 68) |
-| 5 | **canal** | Una magnitud concreta que un dispositivo reporta | Un dispositivo puede tener varios canales (temp + humedad) |
+| 5 | **canal** | Una magnitud concreta que un dispositivo reporta | Un dispositivo puede tener varios canales (temp + humedad). `retirado_en` (migración 31, 27/11/2026; nulo = en uso) lo retira sin borrarlo: no recibe lecturas ni se muestra y conserva su historia |
 | 6 | **credencial** | Secreto de autenticación de un dispositivo o de una pasarela (exactamente uno de los dos es su titular, migración 16) | Permite rotación sin borrar al titular. `hash` guarda solo el resumen, nunca el secreto: `sha256$<base64>` desde el 13/11/2026; las anteriores, `scrypt$…`, siguen valiendo y la vía HTTP las convierte en su primera trama válida (`docs/11 §4`) |
 | 7 | **medicion** | Una lectura: valor + unidad + tiempo | **Hypertable** de TimescaleDB (serie de tiempo) |
 | 8 | **regla_umbral** | Límite que, al cruzarse, abre una condición | Con histéresis (umbral de disparo y de restauración) y, desde la migración 23 (11/11/2026), retardo de activación `retardo_s` (RF-14: abre solo si la medición lleva ese tiempo fuera de la banda) y `fuera_de_banda_desde` (desde cuándo, en la base para que un reinicio no reinicie la cuenta) |
 | 9 | **condicion** | Un estado anómalo abierto de un dispositivo | Se abre y se cierra; guarda inicio, fin y duración |
-| 10 | **evento** | Registro histórico de algo que pasó | Alta, baja, mantenimiento, apertura/cierre de condición, calibración de un canal (`canal_calibrado`); alta y cambios de usuarios (`usuario_alta`, `usuario_cambio`) y cambio de clave (`usuario_clave`), desde el 08/11/2026; configuración desde el panel (`dispositivo_configurado`, `reglas_cambiadas`), desde el 11/11/2026, con `usuario_id` = quién lo hizo (nulo = el sistema; migración 23, HU-11) |
+| 10 | **evento** | Registro histórico de algo que pasó | Alta, baja, mantenimiento, apertura/cierre de condición, calibración de un canal (`canal_calibrado`); canal retirado, vuelto a ofrecer, borrado o rellenado (`canal_retirado`, `canal_reofrecido`, `canal_borrado`, `canal_rellenado`, migración 31); alta y cambios de usuarios (`usuario_alta`, `usuario_cambio`) y cambio de clave (`usuario_clave`), desde el 08/11/2026; configuración desde el panel (`dispositivo_configurado`, `reglas_cambiadas`), desde el 11/11/2026, con `usuario_id` = quién lo hizo (nulo = el sistema; migración 23, HU-11) |
 | 11 | **cuarentena** | Trama rechazada por los filtros 1 a 3 (desconocida, malformada o inválida) o por el tope por emisor (`tope`: no cabía en el presupuesto de lecturas de la hora, migración 19) | Cruda, con motivo y detalle, una fila por trama; no contamina las series. **Hypertable** desde la migración 09 (retención 30 días). Por dispositivo y hora se guardan completas las primeras `TOPE_CUARENTENA_HORA` (60); las demás solo se cuentan (`docs/10 §8.4` punto 53). Lo que no tiene credencial no llega: lo corta el broker |
 | 12 | **usuario** | Persona que accede a la plataforma | Con hash de contraseña (`scrypt`, N = 2¹⁷), nunca en claro; el email, en minúsculas, es su nombre de inicio de sesión; baja lógica (`activo`) y, desde la migración 22, `clave_temporal` con su vencimiento (`CLAVE_TEMPORAL_HORAS`: 2 h por defecto, 1–72; la asigna un administrador; debe cambiarla al entrar, `docs/20 §4`). Desde la migración 24 (11/11/2026): `administrador_sistema` (el perfil global, `docs/20 §2`), la baja con motivo (`desactivado_en`, `desactivado_por`, `motivo_baja`, con un `CHECK` de coherencia: activa ⇔ sin fecha ni motivo), `anonimizado_en` (baja por anonimización, `docs/20 §11`, solo por `fn_anonimizar_usuario`) y los términos aceptados (`terminos_version_aceptada`, `terminos_aceptados_en`, `docs/20 §12`) |
 | 13 | **usuario_sitio** | Qué usuario puede ver qué sitio y con qué rol | Multi-tenencia: aísla los datos entre sitios. `rol` es `administrador`, `investigador`, `operador` o `consulta` (RF-44; los cuatro perfiles de sitio de `docs/20 §2`, migración 24; el quinto, administrador del sistema, es `usuario.administrador_sistema`); desde la migración 22, `activo`: quitarle un sitio a una persona es una baja lógica |
@@ -136,6 +136,7 @@ erDiagram
         timestamptz actualizado_en
         float escala_cero
         float escala_cien
+        timestamptz retirado_en
     }
     condicion {
         uuid id PK
@@ -468,6 +469,13 @@ consistente para reportes.
       de TimescaleDB, decisión del 06/10/2026: `docs/14 §2`, `docs/10 §8.4` punto 11).
 - [ ] Validar el modelo contra el catálogo de magnitudes real, cuando se acuerden los sensores con el
       compañero.
+- [x] **Canal retirado** (migración 31, 27/11/2026; `docs/10 §8.4` punto 73, `docs/19 §4` AB; `docs/16 §108`): `canal.retirado_en timestamptz`,
+      que admite nulo (nula = en uso); el canal retirado no recibe ni se muestra y conserva sus mediciones y sus reglas; se vuelve a ofrecer
+      sobre la misma fila (la unicidad de dispositivo y magnitud se conserva). Borrar exige cero mediciones: `fn_borrar_canal_vacio(uuid)`
+      (`SECURITY DEFINER`, con la fila del canal tomada `FOR UPDATE`), y la clave foránea de `medicion`, sin cascada, es la segunda guarda;
+      `plataforma_app` recibe `UPDATE` solo de `retirado_en` y la ejecución de la función, y sigue sin `DELETE` sobre `canal` (repetido en la 14).
+      Eventos del dispositivo, con quién (§7: foto por valor): `canal_retirado` y `canal_reofrecido` (`{canal_id, magnitud, origen}`; el primero,
+      además, `lecturas` y `condiciones_cerradas`), `canal_borrado` y `canal_rellenado`. En el panel desde el mismo día (`docs/19 §4` AB).
 - [x] Llevar el diagrama al informe (generado desde la base real por `generar-figuras.sh`).
 - [x] **Entidad `pasarela`** (migración 11, 08/10/2026; gateway LoRaWAN; decisión del 06/10, `docs/10 §8.4`; desde el 08/10 es la vía LoRaWAN del sistema, punto 24): `id`, `sitio_id`, identificador
       físico (EUI o número de serie), nombre, `visto_por_ultima_vez`; `dispositivo.pasarela_id` opcional (un
@@ -541,7 +549,8 @@ consistente para reportes.
       `CHECK` de rango). Sin PostGIS: no hay consultas espaciales, solo un mapa; se agrega si algún día las hay.
 - [x] **Tabla `trama`** (implementada en la migración 09, 07/10/2026; trama cruda aceptada; `docs/10 §8.4`): `dispositivo_id`, `recibido_en`, `topico`,
       `payload bytea`, `adaptador text`. Solo inserción, sin `actualizado_en`; hypertable por `recibido_en` con
-      retención configurable (30 días). La trama es «foto por valor» (§7): nunca se reinterpreta.
+      retención configurable (30 días). La trama es «foto por valor» (§7): nunca se modifica. Sí se vuelve a leer: para ver qué trae y no
+      se guarda y, desde el 27/11/2026 (`docs/19 §4` AB; `docs/16 §107`), para rellenar una magnitud declarada después.
 - [x] **Perfil de decodificación y contador de trama** (migración 17, 16/10/2026; `docs/10 §8.4` punto 47 y §4.1): `dispositivo.decodificador`
       (texto, nulo; `CHECK` contra la lista de perfiles del código, `campus-heltec-v3-v1`, y otro que lo admite solo en la vía `lorawan`),
       `estado_dispositivo.ultimo_fcnt` (`bigint`, nulo, de 0 a 2³²−1: el contador de 32 bits del servidor de red) y la magnitud

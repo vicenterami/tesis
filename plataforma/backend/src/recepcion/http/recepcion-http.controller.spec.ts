@@ -11,7 +11,7 @@ import type { ResultadoVerificacion, VerificacionDeTokens } from './verificacion
 describe('RecepcionHttpController', () => {
   const TOKEN = 'abcdefghijklmnopqrstuvwxyz012345';
   const SECRETO = 'secreto-de-prueba-de-treinta-y-dos-c';
-  const resumen = (r: Partial<ResumenTrama>): ResumenTrama => ({ guardadas: 0, duplicadas: 0, rechazos: [], malformada: null, repetida: false, ...r });
+  const resumen = (r: Partial<ResumenTrama>): ResumenTrama => ({ guardadas: 0, duplicadas: 0, rechazos: [], malformada: null, repetida: false, retiradas: [], ...r });
   const fila = (id = 'd1'): CredencialHttp => ({ id, via: 'http', estado: 'activo', credencial_id: `c-${id}`, hash: 'huella' });
 
   function armar(verifica: ResultadoVerificacion, procesa: ResumenTrama | null = resumen({ guardadas: 1 }), secreto?: string) {

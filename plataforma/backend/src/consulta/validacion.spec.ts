@@ -4,7 +4,7 @@ import { CanalesController } from './canales.controller.js';
 import type { ConsultaService } from './consulta.service.js';
 import type { AlcanceService } from '../sesion/alcance.service.js';
 import { usuarioSistema } from '../sesion/permisos.js';
-import { MAX_CUBOS, cubos, exigirTopeCubos, fecha, intervalo, limite, uuid } from './validacion.js';
+import { MAX_CUBOS, cubos, exigirTopeCubos, fecha, incluirRetirados, intervalo, limite, uuid } from './validacion.js';
 
 // Toda entrada del cliente es hostil (docs/11 §3). Un parámetro repetido llega como arreglo: debe dar 400, nunca 500.
 describe('validacion: parámetros de consulta', () => {
@@ -61,5 +61,16 @@ describe('validacion: parámetros de consulta', () => {
     await c.historico(usuarioSistema(), ID, '2026-09-01T00:00:00Z', '2026-10-01T00:00:00Z', '1 hour');
     expect(exigirCanal).toHaveBeenCalledWith(usuarioSistema(), 'leer', ID);
     expect(historico).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('incluirRetirados: el parámetro `retirados` de las exportaciones y de su estimación', () => {
+  it('ausente o «no» → false; «si» → true', () => {
+    expect(incluirRetirados(undefined)).toBe(false);
+    expect(incluirRetirados('no')).toBe(false);
+    expect(incluirRetirados('si')).toBe(true);
+  });
+  it('cualquier otro valor (también un parámetro repetido) es 400, no un «no» silencioso', () => {
+    for (const v of ['', 'sí', 'true', '1', 'SI', ['si', 'si']]) expect(() => incluirRetirados(v)).toThrow(BadRequestException);
   });
 });

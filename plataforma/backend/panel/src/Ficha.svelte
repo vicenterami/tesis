@@ -1,9 +1,16 @@
 <script lang="ts">
   // Pantalla P3 (docs/19 §4): identidad, estado visual, una tarjeta por canal, gráfico histórico que sigue en vivo,
   // condiciones del dispositivo y sus tramas rechazadas. Datos: GET /dispositivos/{id}, /canales/{id}/historico,
-  // /condiciones?dispositivo=, /cuarentena?dispositivo= y el canal en vivo filtrado por dispositivo.
+  // /dispositivos/{id}/historico (todos los canales), /condiciones?dispositivo=, /cuarentena?dispositivo= y el canal en vivo filtrado
+  // por dispositivo.
+  // Varias gráficas a primera vista y lo secundario plegado (docs/19 §4 AE): la ficha abre con una gráfica pequeña por canal
+  // (CuadriculaCanales.svelte, UN pedido para todas) y la de un canal «en grande» —la de siempre, con todo lo que tiene— aparece sobre la
+  // cuadrícula cuando la persona elige un canal (su tarjeta o su gráfica pequeña) o cuando la URL trae `canal`. Identificación, eventos,
+  // condiciones, tramas rechazadas, lo que la trama trae y no se guarda y exportar van en bloques plegables (Plegable.svelte).
   import { onMount, untrack } from 'svelte';
   import Grafico from './Grafico.svelte';
+  import CuadriculaCanales from './CuadriculaCanales.svelte';
+  import Plegable from './Plegable.svelte';
   import SelectorRango from './SelectorRango.svelte';
   import ZonaSitio from './ZonaSitio.svelte';
   import TramaSinGuardar from './TramaSinGuardar.svelte';
@@ -16,9 +23,10 @@
   import { canalCallado, estadoVisual, ROTULO, rotuloCondicion } from './lib/estado-visual';
   import { RANGO_POR_DEFECTO, agregarLectura, decimalesParaRecorrido, formatearValor, rango as datosRango, rangoQueContiene, resolucion, resolucionMasFina, resolucionParaVentana, resolucionValida, resumenRango, rotuloIntervalo, seriesDesdeHistorico, urlHistorico, ventana, ventanaDeSeleccion, type ClaveRango, type ClaveResolucion, type Series } from './lib/grafico';
   import type { Condicion, DispositivoFicha, EventoDispositivo, EventoVivo, Historico, HistoricoDispositivo, TramaRechazada } from './lib/modelo';
+  import { claseDeMagnitud } from './lib/color-magnitud';
   import { coloresSeries, temaVivo } from './lib/tema';
   import { UNIDADES_POR_DEFECTO, conversion, convertirSerie, type PreferenciaUnidades } from './lib/unidades';
-  import { agruparRechazadas, rotuloMotivo, textoEvento, verboAutor } from './lib/ficha';
+  import { agruparRechazadas, resumenCondiciones, resumenEventos, resumenIdentificacion, resumenRechazadas, rotuloMotivo, textoEvento, verboAutor } from './lib/ficha';
   import Persona from './Persona.svelte';
   import type { VentanaFija } from './lib/vista';
   import { duracion, fechaHora, haceCuanto, haceSegundos, horaLocal } from './lib/tiempo';
@@ -50,6 +58,20 @@
   let pausado = $state(false);
   // Estado inicial desde la URL: se lee una vez aquí; los cambios posteriores de la URL los aplica el efecto de más abajo.
   let canalElegido = $state<string | null>(untrack(() => canalInicial));
+  // La gráfica «en grande» (AE punto 1): sin `canal` en la URL, la ficha abre con la cuadrícula sola; con `canal` (o al elegir uno), también
+  // la gráfica del canal. `canalElegido` es siempre el canal del que se pide el histórico propio (por omisión, el primero).
+  let enGrande = $state(untrack(() => canalInicial !== null));
+  let zonaGrande = $state<HTMLElement | null | undefined>();
+  // Al abrir un canal desde la cuadrícula, la gráfica de otro canal (la que ya estaba cargada) no se muestra mientras llega la suya.
+  let abriendoGrande = $state(false);
+  let enfocarGrande = $state(false); // venía de la cuadrícula: el foco va a la gráfica grande en cuanto exista
+  $effect(() => {
+    // `bind:this` deja null al desmontar la gráfica (no undefined): se mira que exista, no que esté definida (corregido el 29/11/2026).
+    if (enfocarGrande && zonaGrande) {
+      zonaGrande.focus();
+      enfocarGrande = false;
+    }
+  });
   let rangoElegido = $state<ClaveRango>(untrack(() => rangoInicial) ?? RANGO_POR_DEFECTO);
   // Resolución (incremento 2, punto 4): null = «auto»; una que no sirve para el rango vuelve a «auto».
   let resElegida = $state<ClaveResolucion | null>(untrack(() => resolucionValida(rangoInicial ?? RANGO_POR_DEFECTO, resInicial)));
@@ -62,10 +84,10 @@
   let aMedidaAbierto = $state(false);
   let aperturasAMedida = $state(0); // volver a pulsar «A medida» con el formulario abierto lo reinicia con lo mostrado
   let inicialAMedida = $state<VentanaFija | null>(null);
-  // Mín–máx (D3), todos los canales (D2), condiciones del canal en la ventana (D4), eventos (D5) y rechazadas por cursor (D6).
+  // Mín–máx (D3), la cuadrícula de todos los canales (D2 y AE), condiciones del canal en la ventana (D4), eventos (D5) y rechazadas por cursor (D6).
   let mostrarMinMax = $state(false);
-  let todosLosCanales = $state(false);
   let historicoTodos = $state<HistoricoDispositivo | null>(null);
+  let ventanaTodos = $state<{ desde: number; hasta: number } | null>(null); // la ventana de la cuadrícula, en segundos: el mismo eje en todas
   let errorTodos = $state<string | null>(null);
   let condicionesVentana = $state<Condicion[]>([]);
   // Tope de condiciones por ventana: el servidor manda las más recientes primero; si llegan todas las pedidas, puede haber más, y se
@@ -228,13 +250,16 @@
   // Dos clics seguidos de rango o canal pueden responder en orden inverso: solo la última petición pedida escribe (12/10).
   let generacion = 0;
   let abortarHistorico: AbortController | null = null; // la petición anterior se cancela, no solo se ignora (revisión del 22/10)
-  async function cargarHistorico(): Promise<void> {
+  async function cargarHistorico(conCuadricula = true): Promise<void> {
     if (canalElegido === null) return;
     const pedido = { canal: canalElegido, rango: rangoElegido, res: resElegida, fija: fijaElegida };
     // Con una ventana fija (zoom o a medida), su resolución: la elegida al hacer zoom (la más fina admisible) o, si no, la más fina.
     const v = pedido.fija === null
       ? ventana(pedido.rango, new Date(), pedido.res)
       : { ...pedido.fija, intervalo: resolucion(pedido.res ?? resolucionMasFina(pedido.fija.hasta.getTime() - pedido.fija.desde.getTime())).intervalo };
+    // La cuadrícula comparte rango y resolución: un pedido para todos los canales, en paralelo con el del canal en grande. Elegir otro canal
+    // no cambia la ventana ni la resolución y no la vuelve a pedir.
+    if (conCuadricula) void cargarTodos(v);
     const mia = ++generacion;
     abortarHistorico?.abort();
     const ctl = new AbortController();
@@ -255,9 +280,9 @@
       condicionesVentana = cv;
       series = seriesDesdeHistorico(h);
       mostrada = { ...pedido, desde: v.desde, hasta: v.hasta };
+      abriendoGrande = false;
       errorHistorico = null;
       void cargarEventos(true);
-      if (todosLosCanales) void cargarTodos();
     } catch (e) {
       if (mia !== generacion) return;
       errorHistorico = mensajeError(e); // la serie anterior se queda: el error se dice, no se dibuja como vacío
@@ -270,7 +295,7 @@
   function alEstadoCanal(s: EstadoCanal, motivo?: string): void {
     canal = s;
     enVivoDesde = s === 'en_vivo' ? Date.now() : null;
-    if (s === 'en_vivo' && motivo === RECONECTADO) void cargar().then(cargarHistorico);
+    if (s === 'en_vivo' && motivo === RECONECTADO) void cargar().then(() => cargarHistorico());
   }
 
   function alEvento(e: EventoVivo): void {
@@ -292,12 +317,22 @@
   // llegó mientras tanto no aparecía nunca (docs/19 §4, bloque L, punto 4a; corrección del 13/11/2026).
   function alternarPausa(): void {
     pausado = !pausado;
-    if (!pausado) void cargar().then(cargarHistorico);
+    if (!pausado) void cargar().then(() => cargarHistorico());
   }
 
-  function elegirCanal(cid: string): void {
+  // La tarjeta o la gráfica pequeña de un canal lo abre en grande. Desde la cuadrícula, la gráfica grande queda arriba: el foco va a ella
+  // en cuanto llega su histórico (y con él, la vista), para que tocar una pequeña no parezca no hacer nada.
+  function elegirCanal(cid: string, desdeCuadricula = false): void {
+    abriendoGrande = !enGrande && mostrada?.canal !== cid;
+    enGrande = true;
     canalElegido = cid;
-    void cargarHistorico();
+    void cargarHistorico(false);
+    if (desdeCuadricula) enfocarGrande = true;
+  }
+  function cerrarGrande(): void {
+    enGrande = false;
+    abriendoGrande = false;
+    enfocarGrande = false;
   }
   function elegirRango(r: ClaveRango): void {
     rangoElegido = r;
@@ -350,25 +385,21 @@
     resElegida = null;
     void cargarHistorico();
   }
-  // Todos los canales del dispositivo en una sola respuesta (D2), con la misma ventana e intervalo que el gráfico principal.
-  let abortarTodos: AbortController | null = null;
-  async function cargarTodos(): Promise<void> {
-    if (mostrada === null || historico === null) return;
-    abortarTodos?.abort();
-    const ctl = new AbortController();
-    abortarTodos = ctl;
-    const q = new URLSearchParams({ desde: mostrada.desde.toISOString(), hasta: mostrada.hasta.toISOString(), intervalo: historico.intervalo });
+  // Todos los canales del dispositivo en una sola respuesta (D2), con la misma ventana e intervalo que el pedido del canal en grande: la
+  // cuadrícula de la ficha (AE punto 1). Gana la última: un cambio de rango o de resolución cancela el pedido anterior.
+  const cargaTodos = ultimaGana();
+  async function cargarTodos(v: { desde: Date; hasta: Date; intervalo: string }): Promise<void> {
+    const senal = cargaTodos.senal();
+    const q = new URLSearchParams({ desde: v.desde.toISOString(), hasta: v.hasta.toISOString(), intervalo: v.intervalo });
     try {
-      historicoTodos = await obtener<HistoricoDispositivo>(`/dispositivos/${encodeURIComponent(id)}/historico?${q.toString()}`, ctl.signal);
+      const h = await obtener<HistoricoDispositivo>(`/dispositivos/${encodeURIComponent(id)}/historico?${q.toString()}`, senal);
+      historicoTodos = h;
+      ventanaTodos = { desde: v.desde.getTime() / 1000, hasta: v.hasta.getTime() / 1000 };
       errorTodos = null;
     } catch (e) {
       if (esCancelacion(e)) return;
-      errorTodos = mensajeError(e);
+      errorTodos = mensajeError(e); // lo que ya se dibujaba se queda: el error se dice, no se borra la cuadrícula
     }
-  }
-  function alternarTodos(): void {
-    todosLosCanales = !todosLosCanales;
-    if (todosLosCanales) void cargarTodos();
   }
   // Historial de eventos del rango (D5), por cursor: «Más antiguos» pide la página siguiente con `X-Siguiente`.
   let abortarEventos: AbortController | null = null;
@@ -411,10 +442,13 @@
   // La vista va a la URL (punto 1) cuando cambia lo que el gráfico MUESTRA (incremento 2, punto 2: con error, la URL no se toca). Depende
   // solo de `mostrada` y de `listo`: ni de `d` (los eventos en vivo lo reescriben) ni de las props, que vienen de la URL; si dependiera
   // de ellas, un cambio externo del fragmento lo haría reescribir la vista anterior antes de que el efecto siguiente aplicara la nueva.
+  // Desde AE, la URL lleva `canal` solo cuando hay un canal en grande (y el que se ve es el elegido): sin él, la ficha abre con la cuadrícula.
   $effect(() => {
     const m = mostrada;
+    const grande = enGrande;
     if (!listo || m === null) return;
-    const f = fragmentoFicha(untrack(() => id), m.canal, m.rango, m.res, m.fija);
+    if (grande && m.canal !== untrack(() => canalElegido)) return; // el canal elegido aún no llegó: la URL sigue diciendo lo que se ve
+    const f = fragmentoFicha(untrack(() => id), grande ? m.canal : null, m.rango, m.res, m.fija);
     untrack(() => alCambiarVista(f));
   });
   // La URL cambió desde fuera (atrás, un enlace): se reaplica. Si coincide con lo que ya se muestra (la escribió esta misma
@@ -426,8 +460,11 @@
     const x = fx === null ? resolucionValida(r, resInicial) : resInicial;
     untrack(() => {
       if (!listo || d === null) return;
-      const canalNuevo = c !== null && d.canales.some((k) => k.id === c) ? c : (d.canales[0]?.id ?? null);
+      // Un `canal` en la URL abre ese canal en grande (uno que no es de este dispositivo se ignora: rige el primero, también en grande);
+      // sin `canal`, la cuadrícula sola y el canal elegido no cambia.
+      const canalNuevo = c !== null && d.canales.some((k) => k.id === c) ? c : c !== null ? (d.canales[0]?.id ?? null) : (canalElegido ?? d.canales[0]?.id ?? null);
       const mismaFija = (fx === null && fijaElegida === null) || (fx !== null && fijaElegida !== null && fx.desde.getTime() === fijaElegida.desde.getTime() && fx.hasta.getTime() === fijaElegida.hasta.getTime());
+      if ((c !== null) !== enGrande) enGrande = c !== null;
       if (r === rangoElegido && canalNuevo === canalElegido && x === resElegida && mismaFija) return;
       rangoElegido = r;
       canalElegido = canalNuevo;
@@ -440,6 +477,9 @@
 
   // Descarga por fetch con la sesión y un Blob (lib/api.ts, `descargar`; docs/19 §6): nunca un enlace directo a la API, que con la
   // sesión vencida abriría el JSON del 401 en una pestaña. Un 401 lleva al inicio de sesión (manejo central); otro error, al aviso.
+  // «Incluir canales retirados» (docs/19 §4 AB, punto 1): sin marcar por omisión; solo se ofrece si el equipo tiene retirados.
+  let incluirRetirados = $state(false);
+  const retirados = $derived(d?.canales_retirados ?? []);
   async function exportar(ruta: string): Promise<void> {
     if (descargando) return;
     descargando = true;
@@ -466,6 +506,7 @@
   // `descargar()` (fetch con la sesión y un Blob, §6), no con un enlace a la API; no es la pantalla P8 (Etapa 4).
   function urlExportarVentana(desde: Date, hasta: Date): string {
     const q = new URLSearchParams({ formato: 'csv', desde: desde.toISOString(), hasta: hasta.toISOString() });
+    if (incluirRetirados && retirados.length > 0) q.set('retirados', 'si');
     return `/dispositivos/${encodeURIComponent(id)}/exportar?${q.toString()}`;
   }
   // P3b con este dispositivo marcado y la magnitud del canal visible (incremento 2, punto 5).
@@ -474,14 +515,14 @@
   }
 
   onMount(() => {
-    void cargar().then(cargarHistorico);
+    void cargar().then(() => cargarHistorico());
     const reloj = setInterval(() => (ahora = new Date()), 10_000);
     const c = abrirCanal(`/eventos?dispositivo=${encodeURIComponent(id)}`, alEvento, alEstadoCanal);
     return () => {
       clearInterval(reloj);
       carga.cancelar();
       abortarHistorico?.abort();
-      abortarTodos?.abort();
+      cargaTodos.cancelar();
       abortarEventos?.abort();
       repedirCondiciones.cancelar();
       lecturas.cancelar();
@@ -536,6 +577,10 @@
         Nunca envió una trama: el plazo de su primera trama venció el <span title={horaLocal(d.espera_hasta, d.zona_horaria)}>{fechaHora(d.espera_hasta, d.zona_horaria)}</span>
       </p>
     {/if}
+    {#if abiertas.length > 0}
+      <!-- AE punto 2: una condición abierta se lee sin abrir nada; el bloque «Condiciones» además nace abierto -->
+      <p class="aviso" data-condiciones-abiertas>{abiertas.length === 1 ? '1 condición abierta' : `${abiertas.length} condiciones abiertas`}: {[...new Set(abiertas.map((c) => rotuloCondicion(c.tipo)))].join(', ')}</p>
+    {/if}
     {#if relojDesviado !== null}
       <p class="error" role="status" data-reloj-desviado>
         Reloj de pasarela desviado: las mediciones se fechan al llegar · <span title={horaLocal(relojDesviado.abierta_en, d.zona_horaria)}>{haceCuanto(relojDesviado.abierta_en, ahora)}</span>
@@ -546,24 +591,6 @@
     <!-- P6 (docs/19 §4, tablero v2, E): desde la ficha, para quien puede configurar en el sitio -->
     <p><a href={`#/dispositivos/${d.id}/configurar`} data-ir-configurar>Configurar el dispositivo y sus umbrales</a></p>
   {/if}
-  {#if d.estado !== 'baja'}
-    <!-- docs/19 §4 AA, punto 6: lo que sus tramas traen y no guarda; solo con «escribir» (el componente lo decide) -->
-    <TramaSinGuardar dispositivoId={d.id} sitioCodigo={d.sitio_codigo} {sesion} administraCatalogo={sesion !== null && (sesion.sistema || sesion.administrador_sistema === true)} alAgregar={() => void cargar()} />
-  {/if}
-  {#if puedeExportarEn(sesion, d.sitio_codigo)}
-    <!-- P8 (docs/19 §4, R, punto 6): todo el sitio del dispositivo, con mediciones, tramas y eventos; los dos botones de CSV siguen abajo -->
-    <p><a href={fragmentoExportar(d.sitio_codigo)} data-exportar-sitio>Exportar todo el sitio</a></p>
-  {/if}
-  <dl class="identidad">
-    <div><dt>Identificador</dt><dd><code>{d.id_fisico}</code></dd></div>
-    <div><dt>Vía · formato</dt><dd>{d.via} · {d.formato}</dd></div>
-    <div><dt>Sitio · zona</dt><dd>{d.sitio} · {d.zona}</dd></div>
-    <div><dt>Intervalo esperado</dt><dd>{duracion(d.intervalo_esperado_s)}</dd></div>
-    <div><dt>Última trama</dt><dd title={d.visto_por_ultima_vez === null ? '' : horaLocal(d.visto_por_ultima_vez, d.zona_horaria)}>{haceCuanto(d.visto_por_ultima_vez, ahora)}</dd></div>
-    <div><dt>Registrado</dt><dd title={horaLocal(d.creado_en, d.zona_horaria)}>{haceCuanto(d.creado_en, ahora)}</dd></div>
-    <div><dt>En servicio desde</dt><dd title={horaLocal(d.en_servicio_desde, d.zona_horaria)} data-en-servicio>{haceCuanto(d.en_servicio_desde, ahora)}</dd></div>
-  </dl>
-
   <h3>Canales</h3>
   {#if d.canales.length === 0}
     <p class="vacio">Sin canales: este dispositivo no declara magnitudes todavía.</p>
@@ -571,7 +598,7 @@
     <ul class="canales">
       {#each d.canales as c (c.id)}
         <li>
-          <button type="button" class="canal" class:callado={callados.has(c.id)} aria-pressed={c.id === canalElegido} onclick={() => elegirCanal(c.id)} data-canal-id={c.id}>
+          <button type="button" class="canal {claseDeMagnitud(c.magnitud)}" class:callado={callados.has(c.id)} aria-pressed={enGrande && c.id === canalElegido} onclick={() => elegirCanal(c.id)} data-canal-id={c.id}>
             <strong>{c.magnitud_nombre}{c.etiqueta === null ? '' : ` · ${c.etiqueta}`}</strong>
             <span class="lectura" data-ultima>{valorDe(c.ultima_medicion?.valor ?? null, c.unidad, c.magnitud)}</span>
             <!-- «es un número», no «no es null»: un evento sin el campo (un backend anterior) no debe romper la tarjeta -->
@@ -590,6 +617,11 @@
       {/each}
     </ul>
   {/if}
+  {#if retirados.length > 0}
+    <!-- docs/19 §4 AB, punto 6: los canales retirados no se dibujan; una línea discreta dice cuáles y dónde se vuelven a ofrecer -->
+    <p class="vivo" data-canales-retirados>{retirados.length === 1 ? '1 magnitud retirada' : `${retirados.length} magnitudes retiradas`} ({retirados.map((c) => c.nombre).join(', ')}):
+      {#if puedeEn(sesion, 'configurar', d.sitio_codigo) && d.estado !== 'baja'}se vuelve a ofrecer en <a href={`#/dispositivos/${d.id}/configurar`} data-ir-retiradas>Configurar</a>{:else}quien configura el equipo puede volver a ofrecerla{/if}</p>
+  {/if}
 
   {#if canalActual !== null}
     <!-- Rango y resolución (incremento 2, puntos 2 y 4): mientras llega el histórico, el grupo queda ocupado y el texto dice «cargando…» -->
@@ -597,14 +629,13 @@
       <SelectorRango rango={fijaElegida === null ? rangoElegido : null} res={resElegida} alElegirRango={elegirRango} alElegirRes={elegirRes} />
       <Boton etiqueta="A medida" presionado={fijaElegida !== null} ayuda="Elige la fecha y la hora de inicio y de fin, en la hora del sitio" onclick={abrirAMedida} data-a-medida />
       {#if zooms.length > 0}<Boton etiqueta="Volver" ayuda="Deshace el último zoom" onclick={volverZoom} data-volver-zoom />{/if}
-      {#if tieneMinMax}<Boton etiqueta="Mostrar mín–máx" presionado={mostrarMinMax} ayuda="Dibuja, alrededor del promedio, la banda entre el mínimo y el máximo de cada intervalo" onclick={() => (mostrarMinMax = !mostrarMinMax)} data-min-max />{/if}
-      <Boton etiqueta="Todos los canales" presionado={todosLosCanales} ayuda="Una gráfica pequeña por canal, con la misma ventana y el cursor sincronizado" onclick={alternarTodos} data-todos-canales />
+      {#if enGrande && tieneMinMax}<Boton etiqueta="Mostrar mín–máx" presionado={mostrarMinMax} ayuda="Dibuja, alrededor del promedio, la banda entre el mínimo y el máximo de cada intervalo" onclick={() => (mostrarMinMax = !mostrarMinMax)} data-min-max />{/if}
       {#if cargando}
         <span class="vivo" data-cargando-texto>cargando…</span>
       {:else if historico !== null}
-        <span class="vivo" data-historico>{historico.puntos} puntos, promedio por {rotuloIntervalo(historico.intervalo)}{mostrada?.fija === null ? '; en vivo, cada lectura aparte' : ''}{#if mostrada !== null && mostrada.fija !== null}; del {fechaHora(mostrada.desde.toISOString(), d.zona_horaria)} al {fechaHora(mostrada.hasta.toISOString(), d.zona_horaria)}{/if}</span>
+        <span class="vivo" data-historico>{enGrande ? `${historico.puntos} puntos, ` : ''}promedio por {rotuloIntervalo(historico.intervalo)}{enGrande && mostrada?.fija === null ? '; en vivo, cada lectura aparte' : ''}{#if mostrada !== null && mostrada.fija !== null}; del {fechaHora(mostrada.desde.toISOString(), d.zona_horaria)} al {fechaHora(mostrada.hasta.toISOString(), d.zona_horaria)}{/if}</span>
       {/if}
-      <span class="vivo">Arrastra sobre el gráfico para acercar; doble clic para el rango completo.</span>
+      {#if enGrande}<span class="vivo">Arrastra sobre el gráfico para acercar; doble clic para el rango completo.</span>{/if}
       <a href={fragmentoComparar([id], canalActual.magnitud, rangoElegido, resElegida)} onclick={irAComparar} data-ir-comparar>Comparar con otros dispositivos</a>
     </div>
     {#if aMedidaAbierto && inicialAMedida !== null}
@@ -613,7 +644,7 @@
     {#if errorHistorico !== null}
       <p class="error" role="alert">{errorHistorico} <Boton etiqueta="Reintentar" onclick={() => void cargarHistorico()} data-reintentar /></p>
     {/if}
-    {#if canalMostrado !== null && mostrada !== null && historico !== null && historico.puntos === 0 && series[0].length === 0}
+    {#if enGrande && !abriendoGrande && canalMostrado !== null && mostrada !== null && historico !== null && historico.puntos === 0 && series[0].length === 0}
       {#if canalMostrado.ultima_medicion === null}
         <p class="vacio" data-rango-vacio>Sin mediciones en este rango.</p>
       {:else}
@@ -632,7 +663,10 @@
         </p>
       {/if}
     {/if}
-    {#if canalMostrado !== null && mostrada !== null}
+    {#if enGrande && !abriendoGrande && canalMostrado !== null && mostrada !== null}
+     <!-- La gráfica de un canal «en grande» (AE punto 1): la de siempre, sobre la cuadrícula; el foco llega aquí al tocar una pequeña -->
+     <section class="grafico-grande" aria-label={`${canalMostrado.magnitud_nombre} en grande`} tabindex="-1" bind:this={zonaGrande} data-grafico-grande>
+      <p><Boton etiqueta="Volver a las gráficas pequeñas" variante="discreto" ayuda="Oculta la gráfica grande y deja solo la cuadrícula" onclick={cerrarGrande} data-cerrar-grande /></p>
       <!-- {#key}: el gráfico se crea una vez por canal DIBUJADO; al llegar el histórico de otro canal se recrea con su título y unidad -->
       {#key `${canalMostrado.id}|${mostrarMinMax}|${conv?.simbolo}`}
         <Grafico tituloVisible series={datosGrafico} unidad={conv?.simbolo ?? canalMostrado.unidad} zona={d.zona_horaria} titulo={`${canalMostrado.magnitud_nombre} (${conv?.simbolo ?? canalMostrado.unidad})`} ventana={ventanaGrafico}
@@ -657,91 +691,113 @@
         {#if resumen !== null}
           <span data-resumen-rango>en este rango: mín {valorDe(resumen.min, canalMostrado.unidad, canalMostrado.magnitud, decimalesResumen)} · máx {valorDe(resumen.max, canalMostrado.unidad, canalMostrado.magnitud, decimalesResumen)} · promedio de los {resumen.n} promedios dibujados {valorDe(resumen.promedio, canalMostrado.unidad, canalMostrado.magnitud, decimalesResumen)}</span>
         {/if}
+      </p>
+     </section>
+    {/if}
+    <CuadriculaCanales canales={d.canales} historico={historicoTodos} error={errorTodos} ventana={ventanaTodos} {unidades} zona={d.zona_horaria} sincronizar={`ficha-${id}`}
+      alElegir={(cid) => elegirCanal(cid, true)} alReintentar={() => void cargarHistorico()} />
+  {/if}
+  <!-- Lo secundario, plegado (docs/19 §4 AE, puntos 2 y 4): cada bloque con su título y un resumen de una línea; lo que se abrió o cerró se
+       recuerda en este navegador (por bloque). Nada esencial queda solo aquí dentro: el estado, «en vivo», la última lectura, el aviso de
+       intervalo y las condiciones abiertas se leen arriba. -->
+  {#if avisoDescarga !== null}<Aviso tipo={avisoDescarga.tipo} texto={avisoDescarga.texto} alCerrar={() => (avisoDescarga = null)} />{/if}
+
+  <Plegable clave="ficha-condiciones" titulo="Condiciones" resumen={resumenCondiciones(condiciones.length, abiertas.length)} abiertoPorOmision={abiertas.length > 0}>
+    {#if condiciones.length === 0}
+      <p class="vacio">Sin condiciones registradas.</p>
+    {:else}
+      <div class="tabla">
+        <table>
+          <thead><tr><th scope="col">Tipo</th><th scope="col">Magnitud</th><th scope="col">Abierta</th><th scope="col">Duración</th><th scope="col">Estado</th></tr></thead>
+          <tbody>
+            {#each ordenadas as c (c.id)}
+              <tr data-condicion={c.cerrada_en === null ? 'abierta' : 'cerrada'}>
+                <td>{rotuloCondicion(c.tipo)}</td>
+                <td>{c.magnitud ?? '—'}</td>
+                <td title={horaLocal(c.abierta_en, d.zona_horaria)}>{haceCuanto(c.abierta_en, ahora)}</td>
+                <td>{Math.round(c.duracion_s / 60)} min</td>
+                <td>{c.cerrada_en === null ? 'abierta' : 'cerrada'}</td>
+              </tr>
+            {/each}
+          </tbody>
+        </table>
+      </div>
+    {/if}
+  </Plegable>
+
+  <Plegable clave="ficha-eventos" titulo="Eventos del rango" resumen={resumenEventos(eventos.length, eventosSiguiente !== null, errorEventos !== null ? 'error' : eventosCargando ? 'cargando' : 'listo')}>
+    {#if errorEventos !== null}
+      <p class="error" role="alert" data-error-eventos>{errorEventos} <Boton etiqueta="Reintentar" onclick={() => void cargarEventos(true)} /></p>
+    {:else if eventos.length === 0}
+      <p class="vacio" data-eventos-vacio>{eventosCargando ? 'Cargando…' : 'Sin eventos en este rango (altas, cambios de configuración, mantenimiento).'}</p>
+    {:else}
+      <ul class="eventos" data-eventos>
+        {#each eventos as e (e.id)}
+          <li data-evento={e.id}><span title={horaLocal(e.ocurrido_en, d.zona_horaria)}>{fechaHora(e.ocurrido_en, d.zona_horaria)}</span> · {textoEvento(e)}{#if e.usuario !== null}{' '}· {verboAutor(e)} por <Persona persona={e.usuario} />{/if}</li>
+        {/each}
+      </ul>
+      {#if eventosSiguiente !== null}
+        <Boton etiqueta="Más antiguos" cargando={eventosCargando} etiquetaCargando="Cargando…" onclick={() => void cargarEventos(false)} data-eventos-mas />
+      {/if}
+    {/if}
+  </Plegable>
+
+  <Plegable clave="ficha-rechazadas" titulo="Tramas rechazadas" resumen={resumenRechazadas(rechazadas.length, rechazadasSiguiente !== null)}>
+    {#if rechazadas.length === 0}
+      <p class="vacio">Ninguna trama de este dispositivo fue a cuarentena.</p>
+    {:else}
+      <!-- Agrupadas (D6): filas iguales (motivo y detalle) una vez, con «× N» y la última; la trama cruda es la de la última -->
+      <ul class="rechazadas">
+        {#each rechazadasAgrupadas as g (g.clave)}
+          <li data-grupo-rechazadas={g.n}>
+            <span title={horaLocal(g.ultima.recibido_en, d.zona_horaria)}>{haceCuanto(g.ultima.recibido_en, ahora)}</span> · <strong>{rotuloMotivo(g.motivo)}</strong>
+            {#if g.detalle !== null}· {g.detalle}{/if}
+            {#if g.n > 1}<strong data-veces>× {g.n}</strong> <span class="vivo">(la última)</span>{/if}
+            {#if g.ultima.payload !== null}
+              <details><summary>trama ({g.ultima.payload_formato ?? 'texto'})</summary><pre>{g.ultima.payload}</pre></details>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if rechazadasSiguiente !== null}
+        <Boton etiqueta="Más antiguas" cargando={rechazadasCargando} etiquetaCargando="Cargando…" onclick={() => void masRechazadas()} data-rechazadas-mas />
+      {/if}
+    {/if}
+  </Plegable>
+
+  {#if d.estado !== 'baja'}
+    <!-- docs/19 §4 AA, punto 6: lo que sus tramas traen y no guarda; solo con «escribir» (el componente lo decide) -->
+    <TramaSinGuardar plegable dispositivoId={d.id} sitioCodigo={d.sitio_codigo} {sesion} administraCatalogo={sesion !== null && (sesion.sistema || sesion.administrador_sistema === true)} zona={d.zona_horaria} alAgregar={() => void cargar()} />
+  {/if}
+
+  <Plegable clave="ficha-identificacion" titulo="Identificación y registro" resumen={resumenIdentificacion(d)}>
+    <dl class="identidad">
+      <div><dt>Identificador</dt><dd><code>{d.id_fisico}</code></dd></div>
+      <div><dt>Vía · formato</dt><dd>{d.via} · {d.formato}</dd></div>
+      <div><dt>Sitio · zona</dt><dd>{d.sitio} · {d.zona}</dd></div>
+      <div><dt>Intervalo esperado</dt><dd>{duracion(d.intervalo_esperado_s)}</dd></div>
+      <div><dt>Última trama</dt><dd title={d.visto_por_ultima_vez === null ? '' : horaLocal(d.visto_por_ultima_vez, d.zona_horaria)}>{haceCuanto(d.visto_por_ultima_vez, ahora)}</dd></div>
+      <div><dt>Registrado</dt><dd title={horaLocal(d.creado_en, d.zona_horaria)}>{haceCuanto(d.creado_en, ahora)}</dd></div>
+      <div><dt>En servicio desde</dt><dd title={horaLocal(d.en_servicio_desde, d.zona_horaria)} data-en-servicio>{haceCuanto(d.en_servicio_desde, ahora)}</dd></div>
+    </dl>
+  </Plegable>
+
+  <!-- Nace abierto: las pruebas de navegador (e2e/sesion.mjs, e2e/exportar.mjs) buscan estos controles al abrir la ficha; la persona puede plegarlo y se recuerda -->
+  <Plegable clave="ficha-exportar" titulo="Exportar" resumen={puedeExportarEn(sesion, d.sitio_codigo) ? 'CSV del rango y todo el sitio' : 'CSV del rango'} abiertoPorOmision>
+    {#if puedeExportarEn(sesion, d.sitio_codigo)}
+      <!-- P8 (docs/19 §4, R, punto 6): todo el sitio del dispositivo, con mediciones, tramas y eventos -->
+      <p><a href={fragmentoExportar(d.sitio_codigo)} data-exportar-sitio>Exportar todo el sitio</a></p>
+    {/if}
+    {#if mostrada !== null}
+      {#if retirados.length > 0}
+        <label class="marcar"><input type="checkbox" bind:checked={incluirRetirados} data-incluir-retirados /> Incluir canales retirados ({retirados.map((c) => c.nombre).join(', ')})</label>
+      {/if}
+      <p>
         <Boton etiqueta="Descargar CSV de este rango" etiquetaCargando="Descargando…" cargando={descargando} motivoDesactivado={motivoExportar}
           ayuda="Las mediciones crudas de la ventana que muestra el gráfico, en CSV (coma y punto decimal)"
           onclick={() => mostrada !== null && void exportar(urlExportarVentana(mostrada.desde, mostrada.hasta))} data-csv-rango />
+
       </p>
-      {#if avisoDescarga !== null}<Aviso tipo={avisoDescarga.tipo} texto={avisoDescarga.texto} alCerrar={() => (avisoDescarga = null)} />{/if}
-      {#if todosLosCanales}
-        <!-- Todos los canales (D2): una gráfica pequeña por canal, un eje cada una, misma ventana, cursor sincronizado -->
-        <section aria-label="Todos los canales" data-seccion-todos>
-          {#if errorTodos !== null}
-            <p class="error" role="alert">{errorTodos} <Boton etiqueta="Reintentar" onclick={() => void cargarTodos()} /></p>
-          {:else if historicoTodos === null}
-            <p class="vacio">Cargando los canales…</p>
-          {:else}
-            <div class="graficos-canales">
-              {#each historicoTodos.canales as k, i (k.id)}
-                {@const ck = conversion(k.unidad, unidades, k.magnitud)}
-                <div data-grafico-canal={k.id}>
-                  <Grafico series={[historicoTodos.tiempos, convertirSerie(k.valores, ck)]} unidad={ck.simbolo} zona={d.zona_horaria} titulo={`${k.magnitud_nombre} (${ck.simbolo})`}
-                    lineas={[{ label: 'promedio', stroke: colores[i % colores.length]!, width: 2 }]} ventana={ventanaGrafico} sincronizar={`ficha-${id}`} alto={160} />
-                </div>
-              {/each}
-            </div>
-          {/if}
-        </section>
-      {/if}
     {/if}
-  {/if}
-
-  <h3>Historial de eventos del rango</h3>
-  {#if errorEventos !== null}
-    <p class="error" role="alert" data-error-eventos>{errorEventos} <Boton etiqueta="Reintentar" onclick={() => void cargarEventos(true)} /></p>
-  {:else if eventos.length === 0}
-    <p class="vacio" data-eventos-vacio>{eventosCargando ? 'Cargando…' : 'Sin eventos en este rango (altas, cambios de configuración, mantenimiento).'}</p>
-  {:else}
-    <ul class="eventos" data-eventos>
-      {#each eventos as e (e.id)}
-        <li data-evento={e.id}><span title={horaLocal(e.ocurrido_en, d.zona_horaria)}>{fechaHora(e.ocurrido_en, d.zona_horaria)}</span> · {textoEvento(e)}{#if e.usuario !== null}{' '}· {verboAutor(e)} por <Persona persona={e.usuario} />{/if}</li>
-      {/each}
-    </ul>
-    {#if eventosSiguiente !== null}
-      <Boton etiqueta="Más antiguos" cargando={eventosCargando} etiquetaCargando="Cargando…" onclick={() => void cargarEventos(false)} data-eventos-mas />
-    {/if}
-  {/if}
-
-  <h3>Condiciones</h3>
-  {#if condiciones.length === 0}
-    <p class="vacio">Sin condiciones registradas.</p>
-  {:else}
-    <div class="tabla">
-      <table>
-        <thead><tr><th scope="col">Tipo</th><th scope="col">Magnitud</th><th scope="col">Abierta</th><th scope="col">Duración</th><th scope="col">Estado</th></tr></thead>
-        <tbody>
-          {#each ordenadas as c (c.id)}
-            <tr data-condicion={c.cerrada_en === null ? 'abierta' : 'cerrada'}>
-              <td>{rotuloCondicion(c.tipo)}</td>
-              <td>{c.magnitud ?? '—'}</td>
-              <td title={horaLocal(c.abierta_en, d.zona_horaria)}>{haceCuanto(c.abierta_en, ahora)}</td>
-              <td>{Math.round(c.duracion_s / 60)} min</td>
-              <td>{c.cerrada_en === null ? 'abierta' : 'cerrada'}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-    </div>
-  {/if}
-
-  <h3>Tramas rechazadas</h3>
-  {#if rechazadas.length === 0}
-    <p class="vacio">Ninguna trama de este dispositivo fue a cuarentena.</p>
-  {:else}
-    <!-- Agrupadas (D6): filas iguales (motivo y detalle) una vez, con «× N» y la última; la trama cruda es la de la última -->
-    <ul class="rechazadas">
-      {#each rechazadasAgrupadas as g (g.clave)}
-        <li data-grupo-rechazadas={g.n}>
-          <span title={horaLocal(g.ultima.recibido_en, d.zona_horaria)}>{haceCuanto(g.ultima.recibido_en, ahora)}</span> · <strong>{rotuloMotivo(g.motivo)}</strong>
-          {#if g.detalle !== null}· {g.detalle}{/if}
-          {#if g.n > 1}<strong data-veces>× {g.n}</strong> <span class="vivo">(la última)</span>{/if}
-          {#if g.ultima.payload !== null}
-            <details><summary>trama ({g.ultima.payload_formato ?? 'texto'})</summary><pre>{g.ultima.payload}</pre></details>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    {#if rechazadasSiguiente !== null}
-      <Boton etiqueta="Más antiguas" cargando={rechazadasCargando} etiquetaCargando="Cargando…" onclick={() => void masRechazadas()} data-rechazadas-mas />
-    {/if}
-  {/if}
+  </Plegable>
 {/if}

@@ -117,9 +117,9 @@
     <h3 id="titulo-acerca">Acerca de</h3>
     {#if acerca !== null && acerca !== 'error'}
       <dl class="identidad" data-acerca>
-        {#if texto(acerca.version) !== ''}<dt>Versión</dt><dd data-acerca-version>{texto(acerca.version)}</dd>{/if}
-        {#if texto(acerca.commit) !== ''}<dt>Commit</dt><dd data-acerca-commit><code>{texto(acerca.commit)}</code></dd>{/if}
-        {#if conSesion}<dt>Servicio</dt><dd data-salud>{salud ?? 'consultando…'}</dd>{/if}
+        {#if texto(acerca.version) !== ''}<div><dt>Versión</dt><dd data-acerca-version>{texto(acerca.version)}</dd></div>{/if}
+        {#if texto(acerca.commit) !== ''}<div><dt>Commit</dt><dd data-acerca-commit><code>{texto(acerca.commit)}</code></dd></div>{/if}
+        {#if conSesion}<div><dt>Servicio</dt><dd data-salud>{salud ?? 'consultando…'}</dd></div>{/if}
       </dl>
     {:else if acerca === 'error'}
       <p class="vacio">No se pudo leer la versión del servicio.</p>

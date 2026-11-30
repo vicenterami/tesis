@@ -287,7 +287,7 @@ export const SQL_HISTORICO_SITIO = `
       WITH c AS (
         SELECT c.id, d.intervalo_esperado_s
           FROM canal c JOIN dispositivo d ON d.id = c.dispositivo_id JOIN zona z ON z.id = d.zona_id
-         WHERE z.sitio_id = $1 AND c.magnitud_codigo = $6),
+         WHERE z.sitio_id = $1 AND c.magnitud_codigo = $6 AND c.retirado_en IS NULL),
       rejilla AS (
         SELECT array_agg(b ORDER BY b) AS b
           FROM (SELECT DISTINCT time_bucket($4::interval, g, $5) AS b
@@ -349,7 +349,7 @@ export const SQL_PUBLICO_SERIES = `
         SELECT c.id, c.magnitud_codigo AS magnitud, h.zona_id, d.intervalo_esperado_s, greatest($7::timestamptz, h.desde) AS desde_lectura,
                least($3::timestamptz, coalesce(h.hasta, 'infinity')) AS hasta_lectura, h.hasta
           FROM dispositivo_zona h JOIN zona z ON z.id = h.zona_id JOIN dispositivo d ON d.id = h.dispositivo_id
-          JOIN canal c ON c.dispositivo_id = d.id
+          JOIN canal c ON c.dispositivo_id = d.id AND c.retirado_en IS NULL
          WHERE z.sitio_id = $1 AND c.magnitud_codigo = ANY($6::text[]) AND h.desde < $3 AND (h.hasta IS NULL OR h.hasta > $7)),
       rejilla AS (
         SELECT array_agg(b ORDER BY b) AS b
@@ -396,7 +396,7 @@ export const SQL_PUBLICO_SERIES = `
 export const SQL_PUBLICO_LECTURA_VIGENTE = `
         SELECT dev.id AS dispositivo_id, c.magnitud_codigo AS magnitud, h.zona_id, u.valor, u.tiempo
           FROM zona z JOIN dispositivo_zona h ON h.zona_id = z.id JOIN dispositivo dev ON dev.id = h.dispositivo_id
-          JOIN canal c ON c.dispositivo_id = dev.id
+          JOIN canal c ON c.dispositivo_id = dev.id AND c.retirado_en IS NULL
          CROSS JOIN LATERAL (SELECT x.valor, x.tiempo FROM medicion x WHERE x.canal_id = c.id ORDER BY x.tiempo DESC LIMIT 1) u
          WHERE z.sitio_id = $1 AND c.magnitud_codigo = ANY($2::text[]) AND u.tiempo >= h.desde AND (h.hasta IS NULL OR u.tiempo < h.hasta)
            AND ${SQL_LECTURA_VIGENTE}`;

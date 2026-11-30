@@ -546,7 +546,7 @@
         ],
         "responses": {
           "202": {
-            "description": "Recibida: al menos una lectura válida o repetida; trae el resumen"
+            "description": "Recibida: al menos una lectura válida o repetida, o solo de canales retirados; trae el resumen (`guardadas`, `repetidas`, `rechazos` y, si hubo, `omitidas`: las magnitudes de canales retirados, que no son un error del equipo y no van a cuarentena)"
           },
           "400": {
             "description": "Cuerpo ilegible (por ejemplo, una codificación declarada que no es la del cuerpo)"
@@ -578,7 +578,7 @@
     },
     "/dispositivos/{id}/sin-guardar": {
       "get": {
-        "description": "Relee las 20 tramas más recientes del equipo (aceptadas y en cuarentena, dentro de su retención) con el adaptador de su formato, sin escribir nada, y responde `revisadas` y `claves[{clave, magnitud, valor, unidad, visto, origen}]`: lo que traen y el equipo no tiene como canal. `magnitud`: la del catálogo que la recibiría (se agrega con POST /dispositivos/{id}/canales), o null si no hay magnitud ni alias para esa clave; `valor`: el último valor numérico visto (un texto no se muestra); `origen`: `carga` o `enlace` (la señal de una trama LoRaWAN). Hasta 50 claves: primero la señal y las claves con magnitud en el catálogo, después las demás; dentro de cada grupo, la más reciente primero; cada una recortada a 32 caracteres. Lee cargas crudas: exige la acción `escribir` (docs/20 §6). Topes, por proceso: una relectura a la vez; una cada 10 s por persona y equipo, contada desde la última que terminó bien; y 5 s en total para el trabajo en la base, obtener la conexión incluido (docs/10 §8.4 punto 72 i).",
+        "description": "Relee las 20 tramas más recientes del equipo (aceptadas y en cuarentena, dentro de su retención) con el adaptador de su formato, sin escribir nada, y responde `revisadas` y `claves[{clave, magnitud, valor, unidad, visto, origen}]`: lo que traen y el equipo no tiene como canal. `magnitud`: la del catálogo que la recibiría (se agrega con POST /dispositivos/{id}/canales), o null si no hay magnitud ni alias para esa clave; `valor`: el último valor numérico visto (un texto no se muestra); `origen`: `carga` o `enlace` (la señal de una trama LoRaWAN). **Canales retirados** (docs/10 §8.4 punto 73; docs/19 §4 AB, punto 5d): una clave de una magnitud que el equipo tiene RETIRADA lleva `retirada: true` y `canal_id` (el que se vuelve a ofrecer); sin esos campos, la magnitud no está en el equipo y se agrega. **Lo que no viene** (punto 5c): `no_vienen[{canal_id, magnitud, nombre}]` son los canales en uso que NINGUNA de las tramas revisadas trae (con una trama LoRaWAN, `rssi` y `snr` cuentan como «vienen» si trae `rxInfo`); vacía si ninguna trama revisada se entendió. Hasta 50 claves: primero la señal y las claves con magnitud en el catálogo, después las demás; dentro de cada grupo, la más reciente primero; cada una recortada a 32 caracteres. Lee cargas crudas: exige la acción `escribir` (docs/20 §6). Topes, por proceso: una relectura a la vez; una cada 10 s por persona y equipo, contada desde la última que terminó bien; y 5 s en total para el trabajo en la base, obtener la conexión incluido (docs/10 §8.4 punto 72 i).",
         "operationId": "SinGuardarController_sinGuardar",
         "parameters": [
           {
@@ -602,7 +602,7 @@
         ],
         "responses": {
           "200": {
-            "description": "`{revisadas, claves[{clave, magnitud, valor, unidad, visto, origen}]}`"
+            "description": "`{revisadas, claves[{clave, magnitud, valor, unidad, visto, origen, retirada?, canal_id?}], no_vienen[{canal_id, magnitud, nombre}]}`"
           },
           "400": {
             "description": "UUID inválido"
@@ -1063,7 +1063,7 @@
     },
     "/dispositivos/{id}": {
       "get": {
-        "description": "Canales con sus reglas de umbral y última medición, y condiciones abiertas. `en_linea`, `en_servicio_desde` y `espera_hasta`, como en el inventario (docs/19 §2). `intervalo_observado_s` (entero o null): mediana, en segundos, de las diferencias entre los instantes de recepción (truncados al segundo) de las últimas 20 tramas del dispositivo; null con menos de 3 instantes o sin tramas retenidas (RETENCION_TRAMA_DIAS, 30 días por defecto). Informa: la alarma de silencio usa `intervalo_esperado_s`. Por canal: `escala_cero` y `escala_cien` (calibración; null sin ella), `porcentaje` en la última medición, y `actualizado_en` (ISO 8601 UTC con microsegundos), el que se manda tal cual en `PATCH /canales/{id}` (bloqueo optimista).",
+        "description": "Canales con sus reglas de umbral y última medición, y condiciones abiertas. `en_linea`, `en_servicio_desde` y `espera_hasta`, como en el inventario (docs/19 §2). `intervalo_observado_s` (entero o null): mediana, en segundos, de las diferencias entre los instantes de recepción (truncados al segundo) de las últimas 20 tramas del dispositivo; null con menos de 3 instantes o sin tramas retenidas (RETENCION_TRAMA_DIAS, 30 días por defecto). Informa: la alarma de silencio usa `intervalo_esperado_s`. Por canal: `escala_cero` y `escala_cien` (calibración; null sin ella), `porcentaje` en la última medición, y `actualizado_en` (ISO 8601 UTC con microsegundos), el que se manda tal cual en `PATCH /canales/{id}` (bloqueo optimista). `canales` trae solo los canales EN USO; los retirados (docs/10 §8.4 punto 73) van aparte en `canales_retirados[{id, magnitud, nombre, unidad, retirado_en, lecturas, primera_lectura, ultima_lectura, actualizado_en}]` (`lecturas`: cuántas conserva, contadas hasta 100 000: 100 001 significa «más de 100 000»; las dos fechas, null sin lecturas): de ahí se vuelve a ofrecer (`PATCH /canales/{id}` con `retirado: false`) y por ahí sabe quien consume la ficha que una magnitud ya existe y no la ofrece como nueva. El inventario (`GET /dispositivos`) tampoco lista los retirados en `canales`.",
         "operationId": "DispositivosController_detalle",
         "parameters": [
           {
@@ -1297,6 +1297,19 @@
             "in": "query",
             "description": "ISO 8601; una fecha sin hora (AAAA-MM-DD) es las 00:00 UTC, no la medianoche del sitio; por defecto ahora",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "retirados",
+            "required": false,
+            "in": "query",
+            "description": "`si` incluye las mediciones de los canales retirados (docs/10 §8.4 punto 73); por omisión (o `no`), no. Otro valor: 400",
+            "schema": {
+              "enum": [
+                "si",
+                "no"
+              ],
               "type": "string"
             }
           }
@@ -2205,6 +2218,19 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "retirados",
+            "required": false,
+            "in": "query",
+            "description": "`si` incluye en `mediciones` las de los canales retirados (docs/10 §8.4 punto 73); por omisión (o `no`), no. Otro valor: 400",
+            "schema": {
+              "enum": [
+                "si",
+                "no"
+              ],
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2284,6 +2310,19 @@
             "in": "query",
             "description": "ISO 8601; una fecha sin hora (AAAA-MM-DD) es las 00:00 UTC, no la medianoche del sitio; por defecto ahora; como mucho un día en el futuro",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "retirados",
+            "required": false,
+            "in": "query",
+            "description": "Como en GET /sitios/{id}/exportar: `si` cuenta también las mediciones de los canales retirados; la estimación sigue la misma regla que la descarga. Otro valor: 400",
+            "schema": {
+              "enum": [
+                "si",
+                "no"
+              ],
               "type": "string"
             }
           }
@@ -2679,7 +2718,7 @@
     },
     "/dispositivos/{id}/canales": {
       "post": {
-        "description": "Agrega un canal de una magnitud del catálogo (`magnitud`, el código de GET /magnitudes) a un dispositivo ya creado, hasta 20 canales. Idempotente: si ya la tiene, responde ese canal con `agregada: false` y no cambia nada. Los canales existentes no se tocan; lo que llegó antes no se rellena (el canal empieza con la próxima trama). Deja el evento `canal_alta` `{canal_id, magnitud, origen}` con quién. Un nodo LoRaWAN con `rssi` o `snr` guarda desde entonces la señal de cada trama (docs/10 §8.4 punto 71). Exige la acción `escribir` en el sitio (docs/20 §6).",
+        "description": "Agrega un canal de una magnitud del catálogo (`magnitud`, el código de GET /magnitudes) a un dispositivo ya creado, hasta 20 canales. Idempotente: si ya la tiene en uso, responde ese canal con `agregada: false` y no cambia nada. Si la magnitud está **retirada**, la vuelve a ofrecer sobre la MISMA fila (nunca inserta otra: la unicidad dispositivo-magnitud lo impide) y responde `agregada: true, reofrecida: true`, con el evento `canal_reofrecido` en vez de `canal_alta`. El máximo de canales cuenta solo los que están en uso. Los canales existentes no se tocan. Sin `rellenar`, lo que llegó antes no se rellena (el canal empieza con la próxima trama). Deja el evento `canal_alta` `{canal_id, magnitud, origen}` con quién. Con `rellenar: true` (docs/10 §8.4 punto 73 (vi); docs/19 §4 AB), rellena esa magnitud —también si el canal ya existía— volviendo a leer las tramas y las rechazadas retenidas del equipo, de la más reciente a la más antigua y por tandas, con los mismos adaptadores y la misma validación de la recepción (también `rssi` y `snr` de las tramas LoRaWAN). Cada lectura lleva la hora de recepción de su trama y, como hora del dato, la del emisor si es plausible o esa misma: repetirlo no duplica. No publica en vivo, no evalúa umbrales, no cuenta para el tope por hora y no toca el estado del equipo. Tope de 5 000 tramas o 8 s por petición: si se corta, `relleno.completo` es false y `relleno.desde` es la hora de la trama más antigua revisada; se continúa con `rellenar_hasta` = ese `desde`. Solo alcanza lo que la retención de tramas conserva. Con lecturas rellenadas, deja el evento `canal_rellenado` `{canal_id, magnitud, revisadas, rellenadas, desde, hasta, origen}` con quién. Un nodo LoRaWAN con `rssi` o `snr` guarda desde entonces la señal de cada trama (docs/10 §8.4 punto 71). Exige la acción `escribir` en el sitio (docs/20 §6).",
         "operationId": "AltaController_agregarCanal",
         "parameters": [
           {
@@ -2714,10 +2753,21 @@
                   "magnitud": {
                     "type": "string",
                     "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                  },
+                  "rellenar": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Rellenar la magnitud desde las tramas retenidas del equipo (también si el canal ya existía)"
+                  },
+                  "rellenar_hasta": {
+                    "type": "string",
+                    "pattern": "^(?:19|20)\\d{2}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+                    "description": "Solo con rellenar: true: revisa solo tramas anteriores a esta hora (continuar un relleno cortado: el `desde` anterior)"
                   }
                 },
                 "example": {
-                  "magnitud": "snr"
+                  "magnitud": "snr",
+                  "rellenar": true
                 }
               }
             }
@@ -2725,7 +2775,7 @@
         },
         "responses": {
           "200": {
-            "description": "`{agregada, dispositivo_id, canal{id, magnitud, unidad, etiqueta, escala_cero, escala_cien}}`: el canal nuevo, o el que ya tenía esa magnitud"
+            "description": "`{agregada, reofrecida, dispositivo_id, canal{id, magnitud, unidad, etiqueta, escala_cero, escala_cien}, relleno}`: el canal nuevo, el que ya tenía esa magnitud o el retirado que se volvió a ofrecer (`reofrecida: true`); `relleno` es null si no se pidió, o `{revisadas, rellenadas, omitidas, desde, hasta, completo}` (`desde` y `hasta`: horas de recepción de la trama más antigua y la más reciente revisadas, null si no hubo)"
           },
           "400": {
             "description": "UUID inválido, o la magnitud no tiene la forma o no está en el catálogo: `errores[{campo, motivo}]`"
@@ -2742,8 +2792,11 @@
           "409": {
             "description": "Está dado de baja, o ya tiene 20 canales"
           },
+          "429": {
+            "description": "Con `rellenar`: ya se está rellenando ese equipo, o hay otros rellenos en curso (`codigo`, `reintentar_en_s`)"
+          },
           "503": {
-            "description": "Otra operación sobre el mismo dispositivo en curso"
+            "description": "Otra operación sobre el mismo dispositivo en curso, o el relleno pasó de su plazo"
           }
         },
         "security": [
@@ -3135,7 +3188,7 @@
             "description": "El canal no existe, o es de otro sitio"
           },
           "409": {
-            "description": "El canal cambió desde la ficha enviada; `actualizado_en` trae el vigente"
+            "description": "El canal cambió desde la ficha enviada (`actualizado_en` trae el vigente), o está retirado (`codigo: canal_retirado`: volver a ofrecerlo primero)"
           }
         },
         "security": [
@@ -3151,7 +3204,7 @@
     },
     "/canales/{id}": {
       "patch": {
-        "description": "Fija `escala_cero` y `escala_cien`, el valor de la magnitud que corresponde al 0 % y al 100 % (las dos con valor), o las quita (las dos null). Las dos o ninguna, números finitos y distintas; `escala_cien` < `escala_cero` es válido (sensor que baja al crecer lo medido). **Bloqueo optimista:** `actualizado_en` es el que entregó la ficha (`GET /dispositivos/{id}`) para este canal, tal cual (trae microsegundos); si el canal cambió desde entonces, 409 con la hora del cambio y el `actualizado_en` vigente. Deja el evento `canal_calibrado` del dispositivo con la escala anterior y la nueva. Nada guardado se reescribe: el porcentaje de la ficha, del histórico y del canal en vivo sale con la escala vigente desde la siguiente consulta o lectura. Exige sesión de administrador del sitio o `X-Clave-Admin` (docs/10 §8.4 punto 51; docs/20 §6).",
+        "description": "**Dos cuerpos, dos acciones** (no se combinan: con `retirado` y `escala_cero` o `escala_cien` a la vez, 400). **(1) `{retirado: boolean, actualizado_en?}`** (docs/10 §8.4 punto 73; docs/19 §4 AB): `retirado: true` retira el canal —una fecha en el canal, no un borrado: deja de recibir lecturas y de mostrarse, conserva sus lecturas y sus reglas, y se cierran sus condiciones de umbral abiertas con el motivo «canal retirado» (un evento `condicion_cerrada` por cada una)—; `retirado: false` lo vuelve a ofrecer, sobre la MISMA fila y con su historia (cuenta para el máximo de canales del equipo). No pide `escala_cero` ni `escala_cien`; `actualizado_en` es opcional (con él, bloqueo optimista; sin él, el último en llegar gana). Idempotente: pedir el estado en que ya está responde `cambio: false`, sin evento. Deja el evento `canal_retirado` `{canal_id, magnitud, lecturas, condiciones_cerradas, origen}` o `canal_reofrecido` `{canal_id, magnitud, origen}`, con quién. Responde `{id, dispositivo_id, magnitud, unidad, etiqueta, escala_cero, escala_cien, retirado_en, actualizado_en, cambio, lecturas, condiciones_cerradas}` (`lecturas`: cuántas conserva, solo al retirar; se cuenta hasta 100 000 y un valor de 100 001 significa «más de 100 000»). 409 si el dispositivo está de baja. **(2) Calibración**: Fija `escala_cero` y `escala_cien`, el valor de la magnitud que corresponde al 0 % y al 100 % (las dos con valor), o las quita (las dos null). Las dos o ninguna, números finitos y distintas; `escala_cien` < `escala_cero` es válido (sensor que baja al crecer lo medido). **Bloqueo optimista:** `actualizado_en` es el que entregó la ficha (`GET /dispositivos/{id}`) para este canal, tal cual (trae microsegundos); si el canal cambió desde entonces, 409 con la hora del cambio y el `actualizado_en` vigente. Deja el evento `canal_calibrado` del dispositivo con la escala anterior y la nueva. Nada guardado se reescribe: el porcentaje de la ficha, del histórico y del canal en vivo sale con la escala vigente desde la siguiente consulta o lectura. Exige sesión de administrador del sitio o `X-Clave-Admin` (docs/10 §8.4 punto 51; docs/20 §6).",
         "operationId": "CanalesAdminController_calibrar",
         "parameters": [
           {
@@ -3178,41 +3231,67 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "required": [
-                  "escala_cero",
-                  "escala_cien",
-                  "actualizado_en"
-                ],
-                "properties": {
-                  "escala_cero": {
-                    "type": "number",
-                    "nullable": true,
-                    "description": "Valor de la magnitud (unidad canónica) que corresponde al 0 %; null con escala_cien null quita la calibración"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "retirado"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "retirado": {
+                        "type": "boolean",
+                        "description": "true retira el canal; false lo vuelve a ofrecer"
+                      },
+                      "actualizado_en": {
+                        "type": "string",
+                        "pattern": "^(?:19|20)\\d{2}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+                        "description": "Opcional: el `actualizado_en` del canal en la ficha, tal cual, para el bloqueo optimista"
+                      }
+                    },
+                    "example": {
+                      "retirado": true
+                    }
                   },
-                  "escala_cien": {
-                    "type": "number",
-                    "nullable": true,
-                    "description": "Valor que corresponde al 100 %; distinto de escala_cero"
-                  },
-                  "actualizado_en": {
-                    "type": "string",
-                    "pattern": "^(?:19|20)\\d{2}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
-                    "description": "El `actualizado_en` del canal en la ficha, tal cual (ISO 8601 UTC con microsegundos)"
+                  {
+                    "type": "object",
+                    "required": [
+                      "escala_cero",
+                      "escala_cien",
+                      "actualizado_en"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "escala_cero": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Valor de la magnitud (unidad canónica) que corresponde al 0 %; null con escala_cien null quita la calibración"
+                      },
+                      "escala_cien": {
+                        "type": "number",
+                        "nullable": true,
+                        "description": "Valor que corresponde al 100 %; distinto de escala_cero"
+                      },
+                      "actualizado_en": {
+                        "type": "string",
+                        "pattern": "^(?:19|20)\\d{2}-\\d{2}-\\d{2}T(?:[01]\\d|2[0-3]):\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})$",
+                        "description": "El `actualizado_en` del canal en la ficha, tal cual (ISO 8601 UTC con microsegundos)"
+                      }
+                    },
+                    "example": {
+                      "escala_cero": 2.205,
+                      "escala_cien": 1.17,
+                      "actualizado_en": "2026-10-22T18:04:31.123456Z"
+                    }
                   }
-                },
-                "example": {
-                  "escala_cero": 2.205,
-                  "escala_cien": 1.17,
-                  "actualizado_en": "2026-10-22T18:04:31.123456Z"
-                }
+                ]
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Canal calibrado: `id`, `dispositivo_id`, `magnitud`, `unidad`, `etiqueta`, `escala_cero`, `escala_cien` y el `actualizado_en` nuevo (el que va en el próximo cambio)"
+            "description": "Con calibración: `id`, `dispositivo_id`, `magnitud`, `unidad`, `etiqueta`, `escala_cero`, `escala_cien` y el `actualizado_en` nuevo (el que va en el próximo cambio). Con `retirado`: lo mismo más `retirado_en` (nulo = en uso), `cambio`, `lecturas` y `condiciones_cerradas`"
           },
           "400": {
             "description": "UUID inválido, o cuerpo inválido (una sola escala, iguales, no finitas, sin actualizado_en): `message` es la lista de motivos"
@@ -3227,7 +3306,7 @@
             "description": "El canal no existe, o es de otro sitio"
           },
           "409": {
-            "description": "«alguien lo cambió a las HH:MM UTC (…); recarga»: el canal cambió desde la ficha enviada; `actualizado_en` trae el vigente"
+            "description": "«alguien lo cambió a las HH:MM UTC (…); recarga»: el canal cambió desde la ficha enviada (`actualizado_en` trae el vigente); calibrar un canal retirado (`codigo: canal_retirado`); o el dispositivo está de baja"
           },
           "503": {
             "description": "Sin clave de administrador configurada, u otra operación sobre el mismo canal en curso"
@@ -3238,7 +3317,63 @@
             "sesion": []
           }
         ],
-        "summary": "Calibrar un canal (o quitar su calibración)",
+        "summary": "Calibrar un canal (o quitar su calibración), o retirarlo y volver a ofrecerlo",
+        "tags": [
+          "canales"
+        ]
+      },
+      "delete": {
+        "description": "Quita de verdad un canal que **no tiene ninguna lectura guardada** (por ejemplo, uno agregado por error): solo por la función `fn_borrar_canal_vacio` de la base, que revisa y borra con la fila bloqueada (la aplicación no tiene `DELETE` sobre `canal`). Con lecturas, 409 con `codigo: canal_con_lecturas` y un mensaje que propone retirarlo (`PATCH` con `retirado: true`). Las reglas del canal caen con él. Deja el evento `canal_borrado` `{canal_id, magnitud, origen}` con quién (la fila ya no existe: la magnitud va en el detalle). 409 también si el dispositivo está de baja. Responde `{id, dispositivo_id, magnitud, borrado: true}`. Exige la acción `escribir` en el sitio del canal (docs/20 §6).",
+        "operationId": "CanalesAdminController_borrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "UUID del canal",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Clave-Admin",
+            "in": "header",
+            "description": "Sin sesión: la clave de administrador (HTTP_CLAVE_ADMIN), como usuario del sistema (docs/20 §5)",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`{id, dispositivo_id, magnitud, borrado: true}`"
+          },
+          "400": {
+            "description": "UUID inválido"
+          },
+          "401": {
+            "description": "Sin sesión ni X-Clave-Admin, o X-Clave-Admin incorrecta"
+          },
+          "403": {
+            "description": "Un perfil sin ese permiso en ese sitio (docs/20 §6), o sesión sin la cabecera X-Pedido: panel"
+          },
+          "404": {
+            "description": "El canal no existe, o es de otro sitio"
+          },
+          "409": {
+            "description": "`codigo: canal_con_lecturas` (tiene lecturas: retíralo), o el dispositivo está de baja"
+          },
+          "503": {
+            "description": "Otra operación sobre el mismo dispositivo o canal en curso, o la base no responde"
+          }
+        },
+        "security": [
+          {
+            "sesion": []
+          }
+        ],
+        "summary": "Borrar un canal sin lecturas",
         "tags": [
           "canales"
         ]

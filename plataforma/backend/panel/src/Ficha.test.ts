@@ -7,21 +7,28 @@ import type { Condicion, DispositivoFicha, EventoDispositivo, Historico, Histori
 // Desde el tablero v2 también guarda las opciones (ganchos de selección, bandas, cursor) y ofrece lo que el zoom usa: `over` (el doble
 // clic), `select` y `posToVal` (aquí, píxel = segundo, para elegir la ventana exacta).
 interface Opciones { title: string; bands?: unknown[]; series: { label?: string }[]; cursor?: { sync?: { key: string } }; hooks: { setSelect?: ((u: unknown) => void)[] } }
-const graficos: { datos: unknown; destruido: boolean; titulo: string; opciones: Opciones; u: { over: HTMLElement; select: { left: number; width: number } } }[] = [];
+type Grafico = { datos: unknown; destruido: boolean; titulo: string; opciones: Opciones; u: { over: HTMLElement; select: { left: number; width: number } } };
+// `graficos`: el de un canal «en grande» (y los de siempre); `pequenos`: los de la cuadrícula de la ficha (docs/19 §4 AE), que viven dentro
+// de `[data-cuadricula]`. Cada doble guarda SU registro (antes `setData` y `destroy` escribían en el último creado: con varios lienzos a la vez
+// habrían escrito en el equivocado).
+const graficos: Grafico[] = [];
+const pequenos: Grafico[] = [];
 vi.mock('uplot', () => {
   class UPlotFalso {
     over = document.createElement('div');
     select = { left: 0, width: 0, top: 0, height: 0 };
+    registro: Grafico;
     constructor(o: Opciones, datos: unknown, el: HTMLElement) {
       el.appendChild(document.createElement('canvas'));
-      graficos.push({ datos, destruido: false, titulo: el.dataset.titulo ?? '', opciones: o, u: this }); // el título, del contenedor: el lienzo ya no lo repite (L4b)
+      this.registro = { datos, destruido: false, titulo: el.dataset.titulo ?? '', opciones: o, u: this }; // el título, del contenedor: el lienzo ya no lo repite (L4b)
+      (el.closest('[data-cuadricula]') === null ? graficos : pequenos).push(this.registro);
     }
     posToVal(px: number): number { return px; }
     setSelect(): void {}
     redraw(): void {}
-    setData(d: unknown): void { graficos[graficos.length - 1]!.datos = d; }
+    setData(d: unknown): void { this.registro.datos = d; }
     setSize(): void {}
-    destroy(): void { graficos[graficos.length - 1]!.destruido = true; }
+    destroy(): void { this.registro.destruido = true; }
     static tzDate(d: Date): Date { return d; }
   }
   return { default: UPlotFalso };
@@ -80,6 +87,7 @@ beforeEach(() => {
   eventos = [];
   eventosSiguiente = null;
   graficos.length = 0;
+  pequenos.length = 0;
   peticiones.length = 0;
   vi.useFakeTimers({ now: AHORA, toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
   FuenteControlable.instancias.length = 0;
@@ -122,6 +130,13 @@ describe('Ficha (P3): identidad, canales, gráfico, condiciones y rechazadas, le
     expect(screen.getByText('sin umbrales')).toBeTruthy();
   });
 
+  it('un color por magnitud (docs/19 §4 AC): cada tarjeta de canal lleva la clase de su magnitud', async () => {
+    render(Ficha, { id: ID, canal: 'c-temp' });
+    await waitFor(() => expect(graficos).toHaveLength(1));
+    expect(document.querySelector('[data-canal-id="c-temp"]')!.classList.contains('mag-serie-2')).toBe(true);
+    expect(document.querySelector('[data-canal-id="c-hum"]')!.classList.contains('mag-serie-1')).toBe(true);
+  });
+
   it('esperando su primera trama (docs/19 §2 y §4, P): el estado con su palabra y desde cuándo espera y cuándo pasaría a «Sin señal», en la zona del sitio con el UTC al pasar el cursor; vencido, lo dice', async () => {
     const original = vi.mocked(fetch).getMockImplementation()!;
     const conFicha = (f: DispositivoFicha) => vi.mocked(fetch).mockImplementation(async (ruta, init) =>
@@ -147,7 +162,7 @@ describe('Ficha (P3): identidad, canales, gráfico, condiciones y rechazadas, le
   });
 
   it('pide el histórico del primer canal con el rango por defecto (24 h, 15 minutes) y se lo entrega al gráfico', async () => {
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-historico]')).toBeTruthy());
     await waitFor(() => expect(graficos).toHaveLength(1));
     expect(peticiones.filter((p) => p.startsWith('/condiciones?') && !p.includes('desde=')).sort()).toEqual([`/condiciones?dispositivo=${ID}&abiertas=true&limite=500`, `/condiciones?dispositivo=${ID}&limite=50`]);
@@ -168,7 +183,7 @@ describe('Ficha (P3): identidad, canales, gráfico, condiciones y rechazadas, le
   });
 
   it('una medición en vivo del canal visible actualiza la tarjeta y entra al gráfico en un lote (250 ms); en pausa, no', async () => {
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-historico]')).toBeTruthy());
     await waitFor(() => expect(graficos).toHaveLength(1)); // desde el incremento 2 el gráfico se monta con la primera respuesta (punto 2)
     const fuente = FuenteControlable.instancias[0]!;
@@ -188,7 +203,7 @@ describe('Ficha (P3): identidad, canales, gráfico, condiciones y rechazadas, le
   });
 
   it('«Reanudar» vuelve a pedir una vez la ficha y el histórico (L4a): lo que llegó en pausa no se pierde; otro toque a «Pausar» no pide nada', async () => {
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(graficos).toHaveLength(1));
     const fuente = FuenteControlable.instancias[0]!;
     fuente.abrir();
@@ -264,7 +279,7 @@ describe('Ficha (P3): identidad, canales, gráfico, condiciones y rechazadas, le
       if (ruta.startsWith('/canales/c-hum/historico')) return new Response(JSON.stringify({ ...historico, canal_id: 'c-hum', magnitud: 'humedad', unidad: '%RH', tiempos: [1], valores: [55], muestras: [1], puntos: 1 }));
       return new Response('', { status: 404 });
     }));
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(graficos).toHaveLength(1));
     expect(graficos[0]!.titulo).toBe('Temperatura (°C)');
     document.querySelector<HTMLButtonElement>('[data-canal-id="c-hum"]')!.click();
@@ -301,7 +316,7 @@ describe('Ficha (P3), incremento 1: rango vacío, intervalo observado, reloj de 
 
   it('rango vacío con última medición hace 4 d: lo dice con fecha y hora del sitio, y el botón elige 7 días solo al pulsarlo', async () => {
     conUltima('2026-10-08T15:00:00Z');
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-rango-vacio]')).toBeTruthy());
     expect(vacio()).toContain('Sin mediciones en este rango; la última es de hace 4 d (8 de octubre de 2026, 12:00)');
     const boton = screen.getByRole('button', { name: 'Ver la última medición' });
@@ -316,7 +331,7 @@ describe('Ficha (P3), incremento 1: rango vacío, intervalo observado, reloj de 
 
   it('con puntos en el rango no aparece ni el texto ni el botón', async () => {
     conUltima('2026-10-08T15:00:00Z', {}, 2);
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-historico]')?.textContent).toContain('2 puntos'));
     expect(document.querySelector('[data-rango-vacio]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ver la última medición' })).toBeNull();
@@ -324,7 +339,7 @@ describe('Ficha (P3), incremento 1: rango vacío, intervalo observado, reloj de 
 
   it('última medición de hace más de 30 días: remite a exportar, sin botón; sin ninguna medición, solo «sin mediciones»', async () => {
     conUltima('2026-08-01T15:00:00Z');
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-rango-vacio]')).toBeTruthy());
     expect(vacio()).toContain('El panel no dibuja más de 30 días: para verla, exporta sus mediciones.');
     // Un botón que descarga por fetch con la sesión (nunca un enlace directo a la API): la semana que precede a la última medición.
@@ -336,7 +351,7 @@ describe('Ficha (P3), incremento 1: rango vacío, intervalo observado, reloj de 
     expect(screen.queryByRole('button', { name: 'Ver la última medición' })).toBeNull();
     cleanup();
     conUltima(null);
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(vacio()).toBe('Sin mediciones en este rango.'));
     expect(screen.queryByRole('button', { name: 'Ver la última medición' })).toBeNull();
   });
@@ -460,7 +475,7 @@ describe('Ficha (P3), incremento 2: cambio sin blanco, error con reintento, reso
   it('al cambiar de rango conserva la serie anterior y dice «cargando…»; con la respuesta la reemplaza y recién entonces escribe la URL', async () => {
     historicoDiferido();
     const vistas: string[] = [];
-    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    render(Ficha, { id: ID, canal: 'c-temp', alCambiarVista: (f: string) => vistas.push(f) });
     await waitFor(() => expect(pendientes).toHaveLength(1));
     pendientes[0]!.responder(new Response(JSON.stringify(historico)));
     await waitFor(() => expect(graficos).toHaveLength(1));
@@ -482,7 +497,7 @@ describe('Ficha (P3), incremento 2: cambio sin blanco, error con reintento, reso
   it('con error conserva la serie, dice el error con «Reintentar» y no toca la URL; «Reintentar» vuelve a pedir y se recupera', async () => {
     historicoDiferido();
     const vistas: string[] = [];
-    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    render(Ficha, { id: ID, canal: 'c-temp', alCambiarVista: (f: string) => vistas.push(f) });
     await waitFor(() => expect(pendientes).toHaveLength(1));
     pendientes[0]!.responder(new Response(JSON.stringify(historico)));
     await waitFor(() => expect(textoPuntos()).toContain('2 puntos'));
@@ -504,7 +519,7 @@ describe('Ficha (P3), incremento 2: cambio sin blanco, error con reintento, reso
 
   it('resolución: «auto» y las que dan de 2 a 2 500 puntos; elegir una pide su intervalo y la escribe en la URL; un rango donde no sirve vuelve a «auto»', async () => {
     const vistas: string[] = [];
-    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    render(Ficha, { id: ID, canal: 'c-temp', alCambiarVista: (f: string) => vistas.push(f) });
     await waitFor(() => expect(textoPuntos()).toContain('2 puntos'));
     const select = document.querySelector<HTMLSelectElement>('[data-resolucion]')!;
     expect([...select.options].map((o) => o.value)).toEqual(['auto', '1m', '5m', '15m', '1h', '6h']);
@@ -532,7 +547,7 @@ describe('Ficha (P3), incremento 2: cambio sin blanco, error con reintento, reso
   });
 
   it('bajo el gráfico: mín, máx y promedio de los promedios dibujados, y el CSV de la ventana visible', async () => {
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-resumen-rango]')).toBeTruthy());
     expect(document.querySelector('[data-resumen-rango]')!.textContent!.replace(/\s+/g, ' ')).toBe('en este rango: mín 20 °C · máx 21 °C · promedio de los 2 promedios dibujados 20,5 °C');
     const d = espiarDescargas();
@@ -550,7 +565,7 @@ describe('Ficha (P3), incremento 2: cambio sin blanco, error con reintento, reso
   it('rango vacío: el mensaje y un gráfico sin puntos (con la ventana pedida en el eje; se mira en el navegador), sin resumen', async () => {
     const base = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (ruta: string) => (ruta.startsWith('/canales/c-temp/historico') ? new Response(JSON.stringify({ ...historico, puntos: 0, tiempos: [], valores: [], muestras: [] })) : base(ruta))));
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-rango-vacio]')).toBeTruthy());
     await waitFor(() => expect(graficos).toHaveLength(1));
     expect(document.querySelector('.grafico')?.getAttribute('data-puntos')).toBe('0');
@@ -644,7 +659,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
 
   it('arrastrar acota la ventana: pide la resolución más fina admisible, la escribe en la URL y el vivo deja de agregar puntos; «Volver» y el doble clic deshacen', async () => {
     const vistas: string[] = [];
-    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    render(Ficha, { id: ID, canal: 'c-temp', alCambiarVista: (f: string) => vistas.push(f) });
     await waitFor(() => expect(graficos).toHaveLength(1));
     seleccionar(ahoraS - 3 * HORA, ahoraS - 2 * HORA); // una hora, hace tres
     await waitFor(() => expect(historicos()).toHaveLength(2));
@@ -680,7 +695,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
 
   it('una ventana de la URL (enlace compartido) se respeta al abrir; un clic sin arrastre no hace zoom', async () => {
     const fija = { desde: new Date('2026-10-12T10:00:00Z'), hasta: new Date('2026-10-12T11:00:00Z') };
-    render(Ficha, { id: ID, fija });
+    render(Ficha, { id: ID, canal: 'c-temp', fija });
     await waitFor(() => expect(historicos()).toHaveLength(1));
     expect(historicos()[0]).toContain('desde=2026-10-12T10%3A00%3A00.000Z');
     expect(historicos()[0]).toContain('intervalo=1+minute');
@@ -695,7 +710,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
   // HU-07 (docs/19 §4, D1b): elegir las fechas en la ficha. Santiago en octubre está en UTC−03:00: 08:00 del sitio son las 11:00 UTC.
   it('a medida: «Desde» y «Hasta» en la hora del sitio; el histórico, las condiciones y el historial de eventos piden esa misma ventana y la URL la lleva', async () => {
     const vistas: string[] = [];
-    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    render(Ficha, { id: ID, canal: 'c-temp', alCambiarVista: (f: string) => vistas.push(f) });
     await waitFor(() => expect(graficos).toHaveLength(1));
     screen.getByRole('button', { name: 'A medida' }).click();
     await waitFor(() => expect(document.querySelector('[data-desde]')).toBeTruthy());
@@ -719,7 +734,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
   });
 
   it('a medida inválido (fin ≤ inicio, más de 366 días, campo vacío): no pide nada y dice el motivo ligado a los campos; luego un rango bueno sí pide', async () => {
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(graficos).toHaveLength(1));
     screen.getByRole('button', { name: 'A medida' }).click();
     await waitFor(() => expect(document.querySelector('[data-desde]')).toBeTruthy());
@@ -753,7 +768,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
     const conBanda = { ...historico, minimos: [19, 20], maximos: [22, 23] };
     const base = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (ruta: string) => (ruta.startsWith('/canales/c-temp/historico') ? new Response(JSON.stringify(conBanda)) : base(ruta))));
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(graficos).toHaveLength(1));
     expect(graficos[0]!.opciones.bands).toEqual([]);
     screen.getByRole('button', { name: 'Mostrar mín–máx' }).click();
@@ -763,7 +778,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
     expect(graficos[1]!.datos).toEqual([[1760270400, 1760271300], [20, 21], [null, null], [19, 20], [22, 23]]);
     cleanup();
     vi.stubGlobal('fetch', base);
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('[data-historico]')).toBeTruthy());
     expect(screen.queryByRole('button', { name: 'Mostrar mín–máx' })).toBeNull();
   });
@@ -771,7 +786,7 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
   it('umbrales como líneas con etiqueta y su histéresis; las condiciones del canal en la ventana, como franjas', async () => {
     const base = globalThis.fetch;
     vi.stubGlobal('fetch', vi.fn(async (ruta: string) => (ruta.startsWith('/canales/c-hum/historico') ? new Response(JSON.stringify({ ...historico, canal_id: 'c-hum', unidad: '%RH' })) : base(ruta))));
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('.grafico')?.getAttribute('data-umbrales')).toBe('2'));
     expect(peticiones.some((p) => p.startsWith(`/condiciones?dispositivo=${ID}&desde=`))).toBe(true);
     await waitFor(() => expect(document.querySelector('.grafico')?.getAttribute('data-franjas')).toBe('2'));
@@ -787,26 +802,13 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
     const muchas = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, tipo: 'umbral', abierta_en: '2026-10-12T14:00:00Z', cerrada_en: '2026-10-12T14:01:00Z', duracion_s: 60, dispositivo_id: ID, id_fisico: 'dev-0001', dispositivo: 'Invernadero', umbral_alto: 30, umbral_bajo: null, magnitud: 'temperatura' }));
     let n = 500;
     vi.stubGlobal('fetch', vi.fn(async (ruta: string) => (ruta.startsWith(`/condiciones?dispositivo=${ID}&desde=`) ? new Response(JSON.stringify(muchas(n))) : base(ruta))));
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(screen.getByText(/Se muestran las 500 condiciones más recientes/)).toBeTruthy());
     cleanup();
     n = 499;
-    render(Ficha, { id: ID });
+    render(Ficha, { id: ID, canal: 'c-temp' });
     await waitFor(() => expect(document.querySelector('.grafico')?.getAttribute('data-franjas')).toBe('499'));
     expect(screen.queryByText(/Se muestran las 500 condiciones más recientes/)).toBeNull();
-  });
-
-  it('«Todos los canales»: una petición para todos y una gráfica pequeña por canal, con el cursor sincronizado', async () => {
-    render(Ficha, { id: ID });
-    await waitFor(() => expect(graficos).toHaveLength(1));
-    screen.getByRole('button', { name: 'Todos los canales' }).click();
-    await waitFor(() => expect(document.querySelectorAll('[data-grafico-canal]')).toHaveLength(2));
-    const pedidas = peticiones.filter((p) => p.startsWith(`/dispositivos/${ID}/historico?`));
-    expect(pedidas).toHaveLength(1);
-    expect(pedidas[0]).toContain('intervalo=15+minutes');
-    await waitFor(() => expect(graficos).toHaveLength(3));
-    expect(new Set(graficos.map((g) => g.opciones.cursor?.sync?.key))).toEqual(new Set([`ficha-${ID}`]));
-    expect(graficos.map((g) => g.titulo).slice(1)).toEqual(['Temperatura (°C)', 'Humedad (%RH)']);
   });
 
   it('historial de eventos del rango, con quién lo hizo, y «Más antiguos» por cursor; rechazadas iguales agrupadas con «× N»', async () => {
@@ -832,12 +834,323 @@ describe('Ficha v2: zoom, banda, umbrales, todos los canales, eventos, rechazada
   });
 
   it('unidades de la persona: con °F la tarjeta, el título, la serie y los umbrales se convierten al mostrar (la petición no cambia)', async () => {
-    render(Ficha, { id: ID, unidades: { temperatura: 'F', longitud: 'mm' } });
+    render(Ficha, { id: ID, canal: 'c-temp', unidades: { temperatura: 'F', longitud: 'mm' } });
     await waitFor(() => expect(document.querySelector('[data-ultima]')?.textContent).toBe('70,7 °F'));
     await waitFor(() => expect(graficos).toHaveLength(1));
     expect(graficos[0]!.titulo).toBe('Temperatura (°F)');
     expect(graficos[0]!.datos).toEqual([[1760270400, 1760271300], [68, 69.8], [null, null]]);
     expect(screen.getByText(/umbrales: 41 °F a 86 °F \(histéresis 0,9 °F\)/)).toBeTruthy();
     expect(historicos()[0]).not.toContain('F'); // la API no sabe de unidades de la persona
+  });
+});
+
+// ── La ficha con varias gráficas a primera vista y lo secundario plegado (docs/19 §4 AE) ─────────────────────────────────────────────
+describe('Ficha: cuadrícula de gráficas pequeñas (docs/19 §4 AE, punto 1)', () => {
+  const sobreHistoricoDeTodos = (cuerpo: (ruta: string, init?: RequestInit) => Response | Promise<Response> | null): void => {
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (ruta: string, init?: RequestInit) => {
+      const r = cuerpo(ruta, init);
+      if (r === null) return base(ruta, init); // lo que no se sustituye pasa por el doble de siempre, que anota la petición
+      peticiones.push(ruta);
+      return r;
+    }));
+  };
+  const pedidosDeTodos = (): string[] => peticiones.filter((p) => p.startsWith(`/dispositivos/${ID}/historico?`));
+  const cuadricula = (): string[] => [...document.querySelectorAll('[data-grafica-canal]')].map((e) => e.getAttribute('data-grafica-canal')!);
+
+  it('una gráfica pequeña por canal con UN solo pedido de histórico para todas; nombre y unidad escritos, el color de su magnitud y el cursor sincronizado', async () => {
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(pequenos).toHaveLength(2));
+    expect(pedidosDeTodos()).toHaveLength(1);
+    expect(pedidosDeTodos()[0]).toContain('intervalo=15+minutes');
+    expect(graficos).toHaveLength(0); // sin `canal` en la URL no hay gráfica grande: la cuadrícula sola
+    expect(cuadricula()).toEqual(['c-temp', 'c-hum']);
+    expect(pequenos.map((g) => g.titulo)).toEqual(['Temperatura (°C)', 'Humedad (%RH)']);
+    const t = document.querySelector('[data-grafica-canal="c-temp"]')!;
+    const h = document.querySelector('[data-grafica-canal="c-hum"]')!;
+    expect(t.textContent).toContain('Temperatura');
+    expect(t.textContent).toContain('(°C)');
+    expect(h.textContent).toContain('Humedad · suelo');
+    expect(t.classList.contains('mag-serie-2')).toBe(true); // naranja: temperatura
+    expect(h.classList.contains('mag-serie-1')).toBe(true); // azul: humedad
+    expect(pequenos[0]!.opciones.series.map((x) => x.label)).toEqual(['Hora', 'promedio']);
+    expect(pequenos[0]!.datos).toEqual([[1760270400, 1760271300], [20, 21]]);
+    expect(new Set(pequenos.map((g) => g.opciones.cursor?.sync?.key))).toEqual(new Set([`ficha-${ID}`]));
+    expect(t.querySelector('[data-grafica-ultimo]')!.textContent).toBe('21,5 °C');
+  });
+
+  it('un canal sin datos en el rango conserva su recuadro con «Sin datos de … en este rango» y no crea lienzo', async () => {
+    sobreHistoricoDeTodos((ruta) => (ruta.startsWith(`/dispositivos/${ID}/historico?`)
+      ? new Response(JSON.stringify({ ...todos, canales: [todos.canales[0], { ...todos.canales[1], valores: [null, null], minimos: [null, null], maximos: [null, null] }] }))
+      : null));
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(document.querySelector('[data-grafica-sin-datos]')).toBeTruthy());
+    expect(cuadricula()).toEqual(['c-temp', 'c-hum']);
+    expect(document.querySelector('[data-grafica-canal="c-hum"] [data-grafica-sin-datos]')!.textContent).toBe('Sin datos de Humedad · suelo en este rango');
+    expect(document.querySelector('[data-grafica-canal="c-temp"] [data-grafica-sin-datos]')).toBeNull();
+    await waitFor(() => expect(pequenos).toHaveLength(1)); // solo la que tiene datos
+  });
+
+  describe('con ocho canales', () => {
+    const magnitudes = ['temperatura', 'bateria', 'humedad', 'presion', 'rssi', 'pm10', 'tension', 'snr'];
+    const ocho: DispositivoFicha = { ...ficha, canales: magnitudes.map((m, i) => ({ id: `c${i}`, magnitud: m, magnitud_nombre: m[0]!.toUpperCase() + m.slice(1), unidad: 'x', etiqueta: null, reglas: null, ultima_medicion: null })) };
+    const todosOcho: HistoricoDispositivo = { tiempos: [1, 2], canales: ocho.canales.map((c) => ({ id: c.id, magnitud: c.magnitud, magnitud_nombre: c.magnitud_nombre, unidad: 'x', valores: [1, 2], minimos: [1, 2], maximos: [1, 2] })) };
+    beforeEach(() => sobreHistoricoDeTodos((ruta) => {
+      if (ruta === `/dispositivos/${ID}`) return new Response(JSON.stringify(ocho));
+      if (ruta.startsWith(`/dispositivos/${ID}/historico?`)) return new Response(JSON.stringify(todosOcho));
+      if (ruta.startsWith('/canales/')) return new Response(JSON.stringify({ ...historico, canal_id: 'c0' }));
+      return null;
+    }));
+
+    it('más de seis canales: se dibujan seis (lo que se mide primero, la salud al final) y «Ver las 2 restantes» dibuja el resto', async () => {
+      render(Ficha, { id: ID });
+      await waitFor(() => expect(pequenos).toHaveLength(6));
+      expect(cuadricula()).toEqual(['c0', 'c2', 'c3', 'c5', 'c1', 'c4']); // temperatura, humedad, presión, pm10; luego batería y rssi
+      expect(pedidosDeTodos()).toHaveLength(1);
+      screen.getByRole('button', { name: 'Ver las 2 restantes' }).click();
+      await waitFor(() => expect(pequenos).toHaveLength(8));
+      expect(cuadricula().slice(6)).toEqual(['c6', 'c7']); // tensión y relación señal/ruido
+      expect(screen.queryByRole('button', { name: /restantes?$/ })).toBeNull();
+      expect(pedidosDeTodos()).toHaveLength(1); // dibujar el resto no vuelve a pedir
+    });
+  });
+
+  it('tocar una gráfica pequeña abre ese canal en grande (promedio y lectura actual) y lleva el foco a ella, igual que pulsar su tarjeta', async () => {
+    sobreHistoricoDeTodos((ruta) => (ruta.startsWith('/canales/c-hum/historico') ? new Response(JSON.stringify({ ...historico, canal_id: 'c-hum', magnitud: 'humedad', unidad: '%RH', valores: [40, 41] })) : null));
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(pequenos).toHaveLength(2));
+    expect(document.querySelector('[data-grafico-grande]')).toBeNull();
+    expect(document.querySelector('[data-canal-id="c-hum"]')!.getAttribute('aria-pressed')).toBe('false');
+    screen.getByRole('button', { name: 'Ver Humedad · suelo en grande' }).click();
+    await waitFor(() => expect(graficos).toHaveLength(1));
+    expect(graficos[0]!.titulo).toBe('Humedad (%RH)');
+    expect(graficos[0]!.opciones.series.map((x) => x.label)).toEqual(['Hora', 'promedio', 'lectura actual']); // la gráfica de siempre, no la pequeña
+    expect(document.querySelector('[data-canal-id="c-hum"]')!.getAttribute('aria-pressed')).toBe('true');
+    await vi.advanceTimersByTimeAsync(10); // el foco llega tras pintar la gráfica grande (no es una mutación del DOM: waitFor no lo vería)
+    expect(document.querySelector('[data-grafico-grande]')).toBeTruthy();
+    expect(document.activeElement).toBe(document.querySelector('[data-grafico-grande]'));
+    expect(pedidosDeTodos()).toHaveLength(1); // elegir otro canal no vuelve a pedir la cuadrícula
+    // «Volver a las gráficas pequeñas» deja solo la cuadrícula
+    screen.getByRole('button', { name: 'Volver a las gráficas pequeñas' }).click();
+    await waitFor(() => expect(document.querySelector('[data-grafico-grande]')).toBeNull());
+    // Abrir otra después de cerrar: la zona se desmontó (queda null, no undefined) y el foco tiene que llegar igual a la nueva, sin error
+    screen.getByRole('button', { name: /^Ver Temperatura.*en grande$/ }).click();
+    await waitFor(() => expect(document.querySelector('[data-grafico-grande]')).toBeTruthy());
+    await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-grafico-grande]')));
+    cleanup();
+    graficos.length = 0;
+    pequenos.length = 0;
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(pequenos).toHaveLength(2));
+    (document.querySelector('[data-canal-id="c-temp"]') as HTMLButtonElement).click(); // la tarjeta: el flujo de siempre
+    await waitFor(() => expect(graficos).toHaveLength(1));
+    expect(graficos[0]!.titulo).toBe('Temperatura (°C)');
+    expect(graficos[0]!.opciones.series.map((x) => x.label)).toEqual(['Hora', 'promedio', 'lectura actual']);
+  });
+
+  it('la URL: sin gráfica grande no lleva `canal`; al abrir uno lo escribe; con `canal` en la URL abre ya en grande', async () => {
+    const vistas: string[] = [];
+    render(Ficha, { id: ID, alCambiarVista: (f: string) => vistas.push(f) });
+    await waitFor(() => expect(vistas.length).toBeGreaterThan(0));
+    expect(vistas.at(-1)).toBe(`#/dispositivos/${ID}?rango=24h`);
+    document.querySelector<HTMLButtonElement>('[data-canal-id="c-temp"]')!.click();
+    await waitFor(() => expect(vistas.at(-1)).toBe(`#/dispositivos/${ID}?canal=c-temp&rango=24h`));
+    cleanup();
+    graficos.length = 0;
+    render(Ficha, { id: ID, canal: 'c-temp' });
+    await waitFor(() => expect(graficos).toHaveLength(1));
+    expect(document.querySelector('[data-grafico-grande]')).toBeTruthy();
+  });
+
+  it('cambiar el rango vuelve a pedir la cuadrícula UNA vez y cancela el pedido anterior', async () => {
+    const senales: AbortSignal[] = [];
+    sobreHistoricoDeTodos((ruta, init) => {
+      if (!ruta.startsWith(`/dispositivos/${ID}/historico?`)) return null;
+      senales.push(init!.signal!);
+      return senales.length === 1 ? new Response(JSON.stringify(todos)) : null;
+    });
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(pequenos).toHaveLength(2));
+    expect(senales).toHaveLength(1);
+    // la del rango nuevo queda en vuelo: la anterior (ya resuelta) está cancelada por «gana la última» y la nueva, no
+    vi.mocked(fetch).mockImplementation(async (ruta, init) => (String(ruta).startsWith(`/dispositivos/${ID}/historico?`) ? (peticiones.push(String(ruta)), senales.push(init!.signal!), new Promise<Response>(() => {})) : new Response(JSON.stringify(historico))));
+    screen.getByRole('button', { name: '7 días' }).click();
+    await waitFor(() => expect(senales).toHaveLength(2));
+    expect(pedidosDeTodos()).toHaveLength(2);
+    expect(pedidosDeTodos()[1]).toContain('intervalo=1+hour');
+    expect(senales[0]!.aborted).toBe(true);
+    expect(senales[1]!.aborted).toBe(false);
+    screen.getByRole('button', { name: '30 días' }).click();
+    await waitFor(() => expect(senales).toHaveLength(3));
+    expect(senales[1]!.aborted).toBe(true); // el pedido en vuelo se cancela al cambiar otra vez
+  });
+
+  it('en vivo: la lectura de un canal actualiza el último valor de su gráfica pequeña (la línea no se redibuja con cada lectura)', async () => {
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(pequenos).toHaveLength(2));
+    const fuente = FuenteControlable.instancias[0]!;
+    fuente.abrir();
+    fuente.emitir('medicion', { dispositivo_id: ID, canal_id: 'c-hum', valor: 55, unidad: '%RH', tiempo: '2026-10-12T15:00:05Z' });
+    await waitFor(() => expect(document.querySelector('[data-grafica-canal="c-hum"] [data-grafica-ultimo]')!.textContent).toBe(document.querySelector('[data-canal-id="c-hum"] [data-ultima]')!.textContent));
+    expect(document.querySelector('[data-grafica-canal="c-hum"] [data-grafica-ultimo]')!.textContent).not.toBe('—');
+    expect(pequenos[1]!.datos).toEqual([[1760270400, 1760271300], [40, null]]); // la línea pequeña sigue con lo pedido
+  });
+
+  it('si el pedido de la cuadrícula falla, lo dice con «Reintentar» y las celdas no quedan en «Cargando…»', async () => {
+    sobreHistoricoDeTodos((ruta) => (ruta.startsWith(`/dispositivos/${ID}/historico?`) ? new Response('', { status: 500 }) : null));
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(document.querySelector('[data-error-cuadricula]')).toBeTruthy());
+    expect(document.querySelector('[data-grafica-cargando]')!.textContent).toBe('No se pudo cargar esta gráfica');
+    expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    expect(pequenos).toHaveLength(0);
+  });
+});
+
+describe('Ficha: lo secundario, plegado (docs/19 §4 AE, puntos 2 y 4)', () => {
+  const matriz = { administrador: ['leer', 'exportar', 'escribir', 'usuarios'], consulta: ['leer'] };
+  const admin = { sistema: false as const, usuario: { id: 'u1', nombre: 'Ana', email: 'ana@ejemplo.invalid' }, clave_temporal: false, sitios: [{ sitio_id: 's1', codigo: 'uct', nombre: 'Campus', rol: 'administrador' as const }], expira_en: null, inactividad_vence_en: null, permisos: matriz };
+  const bloque = (clave: string): HTMLDetailsElement => document.querySelector<HTMLDetailsElement>(`[data-plegable="${clave}"]`)!;
+  const resumenDe = (clave: string): string => bloque(clave).querySelector('[data-plegable-resumen]')!.textContent!;
+  // Lo que hace la persona al pulsar el título: el navegador cambia `open` y avisa con `toggle`.
+  const alternar = (clave: string): void => { const b = bloque(clave); b.open = !b.open; b.dispatchEvent(new Event('toggle')); };
+  beforeEach(() => { try { localStorage.clear(); } catch { /* sin almacenamiento */ } });
+
+  it('cada bloque dice su título y un resumen de una línea; por omisión solo nace abierto el que tiene una condición abierta (y «Exportar»)', async () => {
+    eventos = [{ id: 'e1', tipo: 'umbrales', detalle: null, ocurrido_en: '2026-10-12T14:00:00Z', usuario: null }];
+    render(Ficha, { id: ID, sesion: admin });
+    await waitFor(() => expect(resumenDe('ficha-eventos')).toBe('1 evento en el rango'));
+    expect(resumenDe('ficha-condiciones')).toBe('1 abierta de 2');
+    expect(resumenDe('ficha-rechazadas')).toBe('1 trama');
+    expect(resumenDe('ficha-identificacion')).toBe('dev-0001 · mqtt · senml · Lab') // el identificador se lee sin abrir;
+    expect(resumenDe('ficha-sin-guardar')).toBe('pulsa para revisar');
+    expect(resumenDe('ficha-exportar')).toBe('CSV del rango y todo el sitio');
+    expect(['ficha-condiciones', 'ficha-eventos', 'ficha-rechazadas', 'ficha-identificacion', 'ficha-sin-guardar', 'ficha-exportar'].map((c) => bloque(c).open))
+      .toEqual([true, false, false, false, false, true]);
+    expect(bloque('ficha-eventos').querySelector('summary .plegable-titulo')!.textContent).toBe('Eventos del rango');
+  });
+
+  it('con una condición abierta, una línea visible arriba lo dice sin abrir nada; sin ninguna abierta el bloque nace cerrado y la línea no está', async () => {
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(document.querySelector('[data-condiciones-abiertas]')).toBeTruthy());
+    expect(document.querySelector('[data-condiciones-abiertas]')!.textContent).toBe('1 condición abierta: Umbral');
+    cleanup();
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (ruta, init) => (String(ruta).startsWith('/condiciones?') ? new Response(JSON.stringify(String(ruta).includes('abiertas=true') ? [] : [condiciones[0]])) : base(ruta, init)));
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(resumenDe('ficha-condiciones')).toBe('ninguna abierta de 1'));
+    expect(bloque('ficha-condiciones').open).toBe(false);
+    expect(document.querySelector('[data-condiciones-abiertas]')).toBeNull();
+  });
+
+  it('plegado no es quitado: el contenido de un bloque cerrado sigue en el documento (la búsqueda del navegador lo encuentra)', async () => {
+    eventos = [{ id: 'e1', tipo: 'umbrales', detalle: null, ocurrido_en: '2026-10-12T14:00:00Z', usuario: null }];
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(document.querySelector('[data-evento="e1"]')).toBeTruthy());
+    expect(bloque('ficha-eventos').open).toBe(false);
+    expect(bloque('ficha-eventos').contains(document.querySelector('[data-evento="e1"]'))).toBe(true);
+    expect(bloque('ficha-identificacion').open).toBe(false);
+    expect(bloque('ficha-identificacion').textContent).toContain('dev-0001');
+    expect(bloque('ficha-rechazadas').textContent).toContain('Inválida');
+  });
+
+  it('«Lo que la trama trae y no se guarda»: plegado, «pulsa para revisar»; si trae algo, se abre solo con «trae N datos que no guardas»; si no, «nada que agregar» y sigue plegado', async () => {
+    let claves: object[] = [{ clave: 'co2', magnitud: null, valor: 410, unidad: null, visto: '2026-10-12T14:59:00Z', origen: 'carga' }];
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (ruta, init) => (String(ruta).endsWith('/sin-guardar') ? new Response(JSON.stringify({ revisadas: 5, claves })) : base(ruta, init)));
+    render(Ficha, { id: ID, sesion: admin });
+    await waitFor(() => expect(bloque('ficha-sin-guardar')).toBeTruthy());
+    expect(bloque('ficha-sin-guardar').open).toBe(false);
+    expect(bloque('ficha-sin-guardar').querySelector('[data-revisar-tramas]')).toBeTruthy(); // el botón sigue dentro, en el DOM
+    expect(peticiones.some((p) => p.endsWith('/sin-guardar'))).toBe(false); // plegado no hace pedidos nuevos
+    bloque('ficha-sin-guardar').querySelector<HTMLButtonElement>('[data-revisar-tramas]')!.click();
+    await waitFor(() => expect(resumenDe('ficha-sin-guardar')).toBe('trae 1 dato que no guardas'));
+    expect(bloque('ficha-sin-guardar').open).toBe(true);
+    expect(localStorage.getItem('panel.plegado.ficha-sin-guardar')).toBeNull(); // abrirse solo no es una decisión de la persona
+    cleanup();
+    claves = [];
+    render(Ficha, { id: ID, sesion: admin });
+    await waitFor(() => expect(bloque('ficha-sin-guardar')).toBeTruthy());
+    bloque('ficha-sin-guardar').querySelector<HTMLButtonElement>('[data-revisar-tramas]')!.click();
+    await waitFor(() => expect(resumenDe('ficha-sin-guardar')).toBe('nada que agregar'));
+    expect(bloque('ficha-sin-guardar').open).toBe(false);
+  });
+
+  it('lo que la persona abrió o cerró se recuerda en ese navegador, por bloque y no por equipo', async () => {
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(bloque('ficha-eventos')).toBeTruthy());
+    alternar('ficha-eventos'); // abre lo cerrado
+    alternar('ficha-condiciones'); // cierra lo abierto
+    expect(localStorage.getItem('panel.plegado.ficha-eventos')).toBe('1');
+    expect(localStorage.getItem('panel.plegado.ficha-condiciones')).toBe('0');
+    expect(localStorage.getItem('panel.plegado.ficha-rechazadas')).toBeNull(); // lo que no tocó, no se guarda
+    expect(Object.keys(localStorage).every((k) => !k.includes(ID))).toBe(true); // la clave no lleva el equipo
+    cleanup();
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(bloque('ficha-eventos')).toBeTruthy());
+    expect(bloque('ficha-eventos').open).toBe(true);
+    expect(bloque('ficha-condiciones').open).toBe(false); // manda lo que la persona dejó sobre la condición abierta
+    expect(bloque('ficha-rechazadas').open).toBe(false);
+  });
+
+  it('si `localStorage` lanza (ventana privada, datos bloqueados), la ficha funciona igual con los valores por omisión y plegar no falla', async () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('bloqueado'); });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('bloqueado'); });
+    render(Ficha, { id: ID });
+    await waitFor(() => expect(bloque('ficha-eventos')).toBeTruthy());
+    expect(bloque('ficha-condiciones').open).toBe(true);
+    expect(bloque('ficha-eventos').open).toBe(false);
+    expect(() => alternar('ficha-eventos')).not.toThrow();
+    expect(bloque('ficha-eventos').open).toBe(true); // lo abrió, aunque no pueda recordarlo
+  });
+});
+
+describe('Ficha: canales retirados (docs/19 §4 AB, puntos 1, 5 y 6)', () => {
+  const matriz = { administrador: ['leer', 'exportar', 'escribir', 'configurar'], consulta: ['leer'] };
+  const sesionDe = (rol: 'administrador' | 'consulta') => ({ sistema: false as const, usuario: { id: 'u1', nombre: 'Ana', email: 'ana@ejemplo.invalid' }, clave_temporal: false, sitios: [{ sitio_id: 's1', codigo: 'uct', nombre: 'Campus', rol }], expira_en: null, inactividad_vence_en: null, permisos: matriz });
+  const retirado = (id: string, nombre: string) => ({ id, magnitud: 'bateria', nombre, unidad: '%', retirado_en: '2026-10-12T12:00:00Z', lecturas: 7, primera_lectura: '2026-10-01T12:00:00Z', ultima_lectura: '2026-10-11T12:00:00Z' });
+  function conRetirados(lista: object[]): void {
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (ruta, init) => (String(ruta) === `/dispositivos/${ID}` ? new Response(JSON.stringify({ ...ficha, canales_retirados: lista })) : base(ruta, init)));
+  }
+
+  it('con retirados: una sola línea discreta con el nombre y el enlace a Configurar; los retirados no se dibujan', async () => {
+    conRetirados([retirado('c-bat', 'Nivel de batería')]);
+    render(Ficha, { id: ID, sesion: sesionDe('administrador'), canal: 'c-temp' });
+    await waitFor(() => expect(document.querySelector('[data-canales-retirados]')).toBeTruthy());
+    expect(document.querySelector('[data-canales-retirados]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('1 magnitud retirada (Nivel de batería): se vuelve a ofrecer en Configurar');
+    expect(document.querySelector('[data-ir-retiradas]')!.getAttribute('href')).toBe(`#/dispositivos/${ID}/configurar`);
+    expect(document.querySelectorAll('[data-canal-id]')).toHaveLength(2); // solo las dos en uso
+    expect(document.querySelector('[data-canal-id="c-bat"]')).toBeNull();
+  });
+
+  it('varias retiradas se cuentan en plural; sin permiso para configurar no hay enlace', async () => {
+    conRetirados([retirado('c-bat', 'Nivel de batería'), retirado('c-rssi', 'Intensidad de la señal')]);
+    render(Ficha, { id: ID, sesion: sesionDe('consulta') });
+    await waitFor(() => expect(document.querySelector('[data-canales-retirados]')).toBeTruthy());
+    expect(document.querySelector('[data-canales-retirados]')!.textContent).toContain('2 magnitudes retiradas (Nivel de batería, Intensidad de la señal)');
+    expect(document.querySelector('[data-ir-retiradas]')).toBeNull();
+  });
+
+  it('sin retiradas (o con un servidor anterior, sin el campo) no hay línea ni casilla de exportar', async () => {
+    render(Ficha, { id: ID, sesion: sesionDe('administrador'), canal: 'c-temp' });
+    await waitFor(() => expect(document.querySelector('[data-csv-rango]')).toBeTruthy());
+    expect(document.querySelector('[data-canales-retirados]')).toBeNull();
+    expect(document.querySelector('[data-incluir-retirados]')).toBeNull();
+  });
+
+  it('«Incluir canales retirados» (solo si hay retirados, sin marcar): añade `retirados=si` a la descarga del rango', async () => {
+    conRetirados([retirado('c-bat', 'Nivel de batería')]);
+    render(Ficha, { id: ID, sesion: sesionDe('administrador'), canal: 'c-temp' });
+    await waitFor(() => expect(document.querySelector('[data-incluir-retirados]')).toBeTruthy());
+    expect((document.querySelector('[data-incluir-retirados]') as HTMLInputElement).checked).toBe(false);
+    const d = espiarDescargas();
+    screen.getByRole('button', { name: 'Descargar CSV de este rango' }).click();
+    await waitFor(() => expect(d.nombres).toHaveLength(1));
+    expect(llamadaA(`/dispositivos/${ID}/exportar`)![0]).not.toContain('retirados');
+    vi.mocked(fetch).mockClear();
+    await fireEvent.click(document.querySelector('[data-incluir-retirados]')!);
+    screen.getByRole('button', { name: 'Descargar CSV de este rango' }).click();
+    await waitFor(() => expect(d.nombres).toHaveLength(2));
+    expect(llamadaA(`/dispositivos/${ID}/exportar`)![0]).toMatch(/&retirados=si$/);
   });
 });

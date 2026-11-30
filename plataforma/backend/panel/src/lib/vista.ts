@@ -196,7 +196,7 @@ export function leerVista(fragmento: string): Vista {
   return { pantalla: 'tablero', sitio: leerSitio(q.get('sitio')), ver: leerVer(q.get('ver')), rango: leerRango(q.get('rango')), fija: leerVentanaFija(q.get('desde'), q.get('hasta')) };
 }
 
-// Solo se escribe lo que no es el valor por defecto en el inventario; la ficha lleva siempre canal y rango (un enlace
+// Solo se escribe lo que no es el valor por defecto en el inventario; la ficha lleva siempre rango, y canal mientras hay una gráfica grande abierta (docs/19 §4 AE) (un enlace
 // compartido abre exactamente esa vista aunque el valor por defecto cambie algún día).
 // La resolución va solo cuando no es «auto» (incremento 2, punto 4).
 // La ventana fija (zoom o rango a medida) va en `desde` y `hasta`, junto al rango del que salió (al que vuelve «rango completo»).

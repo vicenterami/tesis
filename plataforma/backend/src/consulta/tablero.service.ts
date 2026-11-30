@@ -127,7 +127,7 @@ export class TableroService {
                    WHERE dev.estado_visual IN ('sin_senal', 'alerta') ORDER BY orden, dev.nombre, dev.id LIMIT 10) a),
         'magnitudes', (SELECT coalesce(json_agg(json_build_object('codigo', m.codigo, 'nombre', m.nombre, 'unidad', m.unidad_canonica, 'canales', k.n) ORDER BY m.codigo), '[]'::json)
             FROM (SELECT c.magnitud_codigo, count(*)::int AS n FROM canal c JOIN dev ON dev.id = c.dispositivo_id
-                   WHERE dev.estado <> 'baja' GROUP BY c.magnitud_codigo) k JOIN magnitud m ON m.codigo = k.magnitud_codigo),
+                   WHERE dev.estado <> 'baja' AND c.retirado_en IS NULL GROUP BY c.magnitud_codigo) k JOIN magnitud m ON m.codigo = k.magnitud_codigo),
         'entrega_base', (SELECT coalesce(json_agg(json_build_object('id', dev.id, 'nombre', dev.nombre, 'recibidas', coalesce(t.n, 0),
                                      'en_servicio_desde', iso_utc(dev.en_servicio_desde), 'intervalo_esperado_s', dev.intervalo_esperado_s,
                                      'esperando', dev.estado_visual = 'esperando')), '[]'::json)
@@ -137,11 +137,11 @@ export class TableroService {
         -- por canal sobre el índice (canal_id, tiempo), como la ficha. El orden y el tope, en enlacesDelResumen.
         'enlace_base', (SELECT coalesce(json_agg(json_build_object('id', dev.id, 'nombre', dev.nombre,
                                      'rssi', (SELECT json_build_object('valor', x.valor, 'tiempo', iso_utc(x.tiempo)) FROM canal c JOIN medicion x ON x.canal_id = c.id
-                                               WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo = 'rssi' ORDER BY x.tiempo DESC LIMIT 1),
+                                               WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo = 'rssi' AND c.retirado_en IS NULL ORDER BY x.tiempo DESC LIMIT 1),
                                      'snr', (SELECT json_build_object('valor', x.valor, 'tiempo', iso_utc(x.tiempo)) FROM canal c JOIN medicion x ON x.canal_id = c.id
-                                               WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo = 'snr' ORDER BY x.tiempo DESC LIMIT 1))), '[]'::json)
+                                               WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo = 'snr' AND c.retirado_en IS NULL ORDER BY x.tiempo DESC LIMIT 1))), '[]'::json)
             FROM dev WHERE dev.estado <> 'baja'
-             AND EXISTS (SELECT 1 FROM canal c WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo IN ('rssi', 'snr')))
+             AND EXISTS (SELECT 1 FROM canal c WHERE c.dispositivo_id = dev.id AND c.magnitud_codigo IN ('rssi', 'snr') AND c.retirado_en IS NULL))
       ) AS r`, [sitioId, desde, hasta, intervalo]);
     const fila = r.rows[0];
     if (fila === undefined || fila.sitio === null) throw new NotFoundException('sitio no encontrado');
@@ -181,7 +181,7 @@ export class TableroService {
          WHERE z.sitio_id = $1),
       mag AS (
         SELECT c.magnitud_codigo AS codigo, count(*)::int AS canales, avg(u.valor) AS promedio, min(u.valor) AS minimo, max(u.valor) AS maximo
-          FROM dev JOIN canal c ON c.dispositivo_id = dev.id AND c.magnitud_codigo <> ALL (${ocultasSql})
+          FROM dev JOIN canal c ON c.dispositivo_id = dev.id AND c.retirado_en IS NULL AND c.magnitud_codigo <> ALL (${ocultasSql})
          CROSS JOIN LATERAL (SELECT x.valor, x.tiempo FROM medicion x WHERE x.canal_id = c.id ORDER BY x.tiempo DESC LIMIT 1) u
          WHERE dev.estado_visual IN ('normal', 'alerta') AND ${SQL_LECTURA_VIGENTE}
          GROUP BY c.magnitud_codigo)
@@ -204,7 +204,7 @@ export class TableroService {
       SELECT c.id, c.dispositivo_id, c.magnitud_codigo AS magnitud, m.nombre AS magnitud_nombre, m.unidad_canonica AS unidad,
              d.intervalo_esperado_s, c.escala_cero, c.escala_cien, ${SQL_ULTIMA_MEDICION} AS ultima
         FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo JOIN dispositivo d ON d.id = c.dispositivo_id
-       WHERE c.dispositivo_id = ANY($1::uuid[])`, [enPagina]);
+       WHERE c.dispositivo_id = ANY($1::uuid[]) AND c.retirado_en IS NULL`, [enPagina]);
     const porDispositivo = new Map<string, CanalConUltima[]>();
     for (const k of c.rows) {
       const lista = porDispositivo.get(k.dispositivo_id);
@@ -336,7 +336,7 @@ export class TableroService {
        CROSS JOIN LATERAL (
              SELECT coalesce(max(d.intervalo_esperado_s), 0) AS i
                FROM canal c JOIN dispositivo d ON d.id = c.dispositivo_id JOIN zona z ON z.id = d.zona_id
-              WHERE z.sitio_id = s.id AND c.magnitud_codigo = m.codigo) mx
+              WHERE z.sitio_id = s.id AND c.magnitud_codigo = m.codigo AND c.retirado_en IS NULL) mx
        WHERE s.id = $1 AND m.codigo = $2`,
       [sitioId, magnitud, intervalo, desde],
     );
@@ -374,7 +374,7 @@ export class TableroService {
       SELECT s.zona_horaria,
              (SELECT coalesce(json_agg(json_build_object('id', c.id, 'magnitud', c.magnitud_codigo, 'magnitud_nombre', m.nombre, 'unidad', m.unidad_canonica)
                                        ORDER BY c.magnitud_codigo), '[]'::json)
-                FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = d.id) AS canales
+                FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = d.id AND c.retirado_en IS NULL) AS canales
         FROM dispositivo d JOIN zona z ON z.id = d.zona_id JOIN sitio s ON s.id = z.sitio_id WHERE d.id = $1`, [dispositivoId]);
     const meta = c.rows[0];
     if (meta === undefined) throw new NotFoundException('dispositivo no encontrado');
@@ -385,7 +385,7 @@ export class TableroService {
              round(max(x.valor)::numeric, 3)::float AS mx,
              count(*)::int AS muestras
         FROM medicion x JOIN canal c ON c.id = x.canal_id
-       WHERE c.dispositivo_id = $1 AND x.tiempo >= $2 AND x.tiempo < $3
+       WHERE c.dispositivo_id = $1 AND c.retirado_en IS NULL AND x.tiempo >= $2 AND x.tiempo < $3
        GROUP BY 1, 2`, [dispositivoId, desde, hasta, intervalo, meta.zona_horaria]);
     const filas: FilaCubo[] = r.rows.map((x) => ({ canal_id: x.canal_id, t: Number(x.t), v: x.v, mn: x.mn, mx: x.mx, muestras: x.muestras }));
     const { tiempos, series } = alinear(filas, meta.canales.map((k) => k.id));

@@ -273,7 +273,7 @@ th .ordenar { font: inherit; }
 .campo-clave { display: flex; align-items: center; gap: var(--e-2); min-width: 0; max-width: 100%; }
 .campo-clave input { flex: 1 1 8rem; min-width: 0; }
 .campo-clave .boton-envoltura, .tarjeta-sesion form .campo-clave .boton-envoltura { flex: 0 0 auto; margin-top: 0; }
-.formulario-alta .campo { display: inline-flex; flex-direction: column; gap: 0.2rem; min-width: 0; max-width: 100%; }
+.formulario-alta .campo-con-clave { display: inline-flex; flex-direction: column; gap: 0.2rem; min-width: 0; max-width: 100%; }
 .tarjeta-sesion .olvido summary { cursor: pointer; color: var(--enlace); text-decoration: underline; }
 .reglas-clave { margin: 0.25rem 0 0.5rem; padding-left: 1.1rem; font-size: var(--t-s); color: var(--texto-secundario); }
 .guia-perfiles { background: var(--superficie); border: 1px solid var(--borde-tenue); border-radius: var(--radio); padding: var(--e-2) 0.9rem; margin-bottom: var(--e-4); }
@@ -469,6 +469,13 @@ main { padding-bottom: calc(var(--e-4) + var(--alto-avisos, 0px)); }
   border-radius: var(--radio-l); box-shadow: var(--sombra); transition: border-color 150ms ease; }
 .tarjeta-ahora:hover { border-color: var(--borde-control); }
 .tarjeta-ahora.reciente { border-color: var(--serie-1); }
+/* Un color por magnitud (docs/19 §4 AC): la clase fija una propiedad con el token de la paleta y las reglas de abajo la usan. Nunca texto:
+   solo filete o línea junto al nombre de la magnitud, que siempre va escrito. */
+.mag-serie-1 { --color-magnitud: var(--serie-1); } .mag-serie-2 { --color-magnitud: var(--serie-2); } .mag-serie-3 { --color-magnitud: var(--serie-3); }
+.mag-serie-4 { --color-magnitud: var(--serie-4); } .mag-serie-5 { --color-magnitud: var(--serie-5); } .mag-serie-6 { --color-magnitud: var(--serie-6); }
+.ahora-magnitud[class*='mag-serie-'] { border-top: 3px solid var(--color-magnitud); }
+.canales-ahora li[class*='mag-serie-'] { box-shadow: inset 3px 0 0 var(--color-magnitud); padding-left: 8px; }
+.canales .canal[class*='mag-serie-'] { border-top: 4px solid var(--color-magnitud); }
 .tarjeta-ahora .cabeza { display: flex; align-items: center; gap: var(--e-2); min-width: 0; }
 .tarjeta-ahora .cabeza a { flex: 1 1 auto; min-width: 0; font-weight: 600; color: var(--texto); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tarjeta-ahora .cabeza a:hover { text-decoration: underline; }
@@ -479,7 +486,7 @@ main { padding-bottom: calc(var(--e-4) + var(--alto-avisos, 0px)); }
 .canales-ahora li.vieja .cifra { color: var(--texto-secundario); font-weight: 600; }
 .canales-ahora .sin-dato { color: var(--texto-secundario); }
 .chispa { display: block; width: 64px; height: 22px; grid-column: 3; }
-.chispa path { fill: none; stroke: var(--serie-1); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.chispa path { fill: none; stroke: var(--color-magnitud, var(--serie-1)); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .tarjeta-ahora .mas { margin: 0; font-size: var(--t-xs); color: var(--texto-secundario); }
 .ver-todos { margin: var(--e-2) 0 0; }
 .ver-todos a { display: inline-flex; align-items: center; min-height: var(--objetivo); }
@@ -493,6 +500,11 @@ fieldset.regla > .acciones, fieldset.regla > .ayuda-campo { grid-column: 1 / -1;
 .lista-sin-guardar { list-style: none; margin: var(--e-2) 0 0; padding: 0; display: grid; gap: var(--e-2); }
 .lista-sin-guardar li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-3); min-width: 0; overflow-wrap: anywhere; }
 .lista-sin-guardar code { overflow-wrap: anywhere; }
+/* Retirar y borrar un canal (docs/19 §4 AB): la confirmación se abre en la misma fila, con sus consecuencias escritas; recibe el foco al abrirse. */
+.lista-sin-guardar .confirmar-canal { flex: 1 1 100%; min-width: 0; display: grid; gap: var(--e-2); padding: var(--e-2) var(--e-3); background: var(--superficie-tenue); border: 1px solid var(--error-borde); border-radius: var(--radio); }
+.lista-sin-guardar .confirmar-canal:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.lista-sin-guardar .confirmar-canal p { margin: 0; overflow-wrap: anywhere; }
+.lista-sin-guardar li.retirada .nombre-canal { color: var(--texto-secundario); }
 /* «Red → Calidad del enlace» (docs/19 §4 AA): una línea por equipo; el nombre es el enlace a su ficha, con el área táctil mínima. */
 .lista-enlace { list-style: none; margin: var(--e-2) 0 var(--e-4); padding: 0; }
 .lista-enlace li { overflow-wrap: anywhere; }
@@ -585,7 +597,7 @@ fieldset.regla > .acciones, fieldset.regla > .ayuda-campo { grid-column: 1 / -1;
 .vp-descripcion { margin: var(--e-1) 0 0; max-width: 42rem; white-space: pre-line; overflow-wrap: anywhere; }
 .vp-hora { margin: var(--e-1) 0 0; }
 .vp-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr)); gap: var(--e-3); }
-.vp-tarjeta { background: var(--superficie); border: 1px solid var(--borde-tenue); border-top: 4px solid var(--acento); border-radius: var(--radio); padding: var(--e-3) var(--e-4); display: grid; gap: var(--e-1); align-content: start; min-width: 0; }
+.vp-tarjeta { background: var(--superficie); border: 1px solid var(--borde-tenue); border-top: 4px solid var(--color-magnitud, var(--acento)); border-radius: var(--radio); padding: var(--e-3) var(--e-4); display: grid; gap: var(--e-1); align-content: start; min-width: 0; }
 .vp-magnitud { margin: 0; font-size: var(--t-m); font-weight: 600; overflow-wrap: anywhere; }
 .vp-valor { margin: 0; font-size: 2.6rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .vp-valor.sin-valor { font-size: var(--t-xl); font-weight: 600; color: var(--texto-secundario); }
@@ -682,3 +694,25 @@ fieldset.regla > .acciones, fieldset.regla > .ayuda-campo { grid-column: 1 / -1;
 .formulario-sitio { max-width: 46rem; margin-top: var(--e-4); }
 .formulario-sitio > :not(.campo) { grid-column: 1 / -1; }
 .formulario-sitio h3 { margin: 0; }
+
+/* La ficha con varias gráficas y lo secundario plegado (docs/19 §4 AE). Solo tokens: espaciado, radio, superficies, color de la magnitud (AC). */
+.cuadricula-canales { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-3); }
+@media (max-width: 700px) { .cuadricula-canales { grid-template-columns: minmax(0, 1fr); } }
+.grafica-canal { min-width: 0; background: var(--superficie); border: 1px solid var(--borde-tenue); border-top: 4px solid var(--color-magnitud); border-radius: var(--radio); padding: var(--e-2); cursor: pointer; }
+.grafica-canal-abrir { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--e-1) var(--e-3); font: inherit; color: var(--texto); background: transparent; border: 0; border-radius: var(--radio); padding: var(--e-1) 0; min-height: var(--objetivo-principal); text-align: left; cursor: pointer; }
+.grafica-canal-nombre { min-width: 0; overflow-wrap: anywhere; }
+.grafica-canal-ultimo { font-size: var(--t-l); font-weight: 700; font-variant-numeric: tabular-nums; }
+.grafica-canal .vacio { margin: var(--e-1) 0; }
+.grafica-canal .datos-grafico { margin-bottom: 0; }
+.grafico-grande:focus:not(:focus-visible) { outline: none; }
+.grafico-grande:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.plegable { background: var(--superficie); border: 1px solid var(--borde-tenue); border-radius: var(--radio); margin: var(--e-3) 0; }
+.plegable > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--e-1) var(--e-3); cursor: pointer; min-height: var(--objetivo-principal); padding: var(--e-2) var(--e-3); box-sizing: border-box; }
+/* El summary es flex y pierde el triángulo del navegador: un cheurón propio dice que se abre, y gira al abrirse (corregido el 29/11/2026). */
+.plegable > summary { list-style: none; }
+.plegable > summary::-webkit-details-marker { display: none; }
+.plegable > summary::before { content: ''; flex: none; align-self: center; width: 0.45em; height: 0.45em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); margin-right: var(--e-1); }
+.plegable[open] > summary::before { transform: rotate(45deg); }
+.plegable-titulo { font-weight: 600; }
+.plegable-resumen { font-size: var(--t-s); color: var(--texto-secundario); }
+.plegable-cuerpo { padding: 0 var(--e-3) var(--e-3); }

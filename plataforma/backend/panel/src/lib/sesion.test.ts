@@ -30,9 +30,13 @@ describe('puedeEn y puedeEnAlguno: lo que la matriz de GET /sesion permite en ca
     const sinSitios = persona([]);
     expect(puedeEnAlguno({ ...sinSitios, administrador_sistema: true, permisos: s.permisos }, 'usuarios')).toBe(true);
     expect(puedeEn({ ...base, administrador_sistema: false }, 'escribir', 'sitio-nuevo')).toBe(false);
+    // Si la matriz no trae el perfil global, no se le esconde nada: decide el servidor (el mismo criterio que sin matriz).
+    expect(puedeEn({ ...base, administrador_sistema: true }, 'escribir', 'sitio-nuevo')).toBe(true);
   });
   it('quién soy: nombre y sitios con su rol; el usuario del sistema, todos los sitios', () => {
     expect(quienSoy(persona([['uct', 'Campus', 'administrador'], ['mag', 'Magallanes', 'consulta']]))).toEqual({ nombre: 'Ana', sitios: 'Campus (administrador), Magallanes (consulta)' });
+    expect(quienSoy({ ...persona([['uct', 'Campus', 'administrador']]), administrador_sistema: true }).sitios).toBe('Administrador del sistema: todos los sitios · Campus (administrador)');
+    expect(quienSoy({ ...persona([]), administrador_sistema: true }).sitios).toBe('Administrador del sistema: todos los sitios');
     expect(quienSoy({ sistema: true, nombre: 'sistema (clave de administrador)', sitios: 'todos', rol: 'administrador', permisos }).sitios).toBe('todos los sitios (administrador)');
   });
 });

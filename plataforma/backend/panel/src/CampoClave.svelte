@@ -20,10 +20,18 @@
     formulario.addEventListener('submit', ocultar);
     return () => formulario.removeEventListener('submit', ocultar);
   });
+  // Tampoco queda a la vista si la persona cambia de pestaña o minimiza (pantalla compartida, alguien al lado).
+  $effect(() => {
+    if (!visible) return;
+    const alOcultarse = (): void => { if (document.hidden) visible = false; };
+    document.addEventListener('visibilitychange', alOcultarse);
+    return () => document.removeEventListener('visibilitychange', alOcultarse);
+  });
 </script>
 
 <span class="campo-clave" data-campo-clave>
   <input {...resto} bind:this={campo} bind:value type={visible ? 'text' : 'password'} spellcheck="false" autocapitalize="off" autocorrect="off" />
-  <Boton etiqueta={visible ? 'Ocultar' : 'Mostrar'} icono={visible ? 'ocultar' : 'mostrar'} variante="discreto" presionado={visible}
+  <!-- Una sola señal del estado: la etiqueta cambia (sin aria-pressed, que con «Ocultar, pulsado» se lee al revés); aria-controls dice de qué campo es. -->
+  <Boton etiqueta={visible ? 'Ocultar' : 'Mostrar'} icono={visible ? 'ocultar' : 'mostrar'} variante="discreto" aria-controls={resto.id ?? undefined}
     ayuda={visible ? 'Vuelve a ocultar lo que escribiste' : 'Deja ver lo que escribiste en este campo'} onclick={() => (visible = !visible)} data-ver-clave />
 </span>

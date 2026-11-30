@@ -281,10 +281,13 @@
       <p class="vacio">Entraste como usuario del sistema (la clave por cabecera): no tiene cuenta propia que mostrar ni dar de baja.</p>
     {:else}
       <dl class="identidad">
-        <dt>Nombre</dt><dd data-mi-nombre>{sesion.usuario.nombre}</dd>
-        <dt>Correo</dt><dd>{sesion.usuario.email}</dd>
-        <dt>Sitios y perfiles</dt><dd>{sesion.sitios.length === 0 ? 'ninguno' : sesion.sitios.map((s) => `${s.nombre} (${ROTULO_ROL[s.rol] ?? s.rol})`).join(', ')}</dd>
-        <dt>Términos de uso</dt><dd data-terminos-aceptados>{terminos === null ? 'aceptados' : `versión ${terminos.version}, aceptada`} · <a href="#/legal?seccion=terminos">leerlos</a></dd>
+        <div><dt>Nombre</dt><dd data-mi-nombre>{sesion.usuario.nombre}</dd></div>
+        <div><dt>Correo</dt><dd>{sesion.usuario.email}</dd></div>
+        {#if sesion.administrador_sistema === true}
+          <div><dt>Perfil global</dt><dd data-mi-perfil-global>Administrador del sistema: alcanza a todos los sitios, también a los que se creen después</dd></div>
+        {/if}
+        <div><dt>{sesion.administrador_sistema === true ? 'Perfil propio en un sitio' : 'Sitios y perfiles'}</dt><dd data-mis-sitios>{sesion.sitios.length === 0 ? 'ninguno' : sesion.sitios.map((s) => `${s.nombre} (${ROTULO_ROL[s.rol] ?? s.rol})`).join(', ')}</dd></div>
+        <div><dt>Términos de uso</dt><dd data-terminos-aceptados>{terminos === null ? 'aceptados' : `versión ${terminos.version}, aceptada`} · <a href="#/legal?seccion=terminos">leerlos</a></dd></div>
       </dl>
 
       <h4>Sesiones abiertas</h4>
@@ -318,7 +321,7 @@
           Los respaldos anteriores se borran al vencer (30 días). Si más adelante necesitas entrar, te pueden dar una cuenta nueva.</p>
       </div>
       <form class="formulario-alta" onsubmit={darseDeBaja} novalidate data-form-baja>
-        <div class="campo"><label for="clave-baja">Tu clave actual</label><CampoClave id="clave-baja" autocomplete="current-password" bind:value={clave} data-clave-baja /></div>
+        <div class="campo-con-clave"><label for="clave-baja">Tu clave actual</label><CampoClave id="clave-baja" autocomplete="current-password" bind:value={clave} data-clave-baja /></div>
         <label class="marcar"><input type="checkbox" bind:checked={entiendo} data-entiendo-baja /> Entiendo que no se puede deshacer</label>
         <Boton tipo="submit" variante="peligro" etiqueta="Darme de baja" etiquetaCargando="Dando de baja…" cargando={dandoDeBaja}
           motivoDesactivado={dandoDeBaja ? null : clave === '' ? 'falta tu clave actual' : !entiendo ? 'marca que entiendes que es irreversible' : null} data-darme-de-baja />

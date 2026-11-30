@@ -11,6 +11,7 @@ import { AltaController } from './alta.controller.js';
 import { AltaService } from './alta.service.js';
 import type { ConfiguracionService } from './configuracion.service.js';
 import { validarCanalNuevo } from './configuracion.dto.js';
+import type { ResultadoRelleno } from '../recepcion/relleno.js';
 
 // «Agregar una magnitud» a un equipo ya creado (POST /dispositivos/{id}/canales; docs/19 §4 AA; docs/10 §8.4 punto 71 vi), con una base falsa.
 const D = '88888888-8888-4888-8888-888888888888';
@@ -32,7 +33,24 @@ describe('validarCanalNuevo: el cuerpo de POST /dispositivos/{id}/canales', () =
   });
 });
 
-function armar(o: { existe?: boolean; estado?: string; canales?: string[] } = {}) {
+describe('validarCanalNuevo: rellenar y rellenar_hasta', () => {
+  it('rellenar es booleano y no aparece si no viene; rellenar_hasta es un instante ISO con zona y solo con rellenar: true', () => {
+    expect(validarCanalNuevo({ magnitud: 'snr', rellenar: true })).toEqual({ magnitud: 'snr', rellenar: true });
+    expect(validarCanalNuevo({ magnitud: 'snr', rellenar: false })).toEqual({ magnitud: 'snr', rellenar: false });
+    expect(validarCanalNuevo({ magnitud: 'snr', rellenar: true, rellenar_hasta: '2026-11-25T12:00:00.000Z' })).toEqual({ magnitud: 'snr', rellenar: true, rellenar_hasta: new Date('2026-11-25T12:00:00.000Z') });
+  });
+  it('otro tipo en rellenar, o un rellenar_hasta mal formado, inexistente o suelto → 400 con el motivo', () => {
+    expect(motivos({ magnitud: 'snr', rellenar: 'sí' })).toEqual(['rellenar: debe ser verdadero o falso']);
+    expect(motivos({ magnitud: 'snr', rellenar: 1 })).toHaveLength(1);
+    expect(motivos({ magnitud: 'snr', rellenar: true, rellenar_hasta: 'ayer' })).toEqual([expect.stringContaining('rellenar_hasta: un instante ISO 8601 con zona')]);
+    expect(motivos({ magnitud: 'snr', rellenar: true, rellenar_hasta: '2026-02-30T00:00:00Z' })).toHaveLength(1);
+    expect(motivos({ magnitud: 'snr', rellenar: true, rellenar_hasta: 5 })).toHaveLength(1);
+    expect(motivos({ magnitud: 'snr', rellenar_hasta: '2026-11-25T12:00:00Z' })).toEqual(['rellenar_hasta: solo con rellenar: true']);
+    expect(motivos({ magnitud: 'snr', rellenar: false, rellenar_hasta: '2026-11-25T12:00:00Z' })).toEqual(['rellenar_hasta: solo con rellenar: true']);
+  });
+});
+
+function armar(o: { existe?: boolean; estado?: string; canales?: string[]; recepcion?: { rellenar: ReturnType<typeof vi.fn> } } = {}) {
   const sql: string[] = [];
   const params: unknown[][] = [];
   const canales = o.canales ?? ['temperatura'];
@@ -57,15 +75,15 @@ function armar(o: { existe?: boolean; estado?: string; canales?: string[] } = {}
     },
     release: vi.fn(), on: vi.fn(), off: vi.fn(),
   };
-  const pool = { connect: () => Promise.resolve(cliente) } as unknown as Pool;
-  return { servicio: new AltaService(pool, { disponible: true } as unknown as DynsecService, { publicar() {} } as never), sql, params, cliente };
+  const pool = { connect: () => Promise.resolve(cliente), query: cliente.query } as unknown as Pool;
+  return { servicio: new AltaService(pool, { disponible: true } as unknown as DynsecService, { publicar() {} } as never, o.recepcion as never), sql, params, cliente };
 }
 
 describe('AltaService.agregarCanal: un canal más, con su evento, sin tocar los demás', () => {
   it('magnitud del catálogo que no tiene: fila bloqueada → INSERT canal → evento canal_alta con quién → COMMIT; agregada', async () => {
     const { servicio, sql, params, cliente } = armar();
     const r = await servicio.agregarCanal(D, 'snr', 'u1');
-    expect(r).toEqual({ agregada: true, dispositivo_id: D, canal: { id: 'k-nuevo', magnitud: 'snr', unidad: 'dB', etiqueta: null, escala_cero: null, escala_cien: null } });
+    expect(r).toEqual({ agregada: true, reofrecida: false, dispositivo_id: D, canal: { id: 'k-nuevo', magnitud: 'snr', unidad: 'dB', etiqueta: null, escala_cero: null, escala_cien: null }, relleno: null });
     const i = sql.indexOf('INSERT INTO canal');
     expect(sql[0]).toBe('BEGIN');
     expect(sql.slice(i)).toEqual(['INSERT INTO canal', 'INSERT INTO evento', 'COMMIT']);
@@ -102,6 +120,49 @@ describe('AltaService.agregarCanal: un canal más, con su evento, sin tocar los 
   });
 });
 
+// Lo que responde RecepcionService.rellenar (docs/10 §8.4 punto 73 (vi)): aquí, un doble que dice cuántas insertó.
+const RELLENO = (rellenadas: number): ResultadoRelleno => ({ revisadas: 40, rellenadas, omitidas: 40 - rellenadas, desde: '2026-11-24T10:00:00.000Z', hasta: '2026-11-25T12:00:00.000Z', completo: true });
+
+describe('AltaService.agregarCanal con rellenar: después de confirmar el canal, sin sostener el bloqueo', () => {
+  it('sin rellenar: relleno null y el relleno no se llama', async () => {
+    const rellenar = vi.fn();
+    const { servicio } = armar({ recepcion: { rellenar } });
+    expect((await servicio.agregarCanal(D, 'snr', 'u1')).relleno).toBeNull();
+    expect(rellenar).not.toHaveBeenCalled();
+  });
+  it('canal nuevo con rellenar: COMMIT del canal ANTES de rellenar; la respuesta trae el relleno y queda el evento canal_rellenado con quién', async () => {
+    let visto: string[] = [];
+    let hechoAntes: string | undefined;
+    const rellenar = vi.fn(() => { hechoAntes = visto.at(-1); return Promise.resolve(RELLENO(12)); }); // lo último que corrió antes de rellenar
+    const { servicio, sql, params } = armar({ recepcion: { rellenar } });
+    visto = sql;
+    const r = await servicio.agregarCanal(D, 'snr', 'u1', { hasta: new Date('2026-11-25T13:00:00Z') });
+    expect(rellenar).toHaveBeenCalledWith(D, 'snr', new Date('2026-11-25T13:00:00Z'));
+    expect(hechoAntes).toBe('COMMIT'); // el bloqueo del alta ya se soltó cuando empieza el relleno
+    expect(r.agregada).toBe(true);
+    expect(r.relleno).toEqual(RELLENO(12));
+    const i = sql.lastIndexOf('INSERT INTO evento');
+    expect(i).toBeGreaterThan(sql.indexOf('COMMIT'));
+    expect(params[i].slice(0, 2)).toEqual([D, 'canal_rellenado']);
+    expect(JSON.parse(params[i][2] as string)).toEqual({ canal_id: 'k-nuevo', magnitud: 'snr', revisadas: 40, rellenadas: 12, desde: '2026-11-24T10:00:00.000Z', hasta: '2026-11-25T12:00:00.000Z', origen: 'api' });
+    expect(params[i][3]).toBe('u1');
+  });
+  it('canal que ya existía (agregada false) con rellenar: también rellena, sin canal_alta; con 0 rellenadas, sin evento', async () => {
+    const rellenar = vi.fn(() => Promise.resolve(RELLENO(0)));
+    const { servicio, sql } = armar({ canales: ['temperatura', 'snr'], recepcion: { rellenar } });
+    const r = await servicio.agregarCanal(D, 'snr', 'u1', {});
+    expect(r).toMatchObject({ agregada: false, relleno: RELLENO(0) });
+    expect(rellenar).toHaveBeenCalledWith(D, 'snr', undefined);
+    expect(sql.filter((s) => s.startsWith('INSERT'))).toEqual([]);
+  });
+  it('un equipo dado de baja no se rellena (409, y el relleno no se llama)', async () => {
+    const rellenar = vi.fn();
+    const { servicio } = armar({ estado: 'baja', recepcion: { rellenar } });
+    await expect(servicio.agregarCanal(D, 'snr', 'u1', {})).rejects.toBeInstanceOf(ConflictException);
+    expect(rellenar).not.toHaveBeenCalled();
+  });
+});
+
 describe('AltaController.agregarCanal: la acción escribir en el sitio del equipo (docs/20 §6)', () => {
   const controlador = (agregarCanal = vi.fn(() => Promise.resolve({ agregada: true })), exigirDispositivo = vi.fn(() => Promise.resolve('s1'))) => ({
     ctl: new AltaController({ agregarCanal } as unknown as AltaService, { exigirDispositivo } as unknown as AlcanceService,
@@ -125,7 +186,12 @@ describe('AltaController.agregarCanal: la acción escribir en el sitio del equip
     const operador: UsuarioSesion = { ...usuarioSistema(), id: 'u2', sistema: false, todos: false, sitios: new Map([['s1', 'operador']]) };
     await ctl.agregarCanal(operador, D, { magnitud: 'RSSI' });
     expect(exigirDispositivo).toHaveBeenCalledWith(operador, 'escribir', D);
-    expect(agregarCanal).toHaveBeenCalledWith(D, 'rssi', 'u2');
+    expect(agregarCanal).toHaveBeenCalledWith(D, 'rssi', 'u2', undefined); // sin `rellenar`, sin pedido de relleno
+    await ctl.agregarCanal(operador, D, { magnitud: 'snr', rellenar: true, rellenar_hasta: '2026-11-25T12:00:00Z' });
+    expect(agregarCanal).toHaveBeenLastCalledWith(D, 'snr', 'u2', { hasta: new Date('2026-11-25T12:00:00Z') });
+    await ctl.agregarCanal(operador, D, { magnitud: 'snr', rellenar: false });
+    expect(agregarCanal).toHaveBeenLastCalledWith(D, 'snr', 'u2', undefined);
+    await expect(ctl.agregarCanal(operador, D, { magnitud: 'snr', rellenar: true, rellenar_hasta: 'ayer' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(ctl.agregarCanal(operador, D, { magnitud: '' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(ctl.agregarCanal(operador, 'no-es-uuid', { magnitud: 'snr' })).rejects.toBeInstanceOf(BadRequestException);
   });

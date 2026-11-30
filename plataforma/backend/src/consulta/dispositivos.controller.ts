@@ -8,7 +8,7 @@ import { ConsultaService } from './consulta.service.js';
 import { CABECERA_CSV, FORMATOS, filaCsv, filaJson, formato, nombreDeArchivo, rangoRazonable } from './exportar.js';
 import { CODIGO_CUPO, CupoExportaciones, MAX_EXPORTACIONES } from './cupo-exportaciones.js';
 import { DescargaCortada, escritorDeDescarga, responderFalla } from './descarga.js';
-import { CABECERA_X_SIGUIENTE, CABECERA_X_TOTAL, ISO_8601, INTERVALOS, MAX_CUBOS, MAX_DIAS_VENTANA, fecha, limite, uuid } from './validacion.js';
+import { CABECERA_X_SIGUIENTE, CABECERA_X_TOTAL, ISO_8601, INTERVALOS, MAX_CUBOS, MAX_DIAS_VENTANA, fecha, incluirRetirados, limite, uuid } from './validacion.js';
 import { ESTADOS_VISUALES, ORDENES_INVENTARIO, ORDEN_ATENCION, filtroInventario, leerCursor, siguiente } from './tablero.js';
 import { TableroService } from './tablero.service.js';
 import { ventana } from './sitios.controller.js';
@@ -137,7 +137,10 @@ export class DispositivosController {
       'en segundos, de las diferencias entre los instantes de recepción (truncados al segundo) de las últimas 20 tramas del ' +
       'dispositivo; null con menos de 3 instantes o sin tramas retenidas (RETENCION_TRAMA_DIAS, 30 días por defecto). Informa: la alarma de silencio ' +
       'usa `intervalo_esperado_s`. Por canal: `escala_cero` y `escala_cien` (calibración; null sin ella), `porcentaje` en la última ' +
-      'medición, y `actualizado_en` (ISO 8601 UTC con microsegundos), el que se manda tal cual en `PATCH /canales/{id}` (bloqueo optimista).',
+      'medición, y `actualizado_en` (ISO 8601 UTC con microsegundos), el que se manda tal cual en `PATCH /canales/{id}` (bloqueo optimista). `canales` trae solo los canales EN USO; ' +
+      'los retirados (docs/10 §8.4 punto 73) van aparte en `canales_retirados[{id, magnitud, nombre, unidad, retirado_en, lecturas, primera_lectura, ultima_lectura, actualizado_en}]` ' +
+      '(`lecturas`: cuántas conserva, contadas hasta 100 000: 100 001 significa «más de 100 000»; las dos fechas, null sin lecturas): de ahí se vuelve a ofrecer (`PATCH /canales/{id}` con `retirado: false`) y por ahí sabe quien consume la ficha ' +
+      'que una magnitud ya existe y no la ofrece como nueva. El inventario (`GET /dispositivos`) tampoco lista los retirados en `canales`.',
   })
   @ApiParam({ name: 'id', description: 'UUID del dispositivo' })
   @ApiOkResponse({ description: 'Ficha del dispositivo' })
@@ -162,6 +165,7 @@ export class DispositivosController {
   @ApiQuery({ name: 'formato', required: false, enum: FORMATOS, description: 'csv (por defecto) o json' })
   @ApiQuery({ name: 'desde', required: false, description: `${ISO_8601}; por defecto hasta − 30 días` })
   @ApiQuery({ name: 'hasta', required: false, description: `${ISO_8601}; por defecto ahora` })
+  @ApiQuery({ name: 'retirados', required: false, enum: ['si', 'no'], description: '`si` incluye las mediciones de los canales retirados (docs/10 §8.4 punto 73); por omisión (o `no`), no. Otro valor: 400' })
   @ApiProduces('text/csv', 'application/json')
   @ApiOkResponse({ description: 'Archivo descargable (Content-Disposition: attachment)' })
   @ApiBadRequestResponse({ description: 'UUID, fecha o formato inválidos' })
@@ -176,9 +180,11 @@ export class DispositivosController {
     @Query('formato') f?: string,
     @Query('desde') desde?: string,
     @Query('hasta') hasta?: string,
+    @Query('retirados') retirados?: string,
   ): Promise<void> {
     const dispositivoId = uuid(id, 'dispositivo');
     await this.alcance.exigirDispositivo(u, 'exportar', dispositivoId);
+    const conRetirados = incluirRetirados(retirados);
     let fmt;
     try {
       fmt = formato(f);
@@ -200,7 +206,7 @@ export class DispositivosController {
       const descarga = escritorDeDescarga(res);
       await descarga.escribir(fmt === 'csv' ? CABECERA_CSV + '\r\n' : '[');
       let primera = true;
-      for await (const fila of this.consulta.mediciones(dispositivoId, d, h)) {
+      for await (const fila of this.consulta.mediciones(dispositivoId, d, h, undefined, conRetirados)) {
         await descarga.escribir(fmt === 'csv' ? filaCsv(fila) : (primera ? '' : ',') + '\n' + filaJson(fila));
         primera = false;
       }

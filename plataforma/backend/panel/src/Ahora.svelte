@@ -2,10 +2,11 @@
   // «Ahora»: lo que se mide en este momento (docs/19 §4, bloque L, punto 3). (a) Por magnitud: el promedio, el mínimo y el máximo de la
   // última lectura vigente de los dispositivos que reportan, con cuántos aportan; las de salud del equipo (batería, señal) al final. (b) Por
   // dispositivo: una tarjeta por dispositivo que reporta (Normal o Alerta), alerta primero; hasta tres canales con su último valor en
-  // grande y su unidad para personas (D7), y la línea de tendencia de 24 horas al lado (decorativa: el dato es el número). Un canal cuya
+  // grande y su unidad para personas (D7), y la línea de tendencia de 24 horas al lado (decorativa: el dato es el número; del color de su magnitud, docs/19 §4 AC). Un canal cuya
   // última lectura tiene más de dos intervalos esperados se atenúa y dice su antigüedad; un dispositivo que aún no envía nada dice
   // «esperando la primera trama». Los sin señal no se repiten aquí: están en «Requiere atención» y una línea lo dice.
   // Los datos llegan de quien la monta (TableroResumen.svelte): aquí no se pide nada.
+  import { claseDeMagnitud } from './lib/color-magnitud';
   import { cifraAhora, lecturaVieja, trazosChispa } from './lib/ahora';
   import { ROTULO } from './lib/estado-visual';
   import type { AhoraSitio } from './lib/modelo';
@@ -48,7 +49,7 @@
         {@const p = valor(m.promedio, m.unidad, m.codigo)}
         {@const a = valor(m.minimo, m.unidad, m.codigo)}
         {@const b = valor(m.maximo, m.unidad, m.codigo)}
-        <li class="ahora-magnitud" class:salud={m.salud} data-ahora-magnitud={m.codigo}>
+        <li class="ahora-magnitud {claseDeMagnitud(m.codigo)}" class:salud={m.salud} data-ahora-magnitud={m.codigo}>
           <span class="rotulo">{m.nombre}</span>
           <span class="cifra">{p.cifra}<span class="unidad">{p.simbolo}</span></span>
           <span class="detalle">{m.canales === 1 ? '1 dispositivo' : `entre ${a.cifra} y ${b.cifra} · ${m.canales.toLocaleString('es-CL')} dispositivos`}</span>
@@ -74,7 +75,7 @@
             <ul class="canales-ahora">
               {#each d.canales as c (c.id)}
                 {@const vieja = c.ultima !== null && lecturaVieja(c.ultima.tiempo, d.intervalo_esperado_s, ahora)}
-                <li class:vieja class:salud={c.salud} data-ahora-canal={c.id}>
+                <li class={claseDeMagnitud(c.magnitud)} class:vieja class:salud={c.salud} data-ahora-canal={c.id}>
                   <span class="rotulo">{c.magnitud_nombre}{#if vieja}<span class="antiguedad">{` · ${haceCuanto(c.ultima!.tiempo, ahora)}`}</span>{/if}</span>
                   {#if c.ultima === null}
                     <span class="cifra sin-dato">—</span>

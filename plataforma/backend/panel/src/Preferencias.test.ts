@@ -102,6 +102,18 @@ describe('P13 Preferencias', () => {
 });
 
 describe('P13 Mi cuenta', () => {
+  it('cada dato va bajo su rótulo, y el administrador del sistema lee su perfil global y que alcanza a todos los sitios', async () => {
+    const r = render(Preferencias, { sesion: SESION });
+    const pares = [...document.querySelectorAll('[data-mi-cuenta] dl.identidad > div')];
+    expect(pares.length).toBeGreaterThanOrEqual(3); // un par rótulo-valor por celda: sueltos, la cuadrícula los descuadraba
+    expect(pares.every((d) => d.querySelector('dt') !== null && d.querySelector('dd') !== null)).toBe(true);
+    expect(document.querySelector('[data-mi-perfil-global]')).toBeNull();
+    r.unmount();
+    render(Preferencias, { sesion: { ...SESION, administrador_sistema: true } as typeof SESION });
+    expect(document.querySelector('[data-mi-perfil-global]')!.textContent).toContain('Administrador del sistema: alcanza a todos los sitios');
+    expect(document.querySelector('[data-mis-sitios]')!.closest('div')!.querySelector('dt')!.textContent).toBe('Perfil propio en un sitio');
+  });
+
   it('sesiones abiertas: la actual no se cierra desde aquí (dice por qué); otra se cierra con DELETE y sale de la lista tras la respuesta', async () => {
     render(Preferencias, { sesion: SESION });
     await waitFor(() => expect(document.querySelectorAll('[data-sesion-abierta]')).toHaveLength(2));

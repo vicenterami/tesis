@@ -17,17 +17,24 @@ describe('campo de clave con «Mostrar»', () => {
     expect(campo().getAttribute('autocapitalize')).toBe('off');
     expect(boton().textContent).toContain('Mostrar');
     expect(boton().type).toBe('button'); // no envía el formulario
-    expect(boton().getAttribute('aria-pressed')).toBe('false');
+    expect(boton().hasAttribute('aria-pressed')).toBe(false); // la etiqueta es la única señal del estado
+    expect(boton().getAttribute('aria-controls')).toBe('entrar-clave');
     await fireEvent.input(campo(), { target: { value: 'una frase larga' } });
     await fireEvent.click(boton());
     expect(campo().type).toBe('text');
     expect(campo().value).toBe('una frase larga');
     expect(campo().getAttribute('autocomplete')).toBe('current-password');
     expect(boton().textContent).toContain('Ocultar');
-    expect(boton().getAttribute('aria-pressed')).toBe('true');
     await fireEvent.click(boton());
     expect(campo().type).toBe('password');
     expect(campo().value).toBe('una frase larga');
+    // Visible y la pestaña pasa a segundo plano: vuelve a ocultarse.
+    await fireEvent.click(boton());
+    expect(campo().type).toBe('text');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    await fireEvent(document, new Event('visibilitychange'));
+    expect(campo().type).toBe('password');
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
   });
 
   it('al enviar el formulario la clave vuelve a quedar oculta, aunque el servidor la rechace', async () => {

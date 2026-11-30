@@ -4,7 +4,7 @@ import {
   ApiBadRequestResponse, ApiBody, ApiConflictResponse, ApiCookieAuth, ApiCreatedResponse, ApiForbiddenResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiProduces,
   ApiQuery, ApiServiceUnavailableResponse, ApiTags, ApiTooManyRequestsResponse, ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { CABECERA_X_SIGUIENTE, ISO_8601, INTERVALOS, MAX_CUBOS, MAX_DIAS_VENTANA, SEGUNDOS_INTERVALO, exigirTopeCubos, fecha, intervalo, limite, uuid } from './validacion.js';
+import { CABECERA_X_SIGUIENTE, ISO_8601, INTERVALOS, MAX_CUBOS, MAX_DIAS_VENTANA, SEGUNDOS_INTERVALO, exigirTopeCubos, fecha, incluirRetirados, intervalo, limite, uuid } from './validacion.js';
 import { DIAS_ACTIVIDAD_POR_DEFECTO, MAX_DIAS_ACTIVIDAD, tipoValido } from './actividad.js';
 import { ActividadService, FilaActividad } from './actividad.service.js';
 import { CUBOS_CHISPA, HISTORICO_SITIO, LIMITE_AHORA, MAGNITUDES_SALUD, MAX_CANALES_AHORA, TENDENCIA, intervaloParaRango, leerCursor, siguiente } from './tablero.js';
@@ -282,6 +282,7 @@ export class SitiosController {
   @ApiQuery({ name: 'formato', required: false, enum: FORMATOS_SITIO, description: 'csv (por omisión, un .zip), xlsx o json' })
   @ApiQuery({ name: 'desde', required: false, description: `${ISO_8601}; por defecto hasta − 30 días; no antes del año 2000` })
   @ApiQuery({ name: 'hasta', required: false, description: `${ISO_8601}; por defecto ahora; como mucho un día en el futuro` })
+  @ApiQuery({ name: 'retirados', required: false, enum: ['si', 'no'], description: '`si` incluye en `mediciones` las de los canales retirados (docs/10 §8.4 punto 73); por omisión (o `no`), no. Otro valor: 400' })
   @ApiProduces(TIPO_CONTENIDO.csv, TIPO_CONTENIDO.xlsx, 'application/json')
   @ApiOkResponse({
     description: 'Archivo descargable en flujo',
@@ -297,10 +298,11 @@ export class SitiosController {
   @ApiServiceUnavailableResponse({ description: 'La exportación falló antes de enviar nada (la primera consulta): 503 en JSON; si falla a mitad, se corta la conexión' })
   async exportar(
     @Usuario() u: UsuarioSesion, @Param('id') id: string, @Res() res: Response,
-    @Query('formato') f?: string, @Query('desde') desde?: string, @Query('hasta') hasta?: string,
+    @Query('formato') f?: string, @Query('desde') desde?: string, @Query('hasta') hasta?: string, @Query('retirados') retirados?: string,
   ): Promise<void> {
     const sitioId = uuid(id, 'sitio');
     await this.alcance.exigirSitio(u, 'exportar', sitioId);
+    const conRetirados = incluirRetirados(retirados);
     let fmt;
     try {
       fmt = formatoSitio(f);
@@ -318,7 +320,7 @@ export class SitiosController {
       // Los primeros 64 KiB (las cabeceras del zip o del libro) se retienen hasta después de la primera consulta (descarga.ts).
       const descarga = escritorDeDescarga(res);
       await this.consulta.conConexionExportacion((c) => escribirExportacionSitio(fmt, {
-        mediciones: () => this.consulta.medicionesSitio(c, sitioId, d, h),
+        mediciones: () => this.consulta.medicionesSitio(c, sitioId, d, h, undefined, conRetirados),
         tramas: () => this.consulta.tramasSitio(c, sitioId, d, h),
         eventos: () => this.consulta.eventosSitio(c, sitioId, d, h),
       }, meta, (b) => descarga.escribir(b)));
@@ -345,15 +347,17 @@ export class SitiosController {
   @ApiParam({ name: 'id', description: 'UUID del sitio' })
   @ApiQuery({ name: 'desde', required: false, description: `${ISO_8601}; por defecto hasta − 30 días; no antes del año 2000` })
   @ApiQuery({ name: 'hasta', required: false, description: `${ISO_8601}; por defecto ahora; como mucho un día en el futuro` })
+  @ApiQuery({ name: 'retirados', required: false, enum: ['si', 'no'], description: 'Como en GET /sitios/{id}/exportar: `si` cuenta también las mediciones de los canales retirados; la estimación sigue la misma regla que la descarga. Otro valor: 400' })
   @ApiOkResponse({ description: 'Conteos con tope y tamaño aproximado por formato' })
   @ApiBadRequestResponse({ description: 'UUID, fecha o rango inválidos' })
   @ApiForbiddenResponse({ description: 'Consulta u operador técnico (docs/20 §6)' })
   @ApiNotFoundResponse({ description: 'Sitio inexistente o de otro' })
   @ApiTooManyRequestsResponse({ description: `\`codigo: ${CODIGO_CUPO}\`: ya hay ${MAX_EXPORTACIONES} exportaciones o estimaciones en curso en el proceso` })
   @ApiServiceUnavailableResponse({ description: `Una consulta pasó de ${TIEMPO_ESTIMACION_MS / 1000} s` })
-  async estimacion(@Usuario() u: UsuarioSesion, @Param('id') id: string, @Query('desde') desde?: string, @Query('hasta') hasta?: string) {
+  async estimacion(@Usuario() u: UsuarioSesion, @Param('id') id: string, @Query('desde') desde?: string, @Query('hasta') hasta?: string, @Query('retirados') retirados?: string) {
     const sitioId = uuid(id, 'sitio');
     await this.alcance.exigirSitio(u, 'exportar', sitioId);
+    const conRetirados = incluirRetirados(retirados);
     const { d, h } = rangoExportacion(desde, hasta);
     // Con cupo (revisión del 19/11/2026): el panel cancela la estimación anterior al cambiar el rango, pero cancelar la petición NO cancela
     // la consulta en la base, que sigue hasta terminar con su conexión tomada. El cupo compartido con las exportaciones (a lo más 2
@@ -361,7 +365,7 @@ export class SitiosController {
     // pueden ocupar las que quedaron huérfanas.
     this.cupo.tomar();
     try {
-      const n = await this.consulta.conConexionExportacion((c) => this.consulta.estimarSitio(c, sitioId, d, h, TOPE_ESTIMACION), TIEMPO_ESTIMACION_MS);
+      const n = await this.consulta.conConexionExportacion((c) => this.consulta.estimarSitio(c, sitioId, d, h, TOPE_ESTIMACION, conRetirados), TIEMPO_ESTIMACION_MS);
       return estimacion(d, h, n, diasRetencionTrama());
     } catch (e) {
       if ((e as { code?: string }).code === '57014') {

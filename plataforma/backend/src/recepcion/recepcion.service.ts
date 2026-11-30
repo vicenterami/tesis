@@ -1,8 +1,9 @@
 import { AvisosAcotados } from '../arranque.js';
-import { HttpException, HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { ConflictException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException, OnModuleInit, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Pool, type PoolClient, type QueryConfig } from 'pg';
 import { errorDeCliente } from '../db/cliente.js';
+import { canalRetiradoError } from '../db/canal-retirado.js';
 import { AlertasService } from '../alertas/alertas.service.js';
 import { BrokerService } from '../broker/broker.service.js';
 import { POOL } from '../db/db.module.js';
@@ -16,14 +17,15 @@ import { MilesightAdaptador } from './adaptadores/milesight.adaptador.js';
 import { PlanoAdaptador } from './adaptadores/plano.adaptador.js';
 import { SenmlAdaptador } from './adaptadores/senml.adaptador.js';
 import { ContadorCuota, CuotaPorEmisor, inicioDeVentana } from './cuota.js';
-import { ContextoTrama, Lectura, MAGNITUDES_ENLACE } from './lectura.js';
+import { ContextoTrama, Lectura } from './lectura.js';
 import { desvioDePasarela, tiempoPlausible } from './tiempo.js';
 import { limpia } from './texto.js';
-import { aCanonica } from './unidades.js';
+import { validarLectura } from './validar-lectura.js';
+import { Borde, EquipoRetenido, MAX_RELLENOS_EN_CURSO, MAX_TRAMAS_RELLENO, ResultadoRelleno, TANDA_RELLENO, TOPE_RELLENO_MS, ResumenTanda, TopesRelleno, SQL_TRAMAS_RETENIDAS, VENTANA_RECEPCION_S, lecturasDeEnlace, lecturasDeLaMagnitud } from './relleno.js';
 import { porcentaje } from '../consulta/escala.js';
 import { DestinoClave, resolverDesde } from './adaptadores/mapa-claves.js';
 import type { Receta } from './adaptadores/receta.js';
-import { ClaveSinGuardar, ESPERA_SIN_GUARDAR_MS, FilaRetenida, MAX_SIN_GUARDAR_EN_CURSO, MAX_TRAMAS_SIN_GUARDAR, TOPE_SIN_GUARDAR_MS, clavesSinGuardar } from './sin-guardar.js';
+import { CanalEnUso, ClaveSinGuardar, ESPERA_SIN_GUARDAR_MS, FilaRetenida, MAX_SIN_GUARDAR_EN_CURSO, MAX_TRAMAS_SIN_GUARDAR, TOPE_SIN_GUARDAR_MS, magnitudesQueNoVienen, revisarTramas } from './sin-guardar.js';
 
 // Forma del tópico acordada: sitio/<sitio>/dispositivo/<id_fisico>/<magnitud>
 const PATRON_TOPICO = /^sitio\/([^/]+)\/dispositivo\/([^/]+)\/([^/]+)$/;
@@ -58,7 +60,8 @@ type Motivo = 'no_registrado' | 'dado_de_baja' | 'malformada' | 'invalida' | 'to
 // pasarela: el id_fisico de la pasarela que la publicó (rutas B y C), para el detalle de reloj_desviado (docs/10 §8.4 punto 54).
 interface TramaRecibida { topico: string; carga: Buffer; recibidoEn: Date; dispositivoId?: string; origen?: 'mqtt' | 'http'; pasarela?: string }
 // Lo que pasó con una trama después del filtro 1 (lo usa la recepción por HTTP para responder; la de MQTT no lo necesita).
-export interface ResumenTrama { guardadas: number; duplicadas: number; rechazos: string[]; malformada: string | null; repetida: boolean }
+// `retiradas`: las magnitudes de la trama cuyo canal está retirado (docs/10 §8.4 punto 73 iii): omitidas, sin cuarentena; no son rechazos.
+export interface ResumenTrama { guardadas: number; duplicadas: number; rechazos: string[]; malformada: string | null; repetida: boolean; retiradas: string[] }
 // Lo que el filtro 1 de la vía HTTP necesita: el dispositivo, su vía, su estado y la huella de su credencial activa, con el id de esa fila
 // de `credencial` (para convertir una huella anterior, docs/10 §8.4 punto 52).
 export interface CredencialHttp { id: string; via: string; estado: string; credencial_id: string | null; hash: string | null }
@@ -206,7 +209,7 @@ export class RecepcionService implements OnModuleInit {
   private async filtros2a6(trama: TramaRecibida, ctx: ContextoTrama, dispositivo: Dispositivo, dePasarela: boolean, cuotaPasarela?: ContadorCuota): Promise<ResumenTrama> {
     const { topico, carga, recibidoEn } = trama;
     let malformada: string | null = null;
-    const sinLecturas = (): ResumenTrama => ({ guardadas: 0, duplicadas: 0, rechazos: [], malformada, repetida: false });
+    const sinLecturas = (): ResumenTrama => ({ guardadas: 0, duplicadas: 0, rechazos: [], malformada, repetida: false, retiradas: [] });
     // ── Tope por emisor (docs/10 §8.4 punto 53): la ventana es la hora del reloj y sus contadores vienen en la fila de estado ──
     // Si la fila es de otra hora, se parte de cero; el filtro 6 escribe los nuevos valores en el mismo INSERT de siempre.
     const ventanaInicio = inicioDeVentana(recibidoEn);
@@ -328,12 +331,18 @@ export class RecepcionService implements OnModuleInit {
     // Los rechazos se acumulan: una trama con tres lecturas malas deja UNA fila de cuarentena (con su payload
     // una sola vez) y los tres porqués en el detalle, no tres copias del mismo payload.
     const rechazos: string[] = [];
+    // Las magnitudes cuyo canal está retirado (docs/10 §8.4 punto 73 iii): la lectura se omite con su motivo propio. NO es un rechazo: no va
+    // a cuarentena ni cuenta como tal. Siguen contando contra el presupuesto de la hora (`examinadas`): cada una costó una consulta. Por eso
+    // el presupuesto cuenta TODOS los canales del equipo, también los retirados (`buscarDispositivo`): si contara solo los en uso, retirar
+    // achicaría el tope mientras el equipo sigue enviando lo mismo, y una trama buena iría a cuarentena por `tope` (corregido el 29/11/2026).
+    const retiradas: string[] = [];
     let guardadas = 0;
     let duplicadas = 0;
     for (const l of lecturas) {
       const r = await this.guardarLectura(l, ctx, dispositivo, recibidoEn, adaptador);
       if (typeof r === 'object') rechazos.push(r.rechazo);
       else if (r === 'duplicada') duplicadas++;
+      else if (r === 'retirada') retiradas.push(l.magnitud);
       else guardadas++;
     }
     // ── La señal del enlace, al final y solo si la trama dejó al menos una lectura del sensor (docs/10 §8.4 punto 71) ──
@@ -345,6 +354,7 @@ export class RecepcionService implements OnModuleInit {
         const r = await this.guardarLectura(l, ctx, dispositivo, recibidoEn, adaptador);
         if (typeof r === 'object') omitidasEnlace.push(r.rechazo);
         else if (r === 'duplicada') duplicadas++;
+        else if (r === 'retirada') retiradas.push(l.magnitud); // no ocurre: la señal solo se intenta de los canales en uso (buscarDispositivo)
         else guardadasEnlace++;
       }
     }
@@ -355,7 +365,10 @@ export class RecepcionService implements OnModuleInit {
     if (rechazos.length) await this.cuarentena(trama, 'invalida', rechazos.join('; '), cuota);
     // Trama cruda aceptada (migración 09): solo si dejó al menos una lectura nueva. Una reentrega duplicada
     // no se vuelve a guardar: su original ya está. Vence a los RETENCION_TRAMA_DIAS (RetencionService).
-    if (guardadas) {
+    // También la que solo trae magnitudes de canales retirados y ningún rechazo (docs/10 §8.4 punto 73 iii y vi; decidido el 27/11/2026): no es
+    // inválida, así que no va a cuarentena, pero tampoco se pierde: queda en `trama` para que «volver a ofrecer» con `rellenar` encuentre lo que
+    // el equipo siguió enviando, y para que «lo que la trama trae y no se guarda» lo vea y ofrezca volver a ofrecerlo.
+    if (guardadas || (retiradas.length > 0 && rechazos.length === 0 && duplicadas === 0)) {
       await this.pool.query(
         'INSERT INTO trama (dispositivo_id, recibido_en, topico, payload, adaptador) VALUES ($1, $2, $3, $4, $5)',
         [dispositivo.id, recibidoEn, topico, carga, adaptador?.nombre],
@@ -380,7 +393,7 @@ export class RecepcionService implements OnModuleInit {
          ventana_omitidas = CASE WHEN estado_dispositivo.ventana_inicio = EXCLUDED.ventana_inicio THEN estado_dispositivo.ventana_omitidas + EXCLUDED.ventana_omitidas ELSE EXCLUDED.ventana_omitidas END
        RETURNING visto_por_ultima_vez`,
       [dispositivo.id, ctx.fcnt ?? null, ventanaInicio, examinadas(),
-        cuota.guardadas - antes.cuarentena, sobreTope, cuota.omitidas - antes.omitidas, guardadas + duplicadas > 0],
+        cuota.guardadas - antes.cuarentena, sobreTope, cuota.omitidas - antes.omitidas, guardadas + duplicadas + retiradas.length > 0],
     );
     this.eventos.publicar({
       tipo: 'visto', dispositivo_id: dispositivo.id,
@@ -388,54 +401,53 @@ export class RecepcionService implements OnModuleInit {
     });
     await this.supervision.marcarVivo(dispositivo.id, ctx.idFisico);
     if (repetida) this.log.log(`${ctx.idFisico}: trama repetida (fCnt ${ctx.fcnt}, el de la última guardada) · descartada vía ${adaptador?.nombre}`);
-    if (guardadas || duplicadas) {
+    if (guardadas || duplicadas || retiradas.length > 0) {
       const dup = duplicadas ? ` · ${duplicadas} duplicada(s) ignorada(s)` : '';
+      const ret = retiradas.length > 0 ? ` · ${retiradas.length} lectura(s) de canal retirado omitida(s) (sin cuarentena): ${[...new Set(retiradas)].map((m) => limpia(m, 40)).join(', ')}` : '';
       const ign = ctx.ignoradas?.length ? ` · ${ctx.ignoradas.length} clave(s) fuera del mapa: ${ctx.ignoradas.slice(0, 5).join(', ')}` : '';
       const enl = enlace.length ? ` · enlace ${guardadasEnlace}/${enlace.length}` : '';
       const omi = (omitidasEnlace.length ? ` · enlace omitido (sin cuarentena): ${omitidasEnlace.join('; ')}` : '')
         + (senalOmitidaPorTope > 0 ? ` · señal omitida por el tope (${senalOmitidaPorTope} lectura(s) del enlace; las del sensor cabían)` : '');
-      this.log.log(`${ctx.idFisico}: ${guardadas}/${lecturas.length} lecturas guardadas vía ${adaptador?.nombre}${dup}${ign}${enl}${omi}`);
+      this.log.log(`${ctx.idFisico}: ${guardadas}/${lecturas.length} lecturas guardadas vía ${adaptador?.nombre}${dup}${ign}${enl}${omi}${ret}`);
     }
-    return { guardadas: guardadas + guardadasEnlace, duplicadas, rechazos: rechazoTope !== null ? [rechazoTope, ...rechazos] : rechazos, malformada, repetida };
+    return { guardadas: guardadas + guardadasEnlace, duplicadas, rechazos: rechazoTope !== null ? [rechazoTope, ...rechazos] : rechazos, malformada, repetida, retiradas };
   }
 
   // Filtros 3 a 5 para UNA lectura: canal declarado, unidad, rango, INSERT idempotente, evento en vivo y umbral. Devuelve el motivo del
   // rechazo, o si quedó guardada o ya estaba.
-  private async guardarLectura(l: Lectura, ctx: ContextoTrama, dispositivo: Dispositivo, recibidoEn: Date, adaptador: Adaptador | undefined): Promise<{ rechazo: string } | 'guardada' | 'duplicada'> {
+  // `'retirada'` (docs/10 §8.4 punto 73 iii): el canal de esa magnitud está retirado; la lectura se omite, sin cuarentena.
+  private async guardarLectura(l: Lectura, ctx: ContextoTrama, dispositivo: Dispositivo, recibidoEn: Date, adaptador: Adaptador | undefined): Promise<{ rechazo: string } | 'guardada' | 'duplicada' | 'retirada'> {
     const canal = await this.buscarCanal(dispositivo.id, l.magnitud);
-    if (!canal) return { rechazo: `${l.magnitud}: canal no declarado para este dispositivo` };
-    const convertido = aCanonica(l.valor, l.unidad, canal.unidad_canonica);
-    if (convertido === undefined) {
-      return { rechazo: `${l.magnitud}: unidad ${l.unidad} no convertible a ${canal.unidad_canonica}` };
-    }
-    // Un valor finito deja de serlo al convertir (1e306 bar son 1e309 hPa): con un canal sin rango máximo, Infinity pasaría la comparación
-    // de abajo y se guardaría. Se rechaza aquí, sobre el valor ya convertido (docs/10 §4.1).
-    if (!Number.isFinite(convertido)) {
-      return { rechazo: `${l.magnitud}: ${l.valor} ${l.unidad} no cabe en un número finito al convertirlo a ${canal.unidad_canonica}` };
-    }
-    const valor = convertido === 0 ? 0 : convertido; // -0 se guarda como 0 (docs/10 §4.1): un cero no tiene signo físico
-    if ((canal.rango_min !== null && valor < canal.rango_min) || (canal.rango_max !== null && valor > canal.rango_max)) {
-      return { rechazo: `${l.magnitud}: ${valor} ${canal.unidad_canonica} fuera del rango físico [${canal.rango_min ?? '−∞'}, ${canal.rango_max ?? '∞'}]` };
-    }
-    const tiempo = tiempoPlausible(l.tiempo, recibidoEn, adaptador?.origenTiempo);
+    if (!canal) return await this.canalRetirado(dispositivo.id, l.magnitud) ? 'retirada' : { rechazo: `${l.magnitud}: canal no declarado para este dispositivo` };
+    // Unidad, finitud, rango y hora plausible: la misma función que usa el relleno desde las tramas retenidas (validar-lectura.ts).
+    const v = validarLectura(l, canal, recibidoEn, adaptador?.origenTiempo);
+    if ('rechazo' in v) return v;
+    const { valor, tiempo, tiempoDelEmisor } = v;
     // Idempotente: la misma lectura (canal + instante) puede llegar dos veces con QoS 1 —reentrega
     // tras una reconexión, o un nodo que reenvía su cola— y debe contar una sola vez (RF-10).
     // La deduplicación solo tiene sentido si el INSTANTE LO PUSO EL EMISOR. Si la marca no es plausible
     // y se usa la hora de recepción, cada llegada es una lectura distinta por definición: la base pone
     // clock_timestamp() (microsegundos) en vez del Date de JavaScript (milisegundos), porque una ráfaga
     // de tramas en cola se procesa en el mismo milisegundo y colisionaría entre sí (visto el 15/09).
-    const tiempoDelEmisor = tiempo !== recibidoEn;
     // recibido_en y origen_tiempo (migración 08): la fila dice de dónde salió `tiempo` y permite medir la
     // deriva del reloj del emisor (recibido_en − tiempo, RF-47). Con origen 'recepcion' esa deriva no
     // significa nada (tiempo lo puso la base microsegundos después): la vista de salud la excluye.
-    const r = await this.pool.query<{ tiempo: Date }>(
-      `INSERT INTO medicion (canal_id, tiempo, valor, unidad, recibido_en, origen_tiempo)
-       VALUES ($1, COALESCE($2::timestamptz, clock_timestamp()), $3, $4, $5, $6)
-       ON CONFLICT (canal_id, tiempo) DO NOTHING
-       RETURNING tiempo`,
-      [canal.id, tiempoDelEmisor ? tiempo : null, valor, canal.unidad_canonica, recibidoEn,
-        tiempoDelEmisor ? adaptador?.origenTiempo : 'recepcion'],
-    );
+    let r: { rowCount: number | null; rows: { tiempo: Date }[] };
+    try {
+      r = await this.pool.query<{ tiempo: Date }>(
+        `INSERT INTO medicion (canal_id, tiempo, valor, unidad, recibido_en, origen_tiempo)
+         VALUES ($1, COALESCE($2::timestamptz, clock_timestamp()), $3, $4, $5, $6)
+         ON CONFLICT (canal_id, tiempo) DO NOTHING
+         RETURNING tiempo`,
+        [canal.id, tiempoDelEmisor ? tiempo : null, valor, canal.unidad_canonica, recibidoEn,
+          tiempoDelEmisor ? adaptador?.origenTiempo : 'recepcion'],
+      );
+    } catch (e) {
+      // 23503: el canal se borró (DELETE /canales/{id}, un canal sin lecturas) entre buscarCanal y este INSERT. La clave foránea lo impide y la
+      // lectura se trata como la de un canal que ya no está declarado (migración 31): rechazo normal, no un error que corte el pipeline.
+      if ((e as { code?: string }).code === '23503') return { rechazo: `${l.magnitud}: canal no declarado para este dispositivo (se borró mientras llegaba la lectura)` };
+      throw e;
+    }
     if (r.rowCount === 0) return 'duplicada'; // ya estaba: no se reevalúa el umbral ni se cuenta como nueva
     // Al panel en vivo (TT-39), ya guardada: el INSERT se confirma solo (sin transacción por trama).
     this.eventos.publicar({
@@ -453,15 +465,7 @@ export class RecepcionService implements OnModuleInit {
   // sensor no envió él mismo (no se mezclan dos orígenes en un canal), con la marca de las lecturas del sensor. Sin canal declarado, ninguna:
   // un nodo sin `rssi` ni `snr` recibe exactamente lo de antes.
   private lecturasDeEnlace(ctx: ContextoTrama, dispositivo: Dispositivo, delSensor: readonly Lectura[]): Lectura[] {
-    const declaradas = dispositivo.magnitudes ?? [];
-    const r: Lectura[] = [];
-    for (const m of MAGNITUDES_ENLACE) {
-      const valor = ctx.enlace?.[m];
-      if (valor === undefined || !declaradas.includes(m) || delSensor.some((l) => l.magnitud === m)) continue;
-      // Con su unidad (corrección del 25/11/2026): si el catálogo dijera otra canónica para la magnitud, la conversión la rechaza.
-      r.push({ magnitud: m, valor, unidad: m === 'rssi' ? 'dBm' : 'dB', tiempo: delSensor[0]?.tiempo });
-    }
-    return r;
+    return lecturasDeEnlace(ctx, dispositivo.magnitudes ?? [], delSensor);
   }
 
   // ── Vía HTTP (docs/10 §8.4 punto 52): el filtro 1 lo hace la capa HTTP (http/verificacion.ts) con lo que esta consulta entrega ──
@@ -527,7 +531,9 @@ export class RecepcionService implements OnModuleInit {
   // cada sentencia (la base la cancela en el servidor) y sin lanzar la siguiente si ya no queda (503 sin_guardar_tiempo).
   private sinGuardarEnCurso = 0;
   private readonly ultimaRelectura = new Map<string, number>();
-  async sinGuardar(dispositivoId: string, quien: string): Promise<{ revisadas: number; claves: ClaveSinGuardar[] } | undefined> {
+  // Desde el 27/11/2026 (docs/19 §4 AB, puntos 5c y 5d): las claves de una magnitud RETIRADA que el equipo sigue enviando llevan `retirada` y el
+  // `canal_id`; y `no_vienen` lista los canales en uso que NINGUNA de las tramas entendidas trae (vacía si no se entendió ninguna).
+  async sinGuardar(dispositivoId: string, quien: string): Promise<{ revisadas: number; claves: ClaveSinGuardar[]; no_vienen: CanalEnUso[] } | undefined> {
     const inicio = Date.now();
     const llave = `${quien}|${dispositivoId}`;
     const anterior = this.ultimaRelectura.get(llave);
@@ -556,7 +562,7 @@ export class RecepcionService implements OnModuleInit {
       };
       const id = await q<{ id_fisico: string }>('SELECT id_fisico FROM dispositivo WHERE id = $1', [dispositivoId]);
       const d = id.rows[0] === undefined ? undefined : await this.buscarDispositivo(id.rows[0].id_fisico, { query: q } as unknown as Pick<Pool, 'query'>);
-      let r: { revisadas: number; claves: ClaveSinGuardar[] } | undefined;
+      let r: { revisadas: number; claves: ClaveSinGuardar[]; no_vienen: CanalEnUso[] } | undefined;
       if (d !== undefined) {
         const filas = await q<FilaRetenida>(
           `SELECT payload, topico, recibido_en FROM (
@@ -565,11 +571,17 @@ export class RecepcionService implements OnModuleInit {
              (SELECT payload_crudo, topico, recibido_en FROM cuarentena WHERE dispositivo_id = $1 ORDER BY recibido_en DESC LIMIT $2)) u
             ORDER BY recibido_en DESC LIMIT $2`, [dispositivoId, MAX_TRAMAS_SIN_GUARDAR]);
         const catalogo = await q<{ codigo: string }>('SELECT codigo FROM magnitud');
-        const claves = clavesSinGuardar(filas.rows, {
+        // Los canales del equipo, en uso y retirados, en UNA consulta: los retirados marcan las claves; los en uso, lo que «no viene».
+        const canales = await q<{ canal_id: string; magnitud: string; nombre: string; retirado: boolean }>(
+          `SELECT c.id AS canal_id, c.magnitud_codigo AS magnitud, m.nombre, (c.retirado_en IS NOT NULL) AS retirado
+             FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = $1 ORDER BY c.magnitud_codigo`, [dispositivoId]);
+        const rev = revisarTramas(filas.rows, {
           formato: d.formato, idFisico: id.rows[0].id_fisico, declaradas: d.magnitudes ?? [], catalogo: new Set(catalogo.rows.map((m) => m.codigo)),
           decodificador: d.decodificador, receta: d.receta, alias: d.alias,
+          retiradas: new Map(canales.rows.filter((k) => k.retirado).map((k) => [k.magnitud, k.canal_id])),
         }, this.adaptadores);
-        r = { revisadas: filas.rows.length, claves };
+        const enUso = canales.rows.filter((k) => !k.retirado).map(({ canal_id, magnitud, nombre }) => ({ canal_id, magnitud, nombre }));
+        r = { revisadas: filas.rows.length, claves: rev.claves, no_vienen: magnitudesQueNoVienen(enUso, rev) };
       }
       await c.query('COMMIT');
       abierta = false;
@@ -591,6 +603,180 @@ export class RecepcionService implements OnModuleInit {
     }
   }
 
+  // Rellenar una magnitud desde las tramas retenidas (POST /dispositivos/{id}/canales con `rellenar`; docs/10 §8.4 punto 73 (vi) y (vii);
+  // docs/19 §4 AB, punto 4). Vuelve a leer las tramas y las rechazadas retenidas del equipo, de la más reciente a la más antigua y por tandas,
+  // y de cada una inserta en `medicion` las lecturas de ESA magnitud (las del adaptador y, si es rssi o snr, las del enlace) que pasan la
+  // misma validación de la recepción (validar-lectura.ts). Cada una lleva la hora de recepción de su trama en `recibido_en` y, como hora del
+  // dato, la del emisor si es plausible y, si no, esa misma: una hora ESTABLE (la recepción usa clock_timestamp()), que con la unicidad de
+  // (canal, tiempo) hace el relleno repetible sin duplicar. No publica al canal en vivo, no evalúa umbrales, no toca `estado_dispositivo`
+  // (ni visto, ni contador de trama, ni el presupuesto por hora) y no escribe en `cuarentena`.
+  //
+  // Concurrencia: cada tanda es su propia transacción corta (leer, insertar, confirmar), sin bloquear la fila del dispositivo: la recepción
+  // sigue guardando. El canal ya está confirmado cuando esto corre, así que una trama nueva se guarda en vivo y el relleno la ve (o no) sin
+  // duplicarla: o comparten hora del emisor (ON CONFLICT) o el mismo `recibido_en` (NOT EXISTS de abajo). Dos personas a la vez: una por
+  // dispositivo en este proceso (429); entre procesos, el índice único absorbe lo repetido. Cortado a la mitad: lo confirmado queda y lo
+  // demás se repite sin efecto (misma hora, mismo valor). Un tope de tramas o de tiempo deja `completo: false`.
+  private rellenosEnCurso = new Set<string>();
+  async rellenar(dispositivoId: string, magnitud: string, hasta?: Date, topes: TopesRelleno = {}): Promise<ResultadoRelleno> {
+    const maxTramas = topes.maxTramas ?? MAX_TRAMAS_RELLENO;
+    const porTanda = topes.tanda ?? TANDA_RELLENO;
+    const plazoMs = topes.ms ?? TOPE_RELLENO_MS;
+    if (this.rellenosEnCurso.has(dispositivoId)) throw demasiadas('relleno_en_curso', 'ya se está rellenando este equipo', 5);
+    if (this.rellenosEnCurso.size >= MAX_RELLENOS_EN_CURSO) throw demasiadas('relleno_ocupado', 'hay otros rellenos en curso', 5);
+    this.rellenosEnCurso.add(dispositivoId);
+    const limite = Date.now() + plazoMs;
+    let c: PoolClient | undefined;
+    try {
+      c = await conPlazo(this.pool.connect(), plazoMs);
+      c.on('error', errorDeCliente);
+      const cliente = c;
+      const id = await cliente.query<{ id_fisico: string }>('SELECT id_fisico FROM dispositivo WHERE id = $1', [dispositivoId]);
+      if (id.rows[0] === undefined) throw new NotFoundException('dispositivo no encontrado');
+      const d = await this.buscarDispositivo(id.rows[0].id_fisico);
+      if (d === undefined) throw new NotFoundException('dispositivo no encontrado');
+      if (d.estado === 'baja') throw new ConflictException('está dado de baja: no se rellena');
+      const canal = await this.buscarCanal(dispositivoId, magnitud);
+      if (canal === undefined) {
+        // Un canal retirado no se rellena (docs/10 §8.4 punto 73): se vuelve a ofrecer primero (POST con `rellenar: true` lo hace en un paso).
+        if (await this.canalRetirado(dispositivoId, magnitud)) throw canalRetiradoError(magnitud);
+        throw new NotFoundException(`el dispositivo no tiene un canal de «${magnitud}»`);
+      }
+      const adaptador = this.adaptadores.get(d.formato);
+      const equipo = { formato: d.formato, idFisico: id.rows[0].id_fisico, declaradas: d.magnitudes ?? [], decodificador: d.decodificador, receta: d.receta, alias: d.alias };
+      const resolver = resolverDesde(d.formato === 'chirpstack' || d.formato === 'milesight' ? d.alias : null);
+      const r: ResultadoRelleno = { revisadas: 0, rellenadas: 0, omitidas: 0, desde: null, hasta: null, completo: true };
+      let cursor: Date | null = hasta ?? null;
+      let leidasTotal = 0; // filas leídas (el tope se cuenta sobre ellas); `revisadas` cuenta tramas distintas
+      let borde: Borde | null = null; // lo ya revisado en la hora del corte: la tanda siguiente lo relee y lo descarta
+      while (adaptador !== undefined) {
+        if (leidasTotal >= maxTramas || Date.now() >= limite) { r.completo = false; break; }
+        const pedir = Math.min(porTanda, maxTramas - leidasTotal);
+        let tanda: ResumenTanda;
+        try {
+          tanda = await this.tandaDeRelleno(cliente, { dispositivoId, canal, equipo, resolver, adaptador, cursor, pedir, borde, restanteMs: limite - Date.now() });
+        } catch (e) {
+          if ((e as { code?: string }).code !== '57014') throw e;
+          if (leidasTotal === 0) throw tiempoVencido();
+          r.completo = false; // la tanda se deshizo entera: lo anterior queda confirmado y lo de esta se repite sin efecto
+          break;
+        }
+        // Nada nuevo: se terminó. Si aun así la consulta vino llena (una sola hora con más tramas que una tanda, todas ya revisadas), no se
+        // puede afirmar que no queden más: se dice incompleto.
+        if (tanda.leidas === 0) { if (tanda.llena) r.completo = false; break; }
+        leidasTotal += tanda.leidas;
+        r.revisadas += tanda.revisadas;
+        r.rellenadas += tanda.insertadas;
+        r.omitidas += tanda.candidatas - tanda.insertadas;
+        r.hasta ??= tanda.recientes?.toISOString() ?? null;
+        r.desde = tanda.mas?.toISOString() ?? r.desde;
+        cursor = tanda.mas;
+        borde = tanda.borde;
+        if (!tanda.llena) break; // no quedan más tramas retenidas hasta esta hora
+      }
+      return r;
+    } finally {
+      this.rellenosEnCurso.delete(dispositivoId);
+      c?.off('error', errorDeCliente);
+      c?.release();
+    }
+  }
+
+  // Una tanda: leer hasta `pedir` tramas (las aceptadas y las rechazadas del equipo) recibidas hasta `cursor` inclusive, descartar las de `borde`
+  // (ya revisadas en la tanda anterior), comprobar que el canal siga en uso, sacar las lecturas de la magnitud,
+  // validarlas e insertar las que faltan, todo en una transacción corta con `statement_timeout` = lo que queda del plazo (SET LOCAL: solo vale
+  // dentro de la transacción). `mas` es la hora de la trama más antigua leída; `recientes`, la de la más reciente.
+  private async tandaDeRelleno(
+    c: PoolClient,
+    t: { dispositivoId: string; canal: Canal; equipo: EquipoRetenido; resolver: ReturnType<typeof resolverDesde>; adaptador: Adaptador; cursor: Date | null; pedir: number; borde: Borde | null; restanteMs: number },
+  ): Promise<ResumenTanda> {
+    await c.query('BEGIN');
+    try {
+      await c.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(t.restanteMs))}ms'`);
+      // El canal tiene que seguir en uso durante TODA la tanda (corregido el 29/11/2026): `FOR SHARE` hace esperar a quien lo retire o lo borre
+      // hasta el COMMIT de esta tanda, y si ya lo retiraron o borraron entre dos tandas, el relleno se detiene con 409 (lo de las tandas
+      // anteriores queda confirmado). No bloquea la recepción en vivo, que solo toma la clave del canal al insertar una medición.
+      const enUso = await c.query('SELECT 1 FROM canal WHERE id = $1 AND retirado_en IS NULL FOR SHARE', [t.canal.id]);
+      if (enUso.rows.length === 0) {
+        const queda = await c.query('SELECT 1 FROM canal WHERE id = $1', [t.canal.id]);
+        if (queda.rows.length === 0) throw new NotFoundException(`el canal de «${t.canal.magnitud}» ya no existe: lo borraron mientras se rellenaba`);
+        throw canalRetiradoError(t.canal.magnitud);
+      }
+      // Se piden `pedir` más las del borde, que vuelven a salir (corte inclusivo): así cada tanda avanza `pedir` tramas nuevas.
+      const limite = t.pedir + (t.borde?.cargas.length ?? 0);
+      const traidas = await c.query<FilaRetenida>(
+        SQL_TRAMAS_RETENIDAS,
+        [t.dispositivoId, t.cursor, limite],
+      );
+      // Las de la hora del corte que la tanda anterior ya revisó se descartan (una vez cada una: dos tramas iguales en la misma hora son dos).
+      const pendientes = t.borde === null ? [] : [...t.borde.cargas];
+      const filas = { rows: traidas.rows.filter((f) => {
+        if (t.borde === null || f.recibido_en.getTime() !== t.borde.ms) return true;
+        const i = pendientes.findIndex((p) => p.equals(f.payload));
+        if (i < 0) return true;
+        pendientes.splice(i, 1);
+        return false;
+      }) };
+      const tiempos: string[] = [];
+      const valores: number[] = [];
+      const recibidas: string[] = [];
+      const origenes: string[] = [];
+      // `candidatas` cuenta todas las lecturas de la magnitud, también las que la validación rechaza: `omitidas` = candidatas − insertadas.
+      let candidatas = 0;
+      // Una trama con una magnitud declarada y otra no está en las dos tablas (trama, por la declarada; cuarentena «invalida», por la otra), con
+      // la misma hora y la misma carga: es UNA trama, no dos. Se revisa una vez (las tablas se leen ordenadas por hora, así que las gemelas son vecinas).
+      const vistas = new Map<number, Buffer[]>();
+      const unicas = filas.rows.filter((f) => {
+        const t = f.recibido_en.getTime();
+        const mismas = vistas.get(t) ?? [];
+        if (mismas.some((p) => p.equals(f.payload))) return false;
+        vistas.set(t, [...mismas, f.payload]);
+        return true;
+      });
+      for (const f of unicas) {
+        for (const l of lecturasDeLaMagnitud(f, t.equipo, t.canal.magnitud, t.adaptador, t.resolver)) {
+          candidatas++;
+          const v = validarLectura(l, t.canal, f.recibido_en, t.adaptador.origenTiempo);
+          if ('rechazo' in v) continue;
+          tiempos.push(v.tiempo.toISOString());
+          valores.push(v.valor);
+          recibidas.push(f.recibido_en.toISOString());
+          origenes.push(v.tiempoDelEmisor ? t.adaptador.origenTiempo : 'recepcion');
+        }
+      }
+      let insertadas = 0;
+      if (tiempos.length > 0) {
+        const r = await c.query(
+          `INSERT INTO medicion (canal_id, tiempo, valor, unidad, recibido_en, origen_tiempo)
+           SELECT $1, x.tiempo, x.valor, $2, x.recibido_en, x.origen
+             FROM unnest($3::timestamptz[], $4::float8[], $5::timestamptz[], $6::text[]) AS x(tiempo, valor, recibido_en, origen)
+            WHERE x.origen <> 'recepcion' OR NOT EXISTS (
+              SELECT 1 FROM medicion m WHERE m.canal_id = $1 AND m.recibido_en = x.recibido_en
+                 AND m.tiempo BETWEEN x.recibido_en - make_interval(secs => $7) AND x.recibido_en + make_interval(secs => $7))
+           ON CONFLICT (canal_id, tiempo) DO NOTHING`,
+          [t.canal.id, t.canal.unidad_canonica, tiempos, valores, recibidas, origenes, VENTANA_RECEPCION_S],
+        );
+        insertadas = r.rowCount ?? 0;
+      }
+      await c.query('COMMIT');
+      const rs = filas.rows;
+      // El borde de la tanda siguiente: todo lo de la hora más antigua que trajo la consulta (lo recién revisado y, si es la misma hora del
+      // borde anterior, también lo que ya venía revisado).
+      const todas = traidas.rows;
+      const masAntigua = todas.length > 0 ? todas[todas.length - 1].recibido_en : null;
+      const borde: Borde | null = masAntigua === null ? null : {
+        ms: masAntigua.getTime(),
+        cargas: [
+          ...(t.borde !== null && t.borde.ms === masAntigua.getTime() ? t.borde.cargas : []),
+          ...rs.filter((f) => f.recibido_en.getTime() === masAntigua.getTime()).map((f) => f.payload),
+        ],
+      };
+      return { llena: todas.length >= limite, leidas: rs.length, revisadas: unicas.length, mas: masAntigua, recientes: rs.length > 0 ? rs[0].recibido_en : null, candidatas, insertadas, borde };
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    }
+  }
+
   private async buscarPasarela(idFisico: string): Promise<Pasarela | undefined> {
     const r = await this.pool.query<Pasarela>(
       'SELECT p.id, p.activo, s.codigo AS sitio_codigo FROM pasarela p JOIN sitio s ON s.id = p.sitio_id WHERE p.id_fisico = $1',
@@ -603,7 +789,7 @@ export class RecepcionService implements OnModuleInit {
     const r = await c.query<Dispositivo>(
       `SELECT d.id, d.estado, d.formato, d.pasarela_id, s.codigo AS sitio_codigo, d.decodificador, e.ultimo_fcnt, d.intervalo_esperado_s,
               (SELECT count(*)::int FROM canal c WHERE c.dispositivo_id = d.id) AS canales, e.ventana_inicio,
-              ARRAY(SELECT c.magnitud_codigo FROM canal c WHERE c.dispositivo_id = d.id) AS magnitudes,
+              ARRAY(SELECT c.magnitud_codigo FROM canal c WHERE c.dispositivo_id = d.id AND c.retirado_en IS NULL) AS magnitudes,
               COALESCE(e.ventana_lecturas, 0) AS ventana_lecturas, COALESCE(e.ventana_cuarentena, 0) AS ventana_cuarentena,
               COALESCE(e.ventana_sobre_tope, 0) AS ventana_sobre_tope, COALESCE(e.ventana_omitidas, 0) AS ventana_omitidas,
               EXISTS (SELECT 1 FROM condicion rc WHERE rc.dispositivo_id = d.id AND rc.tipo = 'reloj_desviado' AND rc.cerrada_en IS NULL) AS reloj_desviado,
@@ -625,15 +811,25 @@ export class RecepcionService implements OnModuleInit {
     return r.rows[0];
   }
 
-  // El canal une dispositivo + magnitud y trae del catálogo la unidad canónica y el rango válido.
+  // El canal une dispositivo + magnitud y trae del catálogo la unidad canónica y el rango válido. Solo los canales EN USO: uno retirado no
+  // recibe lecturas (docs/10 §8.4 punto 73 ii; migración 31), y quien necesite distinguirlo de uno que no existe llama a canalRetirado.
   private async buscarCanal(dispositivoId: string, magnitud: string): Promise<Canal | undefined> {
     const r = await this.pool.query<Canal>(
       `SELECT c.id, m.codigo AS magnitud, m.unidad_canonica, m.rango_min, m.rango_max, c.escala_cero, c.escala_cien
          FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo
-        WHERE c.dispositivo_id = $1 AND c.magnitud_codigo = $2`,
+        WHERE c.dispositivo_id = $1 AND c.magnitud_codigo = $2 AND c.retirado_en IS NULL`,
       [dispositivoId, magnitud],
     );
     return r.rows[0];
+  }
+
+  // ¿Esa magnitud es de un canal RETIRADO del equipo? Solo se pregunta cuando buscarCanal no encontró uno en uso (docs/10 §8.4 punto 73 iii):
+  // la lectura de un canal retirado no es un error del equipo, se omite con su motivo propio y no va a cuarentena. Una consulta más, solo en
+  // ese camino (un canal en uso no la paga).
+  private async canalRetirado(dispositivoId: string, magnitud: string): Promise<boolean> {
+    const r = await this.pool.query(
+      'SELECT 1 FROM canal c WHERE c.dispositivo_id = $1 AND c.magnitud_codigo = $2 AND c.retirado_en IS NOT NULL', [dispositivoId, magnitud]);
+    return r.rows.length > 0;
   }
 
   // La trama rechazada se guarda CRUDA con su motivo y su detalle: no contamina las series,

@@ -967,13 +967,13 @@ describe('RecepcionService.sinGuardar: cupo, espera y una sola conexión con tie
   const estado = (e: unknown) => [(e as { getStatus?: () => number }).getStatus?.(), ((e as { getResponse?: () => { codigo?: string; reintentar_en_s?: number } }).getResponse?.() ?? {})];
   it('todo en UNA conexión del grupo, de solo lectura y con statement_timeout de 5 s; ninguna consulta directa al grupo', async () => {
     const { servicio, enCliente, connect, delGrupo, release } = armarS();
-    expect(await servicio.sinGuardar(D1, 'u1')).toEqual({ revisadas: 0, claves: [] });
+    expect(await servicio.sinGuardar(D1, 'u1')).toEqual({ revisadas: 0, claves: [], no_vienen: [] });
     expect(connect).toHaveBeenCalledTimes(1);
     expect(delGrupo).not.toHaveBeenCalled();
     expect(enCliente[0]).toBe('BEGIN READ ONLY');
-    // Antes de cada sentencia, el tiempo que QUEDA del plazo total de 5 s (no 5 s por sentencia).
+    // Antes de cada sentencia (cinco desde el 27/11/2026: la de los canales del equipo, retirados y en uso), el tiempo que QUEDA del plazo total de 5 s (no 5 s por sentencia).
     const topes = enCliente.filter((x) => x.startsWith('SET LOCAL statement_timeout')).map((x) => Number(/'(\d+)ms'/.exec(x)?.[1]));
-    expect(topes.length).toBe(4);
+    expect(topes.length).toBe(5);
     expect(topes.every((ms, i) => ms > 0 && ms <= 5000 && (i === 0 || ms <= (topes[i - 1] ?? 0)))).toBe(true);
     expect(enCliente.at(-1)).toBe('COMMIT');
     expect(release).toHaveBeenCalledTimes(1);
@@ -989,8 +989,8 @@ describe('RecepcionService.sinGuardar: cupo, espera y una sola conexión con tie
     const [st2, c2] = estado(await servicio.sinGuardar(D1, 'u1').catch((e: unknown) => e));
     expect([st2, (c2 as { codigo?: string }).codigo]).toEqual([429, 'sin_guardar_espera']);
     expect((c2 as { reintentar_en_s?: number }).reintentar_en_s).toBeGreaterThan(0);
-    await expect(servicio.sinGuardar(D1, 'u2')).resolves.toEqual({ revisadas: 0, claves: [] });
-    await expect(servicio.sinGuardar(D2, 'u1')).resolves.toEqual({ revisadas: 0, claves: [] });
+    await expect(servicio.sinGuardar(D1, 'u2')).resolves.toEqual({ revisadas: 0, claves: [], no_vienen: [] });
+    await expect(servicio.sinGuardar(D2, 'u1')).resolves.toEqual({ revisadas: 0, claves: [], no_vienen: [] });
   });
   // Corrección del 25/11/2026: el plazo es TOTAL (obtener la conexión incluido), y la espera de 10 s solo la consume una relectura que terminó bien.
   it('plazo total: con el grupo agotado (la conexión no llega) → 503 a los 5 s, y el cupo queda libre', async () => {

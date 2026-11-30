@@ -313,25 +313,49 @@ export class AltaController {
     summary: 'Agregar una magnitud a un dispositivo (Etapa 4)',
     description:
       `Agrega un canal de una magnitud del catálogo (\`magnitud\`, el código de GET /magnitudes) a un dispositivo ya creado, hasta ${MAX_CANALES} canales. ` +
-      'Idempotente: si ya la tiene, responde ese canal con `agregada: false` y no cambia nada. Los canales existentes no se tocan; lo que llegó ' +
-      'antes no se rellena (el canal empieza con la próxima trama). Deja el evento `canal_alta` `{canal_id, magnitud, origen}` con quién. ' +
+      'Idempotente: si ya la tiene en uso, responde ese canal con `agregada: false` y no cambia nada. Si la magnitud está **retirada**, la vuelve a ofrecer sobre la MISMA fila ' +
+      '(nunca inserta otra: la unicidad dispositivo-magnitud lo impide) y responde `agregada: true, reofrecida: true`, con el evento `canal_reofrecido` en vez de `canal_alta`. ' +
+      'El máximo de canales cuenta solo los que están en uso. Los canales existentes no se tocan. Sin `rellenar`, ' +
+      'lo que llegó antes no se rellena (el canal empieza con la próxima trama). Deja el evento `canal_alta` `{canal_id, magnitud, origen}` con quién. ' +
+      'Con `rellenar: true` (docs/10 §8.4 punto 73 (vi); docs/19 §4 AB), rellena esa magnitud —también si el canal ya existía— volviendo a leer las tramas y ' +
+      'las rechazadas retenidas del equipo, de la más reciente a la más antigua y por tandas, con los mismos adaptadores y la misma validación de la ' +
+      'recepción (también `rssi` y `snr` de las tramas LoRaWAN). Cada lectura lleva la hora de recepción de su trama y, como hora del dato, la del ' +
+      'emisor si es plausible o esa misma: repetirlo no duplica. No publica en vivo, no evalúa umbrales, no cuenta para el tope por hora y no ' +
+      'toca el estado del equipo. Tope de 5 000 tramas o 8 s por petición: si se corta, `relleno.completo` es false y `relleno.desde` es la hora ' +
+      'de la trama más antigua revisada; se continúa con `rellenar_hasta` = ese `desde`. Solo alcanza lo que la retención de tramas conserva. ' +
+      'Con lecturas rellenadas, deja el evento `canal_rellenado` `{canal_id, magnitud, revisadas, rellenadas, desde, hasta, origen}` con quién. ' +
       'Un nodo LoRaWAN con `rssi` o `snr` guarda desde entonces la señal de cada trama (docs/10 §8.4 punto 71). Exige la acción `escribir` en el sitio (docs/20 §6).',
   })
   @ApiHeader({ name: 'X-Clave-Admin', required: false, description: 'Sin sesión: la clave de administrador (HTTP_CLAVE_ADMIN), como usuario del sistema (docs/20 §5)' })
   @ApiParam({ name: 'id', description: 'UUID del dispositivo' })
-  @ApiBody({ schema: { type: 'object', required: ['magnitud'], properties: { magnitud: { type: 'string', pattern: FORMA_MAGNITUD.source } }, example: { magnitud: 'snr' } } })
-  @ApiOkResponse({ description: '`{agregada, dispositivo_id, canal{id, magnitud, unidad, etiqueta, escala_cero, escala_cien}}`: el canal nuevo, o el que ya tenía esa magnitud' })
+  @ApiBody({
+    schema: {
+      type: 'object', required: ['magnitud'],
+      properties: {
+        magnitud: { type: 'string', pattern: FORMA_MAGNITUD.source },
+        rellenar: { type: 'boolean', default: false, description: 'Rellenar la magnitud desde las tramas retenidas del equipo (también si el canal ya existía)' },
+        rellenar_hasta: { type: 'string', pattern: FORMA_ACTUALIZADO_EN.source, description: 'Solo con rellenar: true: revisa solo tramas anteriores a esta hora (continuar un relleno cortado: el `desde` anterior)' },
+      },
+      example: { magnitud: 'snr', rellenar: true },
+    },
+  })
+  @ApiOkResponse({
+    description: '`{agregada, reofrecida, dispositivo_id, canal{id, magnitud, unidad, etiqueta, escala_cero, escala_cien}, relleno}`: el canal nuevo, el que ya tenía esa magnitud o el retirado que se volvió a ofrecer (`reofrecida: true`); ' +
+      '`relleno` es null si no se pidió, o `{revisadas, rellenadas, omitidas, desde, hasta, completo}` (`desde` y `hasta`: horas de recepción de la trama más antigua y la más reciente revisadas, null si no hubo)',
+  })
   @ApiBadRequestResponse({ description: 'UUID inválido, o la magnitud no tiene la forma o no está en el catálogo: `errores[{campo, motivo}]`' })
   @ApiUnauthorizedResponse({ description: 'Sin sesión ni X-Clave-Admin, o X-Clave-Admin incorrecta' })
   @ApiForbiddenResponse({ description: 'Un perfil sin ese permiso en ese sitio (docs/20 §6), o sesión sin la cabecera X-Pedido: panel' })
   @ApiNotFoundResponse({ description: 'No existe, o es de otro sitio' })
   @ApiConflictResponse({ description: `Está dado de baja, o ya tiene ${MAX_CANALES} canales` })
-  @ApiResponse({ status: 503, description: 'Otra operación sobre el mismo dispositivo en curso' })
+  @ApiResponse({ status: 429, description: 'Con `rellenar`: ya se está rellenando ese equipo, o hay otros rellenos en curso (`codigo`, `reintentar_en_s`)' })
+  @ApiResponse({ status: 503, description: 'Otra operación sobre el mismo dispositivo en curso, o el relleno pasó de su plazo' })
   async agregarCanal(@Usuario() u: UsuarioSesion, @Param('id') id: string, @Body() cuerpo: unknown): Promise<CanalAgregado> {
     exigirEnAlguno(u, 'escribir');
     const dispositivoId = uuid(id, 'dispositivo');
     await this.alcance.exigirDispositivo(u, 'escribir', dispositivoId);
-    return this.alta.agregarCanal(dispositivoId, validarCanalNuevo(cuerpo).magnitud, u.id);
+    const v = validarCanalNuevo(cuerpo);
+    return this.alta.agregarCanal(dispositivoId, v.magnitud, u.id, v.rellenar === true ? { hasta: v.rellenar_hasta } : undefined);
   }
 
   @Delete(':id')

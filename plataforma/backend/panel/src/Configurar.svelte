@@ -5,20 +5,27 @@
   //  - bloqueo optimista: cada guardado lleva el `actualizado_en` leído; un 409 dice «alguien lo cambió a las HH:MM: recarga» con el
   //    botón «Recargar» y no pisa nada (lo escrito queda en el formulario hasta recargar);
   //  - nunca optimista en pantalla: lo guardado se muestra cuando el servidor responde, con el botón en «Guardando…»;
-  //  - «Agregar una magnitud» (docs/19 §4 AA, punto 3): un canal más del catálogo, sin tocar lo que se edita en los demás canales;
+  //  - «Agregar una magnitud» (docs/19 §4 AA, punto 3): un canal más del catálogo, sin tocar lo que se edita en los demás canales; con la
+  //    casilla «Rellenar…» (sin marcar) o con el botón de cada magnitud que ya guarda, se rellena desde las tramas retenidas (docs/19 §4 AB, punto 4);
+  //  - «Retirar», «Volver a ofrecer» y «Borrar» una magnitud (docs/19 §4 AB, puntos 1 a 3): retirar y borrar piden confirmación en la misma fila, con
+  //    sus consecuencias escritas, y la pantalla cambia cuando el servidor responde (retirar cierra alertas; borrar no se deshace);
   //  - los umbrales se escriben en la unidad en que se guardan (la del catálogo, escrita al lado): convertirlos a la preferencia de la
   //    persona sumaría un redondeo a cada guardado (decidido al implementar, 11/11/2026).
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import Aviso from './Aviso.svelte';
   import Boton from './Boton.svelte';
   import TramaSinGuardar from './TramaSinGuardar.svelte';
   import { ErrorApi, esCancelacion, obtener, pedir, ultimaGana } from './lib/api';
   import { avisoDeError, type DatosAviso } from './lib/avisos';
   import {
+    avisoDeCanal, hayQueRecargar, pedirBorrado, pedirRetiro, textoConfirmarBorrado, textoConfirmarRetiro, textoConserva, textoRetirada, textoRetiradoEn,
+  } from './lib/canales';
+  import { avisoDeRelleno, cuerpoCanal, hayMas, pedirCanal, textoRelleno, type AvisoRelleno, type RespuestaCanal } from './lib/relleno';
+  import {
     ESTADOS_CONFIGURABLES, MAX_REGLAS, REGLA_NUEVA, reglaSugerida, cuerpoDispositivo, cuerpoReglas, erroresDeDispositivo, erroresPorCampo, formularioDe,
     horaDelConflicto, motivoDe, reglasDe, validarReglas, type ErrorCampo, type FormularioDispositivo, type ReglaFormulario,
   } from './lib/configurar';
-  import type { CanalFicha, DispositivoFicha, ReglaUmbral, Sitio } from './lib/modelo';
+  import type { CanalFicha, CanalRetirado, DispositivoFicha, ReglaUmbral, Sitio } from './lib/modelo';
   import { puedeEn, type Sesion } from './lib/sesion';
   import { simbolo } from './lib/unidades';
   import { fragmentoFicha } from './lib/vista';
@@ -120,9 +127,14 @@
       const nuevo = d.canales.find((x) => x.id === c.id)!;
       canales[c.id] = { etiqueta: nuevo.etiqueta ?? '', reglas: reglasDe(nuevo), servidor: [], guardando: false, aviso: { tipo: 'exito', texto: 'Reglas guardadas: rigen desde la próxima trama.' } };
     } catch (e) {
+      k.guardando = false;
+      // Otra persona retiró el canal entretanto (409 `canal_retirado`): el editor ya no corresponde; se dice en la sección y se relee (docs/19 §4 AB, punto 1).
+      if (e instanceof ErrorApi && e.codigo === 409 && e.cuerpo.codigo === 'canal_retirado') {
+        await alFallar(e);
+        return;
+      }
       k.servidor = erroresPorCampo(e);
       k.aviso = avisoDeGuardado(e, d.zona_horaria);
-      k.guardando = false;
     }
   }
   const quitarRegla = (cid: string, i: number): void => {
@@ -138,45 +150,196 @@
   // «Agregar una magnitud» (docs/19 §4 AA, punto 3; acción `escribir`): las del catálogo que el equipo aún no tiene. Lo guardado llega del
   // servidor; la ficha se relee y solo se suman los canales nuevos al formulario (lo que se edita en los demás no se pierde).
   let nuevaMagnitud = $state('');
+  let rellenarAlAgregar = $state(false); // sin marcar por omisión (docs/19 §4 AB, punto 4)
   let agregando = $state(false);
-  let avisoMagnitud = $state<DatosAviso | null>(null);
-  const disponibles = $derived(d === null ? [] : catalogo.filter((m) => !d!.canales.some((c) => c.magnitud === m.codigo)));
+  let rellenando = $state<string | null>(null); // la magnitud que se está rellenando desde su botón o desde «Seguir rellenando»
+  let avisoMagnitud = $state<AvisoRelleno | null>(null);
+  // Una magnitud retirada no se ofrece como nueva: elegirla es volver a ofrecerla, y eso se hace en «Retiradas» (docs/19 §4 AB, punto 2).
+  const retirados = $derived(d?.canales_retirados ?? []);
+  const disponibles = $derived(d === null ? [] : catalogo.filter((m) => !d!.canales.some((c) => c.magnitud === m.codigo) && !retirados.some((c) => c.magnitud === m.codigo)));
   const motivoEscribir = $derived(d === null || puedeEn(sesion, 'escribir', d.sitio_codigo) ? null : 'agregar una magnitud exige el perfil de operador técnico o de administrador en este sitio');
   const motivoAgregar = $derived(motivoEscribir ?? (d?.estado === 'baja' ? 'está dado de baja' : nuevaMagnitud === '' ? 'elige la magnitud' : null));
-  // Relee la ficha y suma solo los canales nuevos al formulario (también tras «Agregar» desde «Lo que la trama trae y no se guarda»).
+  // Relee la ficha y suma solo los canales nuevos al formulario (también tras «Agregar» desde «Lo que la trama trae y no se guarda») y pone al día
+  // los retirados.
   // Con su propia señal (corrección del 25/11/2026): con `carga.senal()` cancelaba una carga principal en vuelo, y su falla no es la del POST.
   async function sumarCanalesNuevos(): Promise<void> {
     const x = await obtener<DispositivoFicha>(`/dispositivos/${encodeURIComponent(id)}`, new AbortController().signal);
     if (d === null) return;
     for (const c of x.canales) if (canales[c.id] === undefined) canales[c.id] = { etiqueta: c.etiqueta ?? '', reglas: reglasDe(c), servidor: [], guardando: false, aviso: null };
-    d = { ...d, canales: x.canales.map((c) => d!.canales.find((k) => k.id === c.id) ?? c) };
+    // Un canal que otra persona retiró ya no está en uso: su editor se va, y si lo vuelven a ofrecer vuelve con las reglas de entonces, no con lo escrito antes.
+    for (const k of Object.keys(canales)) if (!x.canales.some((c) => c.id === k)) delete canales[k];
+    d = { ...d, canales: x.canales.map((c) => d!.canales.find((k) => k.id === c.id) ?? c), canales_retirados: x.canales_retirados ?? [] };
   }
   const administraCatalogo = $derived(sesion !== null && (sesion.sistema || sesion.administrador_sistema === true));
-  async function agregarMagnitud(ev: SubmitEvent): Promise<void> {
-    ev.preventDefault();
-    if (d === null || agregando || motivoAgregar !== null) return;
+  const nombreDe = (magnitud: string): string => d?.canales.find((c) => c.magnitud === magnitud)?.magnitud_nombre ?? catalogo.find((m) => m.codigo === magnitud)?.nombre ?? magnitud;
+  // Las fallas de red o de tope se pueden repetir tal cual: el aviso ofrece «Reintentar» (el 429 dice además cuánto esperar).
+  const reintentable = (e: unknown): boolean => e instanceof ErrorApi && (e.codigo === 0 || e.codigo === 429 || e.codigo === 503);
+  // Un relleno largo se corta por su tope: con `completo: false`, «Seguir rellenando» repite la petición con `rellenar_hasta` = el `desde` anterior.
+  function avisoDeExito(magnitud: string, r: RespuestaCanal, hecho: string): AvisoRelleno {
+    const aviso: AvisoRelleno = { tipo: r.agregada === true || r.relleno ? 'exito' : 'info', texto: hecho };
+    if (hayMas(r.relleno)) {
+      const hasta = r.relleno.desde;
+      aviso.accion = { etiqueta: 'Seguir rellenando', alHacer: () => void rellenar(magnitud, hasta) };
+    }
+    return aviso;
+  }
+  // Rellenar una magnitud que el equipo ya guarda (o seguir un relleno cortado): mismo POST con `rellenar: true`; el servidor responde
+  // `agregada: false` y rellena (docs/19 §4 AB, punto 4). Un doble clic no envía dos veces.
+  async function rellenar(magnitud: string, hasta: string | null = null): Promise<void> {
+    if (d === null || rellenando !== null || agregando || motivoEscribir !== null) return;
+    rellenando = magnitud;
+    avisoMagnitud = null;
+    try {
+      const r = await pedirCanal(id, cuerpoCanal(magnitud, true, hasta));
+      avisoMagnitud = avisoDeExito(magnitud, r, textoRelleno(nombreDe(magnitud), r.agregada === true, r.relleno, d.zona_horaria));
+      rellenando = null; // antes de releer: «Seguir rellenando» debe poder pulsarse en cuanto aparece
+      if (r.relleno && r.relleno.rellenadas > 0) await sumarCanalesNuevos().catch(() => undefined);
+    } catch (e) {
+      // Un 409 (baja, magnitud retirada entretanto) se dice con su motivo y, si lo que se ve ya no es lo que hay, se relee (corregido el 29/11/2026).
+      if (esCancelacion(e)) return;
+      if (e instanceof ErrorApi && e.codigo === 409) await alFallar(e);
+      else avisoMagnitud = { ...avisoDeRelleno(e), ...(reintentable(e) ? { accion: { etiqueta: 'Reintentar', alHacer: () => void rellenar(magnitud, hasta) } } : {}) };
+    } finally {
+      rellenando = null;
+    }
+  }
+  async function agregar(magnitud: string, rellenarTambien: boolean): Promise<void> {
+    if (d === null || agregando || rellenando !== null) return;
     agregando = true;
     avisoMagnitud = null;
-    const magnitud = nuevaMagnitud;
-    let r: { agregada: boolean };
+    let r: RespuestaCanal;
     try {
-      r = await pedir<{ agregada: boolean }>('POST', `/dispositivos/${encodeURIComponent(id)}/canales`, { cuerpo: { magnitud } });
+      r = await pedirCanal(id, cuerpoCanal(magnitud, rellenarTambien));
     } catch (e) {
-      if (!esCancelacion(e)) avisoMagnitud = avisoDeError(e);
+      // Un 409 (baja, máximo de magnitudes, retirada entretanto) con su motivo, no como «alguien lo cambió» (corregido el 29/11/2026).
+      if (!esCancelacion(e)) {
+        if (e instanceof ErrorApi && e.codigo === 409) await alFallar(e);
+        else avisoMagnitud = { ...avisoDeRelleno(e), ...(reintentable(e) ? { accion: { etiqueta: 'Reintentar', alHacer: () => void agregar(magnitud, rellenarTambien) } } : {}) };
+      }
       agregando = false;
       return;
     }
     // El canal ya quedó (o ya estaba): lo que falle después es la relectura, y se dice como tal (no invita a reintentar el POST).
     const nombre = catalogo.find((m) => m.codigo === magnitud)?.nombre ?? magnitud;
-    const hecho = r.agregada ? `${nombre}: agregada. Se guarda desde la próxima trama; lo que llegó antes no se rellena.` : `${nombre}: el equipo ya la tenía.`;
+    const agregada = r.agregada === true;
+    const hecho = r.relleno
+      ? textoRelleno(nombre, agregada, r.relleno, d!.zona_horaria)
+      : agregada ? `${nombre}: agregada. Se guarda desde la próxima trama; lo anterior se puede rellenar desde las tramas retenidas.` : `${nombre}: el equipo ya la tenía.`;
     nuevaMagnitud = '';
     try {
       await sumarCanalesNuevos();
-      avisoMagnitud = { tipo: r.agregada ? 'exito' : 'info', texto: hecho };
+      avisoMagnitud = avisoDeExito(magnitud, r, hecho);
     } catch {
       avisoMagnitud = { tipo: 'info', texto: `${hecho} No se pudo releer el equipo: recarga la pantalla para ver su editor de reglas.` };
     } finally {
       agregando = false;
+    }
+  }
+  function agregarMagnitud(ev: SubmitEvent): void {
+    ev.preventDefault();
+    if (motivoAgregar !== null) return;
+    void agregar(nuevaMagnitud, rellenarAlAgregar);
+  }
+
+  // ── Retirar, volver a ofrecer y borrar (docs/19 §4 AB, puntos 1 a 3) ────────────────────────────────────────────────────────────
+  // Una sola confirmación abierta a la vez; `ocupadoCanal` es el canal con una petición en vuelo (un doble clic no envía dos veces).
+  let retirandoDe = $state<string | null>(null);
+  let borrandoDe = $state<string | null>(null);
+  let ocupadoCanal = $state<string | null>(null);
+  let rellenarAlReofrecer = $state(false); // sin marcar por omisión, como la del alta de una magnitud
+  const motivoCanal = $derived(motivoEscribir ?? (d?.estado === 'baja' ? 'está dado de baja' : ocupadoCanal !== null || agregando || rellenando !== null ? 'hay otra acción en curso' : null));
+  // Al abrir, el foco va a la confirmación (un formulario con `tabindex=-1`); al cancelar, vuelve al botón que la abrió.
+  const enfocar = (sel: string): void => void tick().then(() => document.querySelector<HTMLElement>(sel)?.focus());
+  function abrirRetiro(c: CanalFicha): void {
+    borrandoDe = null;
+    retirandoDe = c.id;
+    enfocar(`[data-confirmar-retiro-aviso="${CSS.escape(c.id)}"]`);
+  }
+  function cerrarRetiro(c: CanalFicha): void {
+    retirandoDe = null;
+    enfocar(`[data-rellenar-de="${CSS.escape(c.magnitud)}"] [data-retirar]`);
+  }
+  function abrirBorrado(canalId: string): void {
+    retirandoDe = null;
+    borrandoDe = canalId;
+    enfocar(`[data-confirmar-borrado-aviso="${CSS.escape(canalId)}"]`);
+  }
+  function cerrarBorrado(canalId: string): void {
+    borrandoDe = null;
+    enfocar(`[data-retirada-de="${CSS.escape(canalId)}"] [data-borrar]`);
+  }
+  // Tras un error que dice que lo que se ve ya no es lo que hay (otra persona lo cambió o lo retiró): se cierra la confirmación y se relee.
+  async function alFallar(e: unknown): Promise<void> {
+    avisoMagnitud = avisoDeCanal(e);
+    if (!hayQueRecargar(e)) return;
+    retirandoDe = null;
+    borrandoDe = null;
+    await sumarCanalesNuevos().catch(() => undefined);
+  }
+  async function confirmarRetiro(c: CanalFicha): Promise<void> {
+    if (d === null || ocupadoCanal !== null || motivoCanal !== null) return;
+    ocupadoCanal = c.id;
+    avisoMagnitud = null;
+    try {
+      const r = await pedirRetiro(c.id, c.actualizado_en);
+      retirandoDe = null;
+      const nombre = c.magnitud_nombre;
+      if (r.cambio) {
+        // Con lo que el servidor dijo, ya: pasa a «Retiradas» (sin las fechas de sus lecturas, que trae la relectura de abajo) y pierde su editor.
+        delete canales[c.id];
+        const fila: CanalRetirado = { id: c.id, magnitud: c.magnitud, nombre, unidad: c.unidad, retirado_en: r.retirado_en ?? new Date().toISOString(), lecturas: r.lecturas ?? 0,
+          primera_lectura: null, ultima_lectura: null, actualizado_en: r.actualizado_en };
+        d = { ...d, canales: d.canales.filter((k) => k.id !== c.id), canales_retirados: [...retirados.filter((k) => k.id !== c.id), fila] };
+      }
+      avisoMagnitud = { tipo: r.cambio ? 'exito' : 'info', texto: textoRetirada(nombre, r) };
+      enfocar('[data-titulo-magnitudes]'); // el botón pulsado ya no existe: el foco no queda en el cuerpo de la página
+      if (r.cambio && r.lecturas === 0) avisoMagnitud.accion = { etiqueta: 'Borrarla', alHacer: () => abrirBorrado(c.id) };
+      await sumarCanalesNuevos().catch(() => undefined);
+    } catch (e) {
+      if (!esCancelacion(e)) await alFallar(e);
+    } finally {
+      ocupadoCanal = null;
+    }
+  }
+  async function confirmarBorrado(c: CanalRetirado): Promise<void> {
+    if (d === null || ocupadoCanal !== null || motivoCanal !== null) return;
+    ocupadoCanal = c.id;
+    avisoMagnitud = null;
+    try {
+      await pedirBorrado(c.id);
+      borrandoDe = null;
+      d = { ...d, canales_retirados: retirados.filter((k) => k.id !== c.id) };
+      avisoMagnitud = { tipo: 'exito', texto: `${c.nombre}: borrada.` };
+      enfocar('[data-titulo-magnitudes]');
+    } catch (e) {
+      if (!esCancelacion(e)) await alFallar(e);
+    } finally {
+      ocupadoCanal = null;
+    }
+  }
+  // Volver a ofrecer: el mismo `POST …/canales` del alta (reactiva la misma fila, con su historia; con la casilla, además rellena): una sola ruta para
+  // las dos variantes, y sin `actualizado_en` porque la llamada es idempotente.
+  async function reofrecer(c: CanalRetirado): Promise<void> {
+    if (d === null || ocupadoCanal !== null || motivoCanal !== null) return;
+    ocupadoCanal = c.id;
+    avisoMagnitud = null;
+    let r: RespuestaCanal;
+    try {
+      r = await pedirCanal(id, cuerpoCanal(c.magnitud, rellenarAlReofrecer));
+    } catch (e) {
+      if (!esCancelacion(e)) avisoMagnitud = e instanceof ErrorApi && e.codigo === 409 ? avisoDeCanal(e) : { ...avisoDeRelleno(e), ...(reintentable(e) ? { accion: { etiqueta: 'Reintentar', alHacer: () => void reofrecer(c) } } : {}) };
+      ocupadoCanal = null;
+      return;
+    }
+    const hecho = textoRelleno(c.nombre, r.agregada === true, r.relleno, d.zona_horaria, r.reofrecida === true);
+    try {
+      await sumarCanalesNuevos();
+      avisoMagnitud = avisoDeExito(c.magnitud, r, hecho);
+    } catch {
+      avisoMagnitud = { tipo: 'info', texto: `${hecho} No se pudo releer el equipo: recarga la pantalla para ver su editor de reglas.` };
+    } finally {
+      ocupadoCanal = null;
+      enfocar('[data-titulo-magnitudes]');
     }
   }
 
@@ -236,9 +399,38 @@
     </section>
 
     <section class="panel-seccion" aria-labelledby="{uid}-titulo-magnitudes" data-magnitudes-equipo>
-      <h3 id="{uid}-titulo-magnitudes">Magnitudes que guarda</h3>
-      <p class="vivo" data-magnitudes-actuales>{dd.canales.map((c) => c.magnitud_nombre).join(', ')}.</p>
-      {#if avisoMagnitud !== null}<Aviso tipo={avisoMagnitud.tipo} texto={avisoMagnitud.texto} alCerrar={() => (avisoMagnitud = null)} />{/if}
+      <h3 id="{uid}-titulo-magnitudes" tabindex="-1" data-titulo-magnitudes>Magnitudes que guarda</h3>
+      {#if motivoEscribir === null}
+        <!-- Lista compacta: cada magnitud con su botón de rellenar, sin recargar las secciones de cada canal (docs/19 §4 AB, punto 4). -->
+        <ul class="lista-sin-guardar" data-magnitudes-actuales data-rellenar-lista>
+          {#each dd.canales as c (c.id)}
+            <li data-rellenar-de={c.magnitud}>
+              <span>{c.magnitud_nombre}</span>
+              <Boton etiqueta="Rellenar desde las tramas retenidas" aria-label="Rellenar desde las tramas retenidas: {c.magnitud_nombre}" etiquetaCargando="Rellenando…" cargando={rellenando === c.magnitud} variante="discreto"
+                motivoDesactivado={dd.estado === 'baja' ? 'está dado de baja' : (rellenando !== null && rellenando !== c.magnitud) || agregando ? 'otro relleno en curso' : null}
+                ayuda="Vuelve a leer las tramas retenidas de este equipo y crea las lecturas de esta magnitud que faltan; repetirlo no duplica nada"
+                onclick={() => void rellenar(c.magnitud)} data-rellenar={c.magnitud} />
+              <Boton etiqueta="Retirar" variante="discreto" cargando={ocupadoCanal === c.id} etiquetaCargando="Retirando…" motivoDesactivado={ocupadoCanal === c.id ? null : motivoCanal}
+                ayuda="Deja de guardarse y de mostrarse; lo guardado se conserva y puedes volver a ofrecerla" aria-label="Retirar {c.magnitud_nombre}"
+                onclick={() => abrirRetiro(c)} data-retirar={c.magnitud} />
+              {#if retirandoDe === c.id}
+                <!-- svelte-ignore a11y_no_noninteractive_element_interactions: Escape se escucha en el formulario, no en un control propio -->
+                <form class="confirmar-canal" tabindex="-1" aria-labelledby="{uid}-retiro-{c.id}" onsubmit={(ev) => { ev.preventDefault(); void confirmarRetiro(c); }}
+                  onkeydown={(ev) => { if (ev.key === 'Escape') cerrarRetiro(c); }} novalidate data-confirmar-retiro-aviso={c.id}>
+                  <p id="{uid}-retiro-{c.id}">{textoConfirmarRetiro(c.magnitud_nombre, dd.nombre)}</p>
+                  <span class="acciones">
+                    <Boton variante="peligro" tipo="submit" etiqueta="Retirar" etiquetaCargando="Retirando…" cargando={ocupadoCanal === c.id} motivoDesactivado={ocupadoCanal === c.id ? null : motivoCanal} data-confirmar-retiro />
+                    <Boton etiqueta="Cancelar" onclick={() => cerrarRetiro(c)} data-cancelar-retiro />
+                  </span>
+                </form>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="vivo" data-magnitudes-actuales>{dd.canales.map((c) => c.magnitud_nombre).join(', ')}.</p>
+      {/if}
+      {#if avisoMagnitud !== null}<Aviso tipo={avisoMagnitud.tipo} texto={avisoMagnitud.texto} accion={avisoMagnitud.accion} alCerrar={() => (avisoMagnitud = null)} />{/if}
       {#if disponibles.length > 0}
         <form class="formulario-configurar" onsubmit={agregarMagnitud} novalidate data-form-magnitud>
           <div class="campo">
@@ -247,16 +439,53 @@
               <option value="">Elige una…</option>
               {#each disponibles as m (m.codigo)}<option value={m.codigo}>{m.nombre} ({m.codigo}, {simbolo(m.unidad)})</option>{/each}
             </select>
-            <span class="ayuda-campo" id="{uid}-nueva-magnitud-ayuda">En un nodo LoRaWAN, «rssi» y «snr» guardan la señal de cada trama. Lo que llegó antes no se rellena.</span>
+            <span class="ayuda-campo" id="{uid}-nueva-magnitud-ayuda">En un nodo LoRaWAN, «rssi» y «snr» guardan la señal de cada trama. Se guarda desde la próxima trama; lo anterior se puede rellenar desde las tramas retenidas.{#if retirados.length > 0} Las retiradas se vuelven a ofrecer más abajo.{/if}</span>
           </div>
+          <label class="marcar"><input type="checkbox" bind:checked={rellenarAlAgregar} data-rellenar-al-agregar /> Rellenar con lo que ya traían las tramas retenidas</label>
           <Boton tipo="submit" etiqueta="Agregar una magnitud" etiquetaCargando="Agregando…" cargando={agregando}
-            motivoDesactivado={agregando ? null : motivoAgregar} data-agregar-magnitud />
+            motivoDesactivado={agregando ? null : rellenando !== null ? 'hay un relleno en curso' : motivoAgregar} data-agregar-magnitud />
         </form>
       {:else if catalogo.length > 0}
-        <p class="vivo" data-sin-disponibles>Ya guarda todas las magnitudes del catálogo.</p>
+        <p class="vivo" data-sin-disponibles>{retirados.length > 0 ? 'No quedan magnitudes nuevas del catálogo: las retiradas se vuelven a ofrecer más abajo.' : 'Ya guarda todas las magnitudes del catálogo.'}</p>
+      {/if}
+      {#if retirados.length > 0}
+        <h4 id="{uid}-titulo-retiradas">Retiradas</h4>
+        <p class="ayuda-campo">No se guardan ni se muestran, pero conservan lo guardado: al volver a ofrecerlas siguen con su historia y sus reglas.</p>
+        {#if motivoEscribir === null}
+          <label class="marcar"><input type="checkbox" bind:checked={rellenarAlReofrecer} data-rellenar-al-reofrecer /> Rellenar con lo que ya traían las tramas retenidas al volver a ofrecer</label>
+        {/if}
+        <ul class="lista-sin-guardar" aria-labelledby="{uid}-titulo-retiradas" data-retiradas>
+          {#each retirados as c (c.id)}
+            <li class="retirada" data-retirada-de={c.id} data-retirada-magnitud={c.magnitud}>
+              <span class="nombre-canal"><strong>{c.nombre}</strong> · <span data-retirada-cuando>{textoRetiradoEn(c, dd.zona_horaria)}</span> · <span data-retirada-conserva>{textoConserva(c, dd.zona_horaria)}</span></span>
+              {#if motivoEscribir === null}
+                <Boton etiqueta="Volver a ofrecer" variante="discreto" cargando={ocupadoCanal === c.id && borrandoDe !== c.id} etiquetaCargando="Volviendo a ofrecer…"
+                  motivoDesactivado={ocupadoCanal === c.id ? null : motivoCanal} aria-label="Volver a ofrecer {c.nombre}"
+                  ayuda="Reactiva esta misma magnitud, con su historia; se guarda desde la próxima trama" onclick={() => void reofrecer(c)} data-reofrecer={c.magnitud} />
+                {#if c.lecturas === 0}
+                  <Boton etiqueta="Borrar" variante="discreto" motivoDesactivado={ocupadoCanal === c.id ? null : motivoCanal} aria-label="Borrar {c.nombre}"
+                    ayuda="No tiene lecturas: se quita del todo, sin vuelta atrás" onclick={() => abrirBorrado(c.id)} data-borrar={c.magnitud} />
+                {/if}
+                {#if borrandoDe === c.id}
+                  <!-- svelte-ignore a11y_no_noninteractive_element_interactions: Escape se escucha en el formulario, no en un control propio -->
+                  <form class="confirmar-canal" tabindex="-1" aria-labelledby="{uid}-borrado-{c.id}" onsubmit={(ev) => { ev.preventDefault(); void confirmarBorrado(c); }}
+                    onkeydown={(ev) => { if (ev.key === 'Escape') cerrarBorrado(c.id); }} novalidate data-confirmar-borrado-aviso={c.id}>
+                    <p id="{uid}-borrado-{c.id}">{textoConfirmarBorrado(c.nombre, dd.nombre)}</p>
+                    <span class="acciones">
+                      <Boton variante="peligro" tipo="submit" etiqueta="Borrar" etiquetaCargando="Borrando…" cargando={ocupadoCanal === c.id} motivoDesactivado={ocupadoCanal === c.id ? null : motivoCanal} data-confirmar-borrado />
+                      <Boton etiqueta="Cancelar" onclick={() => cerrarBorrado(c.id)} data-cancelar-borrado />
+                    </span>
+                  </form>
+                {/if}
+              {/if}
+            </li>
+          {/each}
+        </ul>
       {/if}
     </section>
-    <TramaSinGuardar dispositivoId={dd.id} sitioCodigo={dd.sitio_codigo} {sesion} {administraCatalogo} alAgregar={() => void sumarCanalesNuevos().catch(() => undefined)} />
+    <TramaSinGuardar dispositivoId={dd.id} sitioCodigo={dd.sitio_codigo} {sesion} {administraCatalogo} zona={dd.zona_horaria} alAgregar={() => void sumarCanalesNuevos().catch(() => undefined)}
+      canalesEnUso={dd.canales.map((k) => k.id)} motivoRetirar={motivoCanal}
+      alRetirar={(canalId) => { const c = dd.canales.find((k) => k.id === canalId); if (c !== undefined && motivoCanal === null) abrirRetiro(c); }} />
 
     {#each dd.canales as c (c.id)}
       {@const k = canales[c.id]}

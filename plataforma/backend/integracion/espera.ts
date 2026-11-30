@@ -73,9 +73,9 @@ async function principal() {
     const r = await q('UPDATE sitio SET espera_primera_trama_h = $1 WHERE codigo = $2', [malo, 'mig-d127']).then(() => 'aceptado', (e: { constraint?: string }) => e.constraint ?? 'otro error');
     comprobar(r === 'ck_sitio_espera_primera_trama_h', `el CHECK rechaza un plazo de ${malo} h`, r);
   }
-  const permisos = await app.query(`UPDATE sitio SET nombre = nombre WHERE codigo = 'mig-d127'`).then(() => 'aceptado', (e: { code?: string }) => e.code ?? '');
+  const permisos = await app.query(`UPDATE sitio SET codigo = codigo WHERE codigo = 'mig-d127'`).then(() => 'aceptado', (e: { code?: string }) => e.code ?? '');
   const propio = await app.query(`UPDATE sitio SET espera_primera_trama_h = espera_primera_trama_h WHERE codigo = 'mig-d127'`).then(() => 'aceptado', (e: { code?: string }) => e.code ?? '');
-  comprobar(permisos === '42501' && propio === 'aceptado', 'la aplicación cambia sitio.espera_primera_trama_h y no otras columnas de sitio (42501 en `nombre`)', `${permisos} / ${propio}`);
+  comprobar(permisos === '42501' && propio === 'aceptado', 'la aplicación cambia sitio.espera_primera_trama_h y no otras columnas de sitio (42501 en `codigo`; `nombre` y `descripcion` los abre la 28)', `${permisos} / ${propio}`);
   const nuevo = await q(`INSERT INTO dispositivo (zona_id, id_fisico, nombre, intervalo_esperado_s) SELECT id, 'mig-nuevo', 'Nuevo', 300 FROM zona LIMIT 1 RETURNING en_servicio_desde = now() AS hoy`);
   comprobar(nuevo.rows[0].hoy === true, 'un alta nueva nace con en_servicio_desde = now() (DEFAULT de la migración 26)');
 

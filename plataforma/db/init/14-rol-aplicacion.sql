@@ -136,6 +136,16 @@ DO $$ BEGIN
     GRANT UPDATE (magnitudes_ocultas) ON preferencia TO plataforma_app;
   END IF;
 END $$;
+-- Desde la migración 31, retirar y volver a ofrecer un canal, y borrar uno vacío (docs/10 §8.4 punto 73): UPDATE de canal.retirado_en y la
+-- función acotada que borra un canal sin mediciones (la aplicación sigue sin DELETE sobre la tabla). Nace después de esta: aquí se repite
+-- solo si ya existe.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'fn_borrar_canal_vacio')
+     AND EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'canal' AND column_name = 'retirado_en') THEN
+    GRANT UPDATE (retirado_en) ON canal TO plataforma_app;
+    GRANT EXECUTE ON FUNCTION fn_borrar_canal_vacio(uuid) TO plataforma_app;
+  END IF;
+END $$;
 ALTER DEFAULT PRIVILEGES FOR ROLE plataforma IN SCHEMA public REVOKE INSERT, UPDATE ON TABLES FROM plataforma_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE plataforma IN SCHEMA public GRANT SELECT ON TABLES TO plataforma_app;
 

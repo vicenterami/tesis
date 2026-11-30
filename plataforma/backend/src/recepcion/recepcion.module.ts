@@ -22,5 +22,6 @@ import { SinGuardarController } from './sin-guardar.controller.js';
     // credenciales anteriores la hace el servicio (docs/10 §8.4 punto 52).
     { provide: VerificacionDeTokens, inject: [RecepcionService],
       useFactory: (r: RecepcionService) => new VerificacionDeTokens(new Cupo(), 10_000, (id, anterior, nueva) => r.convertirCredencial(id, anterior, nueva)) }],
+  exports: [RecepcionService], // el relleno de una magnitud desde las tramas retenidas lo pide el alta (POST /dispositivos/{id}/canales)
 })
 export class RecepcionModule {}

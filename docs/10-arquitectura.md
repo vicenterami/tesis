@@ -532,7 +532,7 @@ cliente ──HTTP──► Express ⊂ NestJS ──► servicio ──► pg �
 
 - **Express** es la biblioteca de servidor HTTP más usada de Node.js; NestJS la usa por debajo
   (`@nestjs/platform-express`). El proceso de Node es el servidor; Express recibe cada petición y
-  entrega la respuesta. Es **la API**: 60 rutas REST (76 operaciones, la recepción por HTTP, la sesión, los usuarios, el tablero v2, desde el 11/11/2026 la cuenta propia, lo legal, el soporte y la actividad, desde el 15/11/2026 la plantilla del alta por lote y el catálogo de magnitudes, desde el 17/11/2026 la vista pública por enlace y la administración de sus enlaces, con el tope y el k de cada sitio, desde el 18/11/2026 el plazo de la primera trama de cada sitio y desde el 19/11/2026 la exportación por sitio y su estimación, y desde el 23/11/2026 el catálogo editable de magnitudes y de recetas de decodificación, desde el 24/11/2026 crear sitios y zonas (`docs/19 §4` U) y desde el 25/11/2026 agregar una magnitud y lo que la trama trae y no se guarda (`docs/19 §4` AA), incluidos) y el canal SSE `/eventos` (§5), descritos en el contrato OpenAPI (61 rutas y 77 operaciones contando `/eventos`; el paso 2h2 del guardián compara estas cifras con `openapi.json`). Desde el 08/11/2026, antes de cada ruta corre el guardia central de la sesión (`docs/20 §5`). Express no toca la base.
+  entrega la respuesta. Es **la API**: 60 rutas REST (77 operaciones, la recepción por HTTP, la sesión, los usuarios, el tablero v2, desde el 11/11/2026 la cuenta propia, lo legal, el soporte y la actividad, desde el 15/11/2026 la plantilla del alta por lote y el catálogo de magnitudes, desde el 17/11/2026 la vista pública por enlace y la administración de sus enlaces, con el tope y el k de cada sitio, desde el 18/11/2026 el plazo de la primera trama de cada sitio y desde el 19/11/2026 la exportación por sitio y su estimación, y desde el 23/11/2026 el catálogo editable de magnitudes y de recetas de decodificación, desde el 24/11/2026 crear sitios y zonas (`docs/19 §4` U) desde el 25/11/2026 agregar una magnitud y lo que la trama trae y no se guarda (`docs/19 §4` AA) y desde el 27/11/2026 retirar, volver a ofrecer y borrar un canal (`docs/19 §4` AB), incluidos) y el canal SSE `/eventos` (§5), descritos en el contrato OpenAPI (61 rutas y 78 operaciones contando `/eventos`; el paso 2h2 del guardián compara estas cifras con `openapi.json`). Desde el 08/11/2026, antes de cada ruta corre el guardia central de la sesión (`docs/20 §5`). Express no toca la base.
 - **`pg`** (node-postgres) es el conductor de la base: mantiene un *pool* de 5 conexiones
   (`db/db.module.ts`) y envía **SQL directo** con parámetros `$1, $2…`; el valor nunca se pega dentro
   del texto SQL, lo que evita la inyección. Sin ORM, por la razón de `docs/07` (series de tiempo con
@@ -2128,6 +2128,54 @@ entra. Lo que aquí se marca «a fijar al implementar» es un detalle que el dis
     `ocultas` (los códigos que aplicó) y, en cada tarjeta, `canales_ocultos` (cuántos de sus canales deja fuera), para que el panel lo diga:
     una tarjeta con todo oculto no queda muda y su estado «Alerta» se ve igual (corrección del 25/11/2026). Sin persona (la clave de administrador), nada se oculta. Una magnitud que ya no existe en la lista
     no hace daño: no coincide con ningún canal.
+73. **Retirar, volver a ofrecer y borrar un canal, y rellenar una magnitud desde las tramas retenidas (RF-09, RF-27; diseñado el
+    27/11/2026; construido en la base y el servidor el mismo día, y en el panel el mismo día; `docs/19 §4` AB).** **Problema:** el canal solo se podía crear; un error de quien configura no tenía
+    vuelta, y una magnitud declarada tarde perdía lo que las tramas ya traían. **Decisión:** (i) **Retirar es una fecha en el canal,
+    no un borrado.** Una columna que admite nulo (`canal.retirado_en`, migración 31, aditiva): nula = en uso. La unicidad de dispositivo y magnitud se
+    conserva, así que volver a ofrecer reactiva la misma fila con su historia y nunca crea un segundo canal de la misma magnitud.
+    (ii) **Un solo criterio, en cada consulta.** El canal retirado queda fuera de la recepción (la búsqueda del canal de una lectura y la
+    lista de magnitudes declaradas; el presupuesto por hora sí lo sigue contando, porque la lectura que el equipo aún envía se examina y
+    lo consume: retirar no achica el tope, corregido el 29/11/2026), del inventario, la ficha, el tablero, la vista
+    pública, la comparación y la exportación por omisión; sigue dentro de lo que es historia o permiso: el sitio de un canal, la magnitud
+    de una condición ya abierta o cerrada y, al cambiar un rango en el catálogo, la cuenta de sus mediciones guardadas (sus reglas y su
+    calibración no: un canal retirado no impide achicar un rango). La ficha lo entrega en una lista aparte, que es de donde se
+    vuelve a ofrecer. (iii) **La lectura de un canal retirado no es una trama inválida.** Se omite con su motivo propio y no va a las
+    rechazadas: el equipo no se equivocó, alguien decidió no guardarla. (iv) **Al retirar se cierran las condiciones de umbral abiertas
+    de ese canal**, porque ya no llegará la lectura que las cerraría; las reglas se conservan sin efecto y vuelven a regir al ofrecerlo
+    otra vez. (v) **Borrar exige un canal sin lecturas**, y la base lo garantiza dos veces: una función propia que solo borra si no hay
+    ninguna, y la clave foránea de las mediciones, que no tiene borrado en cascada. El rol de la aplicación sigue sin `DELETE` sobre la
+    tabla: recibe la ejecución de esa función (`fn_borrar_canal_vacio`, que toma la fila del canal con `FOR UPDATE` para esperar a una lectura que
+    se está guardando y contarla) y la actualización de esa sola columna (permisos mínimos, `docs/11`). **Construido en la base y el
+    servidor el 27/11/2026** (migración 31; `PATCH /canales/{id}` con `retirado`, `DELETE /canales/{id}`, `canales_retirados` en la ficha,
+    `retirados=si` en las tres exportaciones; eventos `canal_retirado`, `canal_reofrecido` y `canal_borrado`; `docs/16 §108`), con cuatro
+    decisiones que este diseño no fijaba: una trama cuyas únicas lecturas son de canales retirados no es inválida (se conserva la trama
+    cruda, se actualiza «visto por última vez» y, por HTTP, responde 202 con las magnitudes omitidas); abrir una condición comprueba, con
+    bloqueo, que el canal siga en uso, porque una lectura en camino podía abrirla después del retiro; `retirado` viaja solo en el `PATCH`,
+    sin escalas de calibración en el mismo cuerpo; y el catálogo cuenta solo los canales en uso, de modo que un canal retirado no bloquea
+    achicar el rango de una magnitud. (vi) **Rellenar no
+    reinterpreta la trama: la vuelve a leer.** Con los mismos adaptadores de la recepción y la misma validación (unidad, rango de la
+    magnitud, hora plausible), sobre las tramas y las rechazadas retenidas del equipo, y solo para la magnitud pedida. Cada lectura
+    rellenada lleva la hora de recepción de su trama (se conserva «toda medición tiene su trama») y, como hora del dato, la del emisor si
+    la trama la trae o esa misma si no: una hora estable, que con la unicidad de canal y hora hace el relleno repetible sin duplicar.
+    Hay un caso que la unicidad sola no cubre: la lectura que ya se guardó en vivo sin hora del emisor lleva como hora del dato el
+    instante en que se escribió, unos microsegundos después de la recepción de su trama, no esa recepción; por eso el relleno
+    tampoco inserta si el canal ya tiene una lectura de esa misma trama (la misma hora de recepción). Y una trama con una magnitud
+    declarada y otra no queda a la vez entre las aceptadas y las rechazadas: el relleno la revisa una sola vez. Construido en el
+    servidor el 27/11/2026 (`rellenar` y `rellenar_hasta` en `POST /dispositivos/{id}/canales`; `docs/16 §107`) y en el panel el mismo día.
+    No publica al canal en vivo, no evalúa umbrales y no consume el presupuesto por hora: son datos del pasado, no actividad del
+    equipo. Va por tandas, con tope de tiempo y de filas, y responde cuántas revisó y cuántas rellenó. El corte entre tandas (y el de
+    `rellenar_hasta`) es inclusivo y lo ya revisado en esa hora se descarta, porque varias tramas pueden compartir el milisegundo de
+    recepción; y cada tanda comprueba, con un bloqueo compartido, que el canal siga en uso: si lo retiran o lo borran a mitad, el relleno
+    se detiene con 409 (corregido el 29/11/2026). (vii) **Límite declarado:** solo
+    alcanza lo que la retención de tramas conserva (y un equipo con más tramas en un mismo milisegundo que el tope de una petición no
+    avanzaría al continuar: el relleno lo declara incompleto); por eso la ficha y el tablero avisan antes lo que un equipo trae y no guarda.
+    (viii) **La retención de la trama cruda puede quedar sin límite** (decidido el 27/11/2026, por construir): hoy `RETENCION_TRAMA_DIAS`
+    exige un número de días (30 por omisión, mínimo 7, punto 11); pasará a admitir «sin límite», como las mediciones (punto 19), para la
+    instalación que prefiere disco a perder lo que nadie declaró a tiempo. El valor por omisión no cambia: una instalación con muchos
+    equipos y poco disco sigue con su plazo. Con dos nodos que envían cada 18 s son unas 9 600 tramas diarias, cerca de 2 MB al día si cada fila
+    pesa unos 200 bytes (estimación: se medirá al construirlo). Lo que no entra a la tabla de tramas sigue igual: la trama repetida se descarta, y la
+    que no dejó ninguna lectura guardada va a las rechazadas, con su plazo y su cuota propios (el relleno lee las dos tablas).
+
 
 ## 9. Crecimiento, resiliencia y respaldo (aprobado el 06/10/2026)
 

@@ -8,7 +8,7 @@ export type ClaseActividad = (typeof CLASES_ACTIVIDAD)[number];
 export const MAX_DIAS_ACTIVIDAD = 92; // un trimestre: la bitácora de accesos se borra a los 90 días
 export const DIAS_ACTIVIDAD_POR_DEFECTO = 7;
 
-// Texto por tipo de evento (los que escribe el backend con persona: alta, configuración, reglas, calibración, magnitud agregada, credenciales, baja, pasarelas)
+// Texto por tipo de evento (los que escribe el backend con persona: alta, configuración, reglas, calibración, magnitud agregada, retirada, vuelta a ofrecer y borrada, credenciales, baja, pasarelas)
 // y por resultado de acceso (ck_acceso_resultado). Un tipo nuevo sin texto cae en el genérico: nunca un 500 ni un texto vacío.
 const TEXTOS_EVENTO: Readonly<Record<string, (d: string) => string>> = {
   alta: (d) => `dio de alta ${d}`,
@@ -16,6 +16,10 @@ const TEXTOS_EVENTO: Readonly<Record<string, (d: string) => string>> = {
   rotacion: (d) => `rotó la credencial de ${d}`,
   canal_calibrado: (d) => `calibró un canal de ${d}`,
   canal_alta: (d) => `agregó una magnitud a ${d}`, // desde el 25/11/2026 (docs/19 §4 AA): el detalle nombra la magnitud
+  canal_rellenado: (d) => `rellenó una magnitud de ${d} con lecturas de las tramas retenidas`, // desde el 27/11/2026 (docs/19 §4 AB); con `rellenadas` en el detalle, textoActividad pone el número
+  canal_retirado: (d) => `retiró una magnitud de ${d}`, // desde el 27/11/2026 (docs/10 §8.4 punto 73; docs/19 §4 AB, punto 6): el detalle nombra la magnitud
+  canal_reofrecido: (d) => `volvió a ofrecer una magnitud de ${d}`,
+  canal_borrado: (d) => `borró una magnitud sin lecturas de ${d}`, // la fila ya no existe: la magnitud va en el detalle
   dispositivo_configurado: (d) => `cambió la configuración de ${d}`,
   reglas_cambiadas: (d) => `cambió los umbrales de ${d}`,
   condicion_abierta: (d) => `se abrió una condición en ${d}`,
@@ -70,9 +74,13 @@ export function textoActividad(clase: ClaseActividad, tipo: string, dispositivo:
   const sin = dispositivo === null ? TEXTOS_SIN_DISPOSITIVO[tipo] : undefined;
   if (sin !== undefined) return sin(objeto);
   const d = dispositivo === null ? 'un dispositivo' : `«${dispositivo}»`;
-  const base = TEXTOS_EVENTO[tipo]?.(d) ?? `${tipo.replace(/_/g, ' ')} en ${d}`;
   // El canal de las reglas, si el detalle lo nombra (p. ej. «cambió los umbrales de "Nodo 3" (Humedad)»): solo texto corto y del sistema.
   const det = typeof detalle === 'object' && detalle !== null ? (detalle as Record<string, unknown>) : {};
+  // El relleno de una magnitud (docs/19 §4 AB, punto 6): cuántas lecturas, solo si `rellenadas` es un entero.
+  const n = det.rellenadas;
+  const base = tipo === 'canal_rellenado' && typeof n === 'number' && Number.isInteger(n) && n >= 0
+    ? `rellenó una magnitud de ${d} con ${n} ${n === 1 ? 'lectura' : 'lecturas'} de las tramas retenidas`
+    : TEXTOS_EVENTO[tipo]?.(d) ?? `${tipo.replace(/_/g, ' ')} en ${d}`;
   const magnitud = typeof det.magnitud === 'string' && det.magnitud.length <= 40 ? det.magnitud : null;
   return magnitud === null ? base : `${base} (${magnitud})`;
 }

@@ -6,6 +6,7 @@ import { POOL } from '../db/db.module.js';
 import { errorDeCliente } from '../db/cliente.js';
 import { porcentaje } from './escala.js';
 import { isoUs } from '../db/iso-us.js';
+import { TOPE_CONTEO_LECTURAS } from '../db/canal-retirado.js';
 import { Intervalo } from './validacion.js';
 import { Cursor, FiltroInventario, SQL_EN_LINEA, SQL_ESPERA_HASTA, SQL_ESTADO_VISUAL, SQL_ORDEN_ATENCION, entrega, patronBusqueda } from './tablero.js';
 
@@ -84,7 +85,7 @@ export class ConsultaService {
              s.codigo AS sitio_codigo, z.id AS zona_id,
              (SELECT count(*)::int FROM condicion c WHERE c.dispositivo_id = d.id AND c.cerrada_en IS NULL) AS condiciones_abiertas,
              (SELECT coalesce(json_agg(json_build_object('id', c.id, 'magnitud', c.magnitud_codigo, 'unidad', m.unidad_canonica) ORDER BY c.magnitud_codigo), '[]'::json)
-                FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = d.id) AS canales,
+                FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = d.id AND c.retirado_en IS NULL) AS canales,
              ${SQL_ESTADO_VISUAL} AS estado_visual,
              -- Entrega (punto 65 vii): tramas de las últimas 24 h, contadas UNA vez por dispositivo (el LATERAL de abajo, por el índice
              -- (dispositivo_id, recibido_en DESC)); el % lo calcula entrega(). Antes se contaban dos veces (dos subplanes): docs/16 §61.
@@ -137,7 +138,13 @@ export class ConsultaService {
        WHERE d.id = $1`, [id]);
     if (!d.rows[0]) throw new NotFoundException('dispositivo no encontrado');
 
-    const canales = await this.pool.query(`
+    // Los canales del equipo, UNA consulta (la ficha no gana una ida a la base: consulta.service.spec lo cuenta): los EN USO son `canales`; los
+    // RETIRADOS (docs/10 §8.4 punto 73 ii; docs/19 §4 AB, punto 2) van en lista aparte, `canales_retirados`, de donde se vuelve a ofrecer y por
+    // donde quien consume la ficha sabe que la magnitud ya existe y no la ofrece como nueva. `lecturas`, `primera_lectura` y `ultima_lectura`
+    // salen de un LATERAL que solo se evalúa en los retirados (pocos por equipo, a lo más MAX_CANALES) y no toca a los canales en uso ni a otros
+    // equipos. El conteo está acotado (TOPE_CONTEO_LECTURAS + 1 filas del índice (canal_id, tiempo); corregido el 29/11/2026: antes recorría la
+    // historia entera de cada retirado en cada ficha) y la primera y la última salen de los extremos de ese índice.
+    const todos = await this.pool.query(`
       SELECT c.id, c.magnitud_codigo AS magnitud, m.nombre AS magnitud_nombre, m.unidad_canonica AS unidad, c.etiqueta,
              c.escala_cero, c.escala_cien,
              -- Marca del bloqueo optimista de PATCH /canales/{id} (punto 51): con microsegundos, como texto, para devolverla tal cual.
@@ -145,9 +152,30 @@ export class ConsultaService {
              (SELECT json_agg(json_build_object('id', r.id, 'umbral_alto', r.umbral_alto, 'umbral_bajo', r.umbral_bajo, 'histeresis', r.histeresis,
                                      'retardo_s', r.retardo_s) ORDER BY r.id)
                 FROM regla_umbral r WHERE r.canal_id = c.id) AS reglas,
-             ${SQL_ULTIMA_MEDICION} AS ultima_medicion
+             ${SQL_ULTIMA_MEDICION} AS ultima_medicion,
+             ${isoUs('c.retirado_en')} AS retirado_en, l.lecturas::int AS lecturas, ${isoUs('l.primera')} AS primera_lectura, ${isoUs('l.ultima')} AS ultima_lectura
         FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo
+        LEFT JOIN LATERAL (SELECT (SELECT count(*) FROM (SELECT 1 FROM medicion y WHERE y.canal_id = c.id LIMIT ${TOPE_CONTEO_LECTURAS + 1}) z) AS lecturas,
+                                  (SELECT min(x.tiempo) FROM medicion x WHERE x.canal_id = c.id) AS primera,
+                                  (SELECT max(x.tiempo) FROM medicion x WHERE x.canal_id = c.id) AS ultima) l ON c.retirado_en IS NOT NULL
        WHERE c.dispositivo_id = $1 ORDER BY c.magnitud_codigo`, [id]);
+    type FilaCanal = { escala_cero: number | null; escala_cien: number | null; ultima_medicion: { valor: number } | null; retirado_en: string | null;
+      lecturas: number | null; primera_lectura: string | null; ultima_lectura: string | null; id: string; magnitud: string; magnitud_nombre: string; unidad: string; actualizado_en: string };
+    const filas = todos.rows as FilaCanal[];
+    const enUso = (k: FilaCanal): boolean => (k.retirado_en ?? null) === null;
+    const canales = {
+      rows: filas.filter(enUso).map((k) => {
+        const { retirado_en: _r, lecturas: _l, primera_lectura: _p, ultima_lectura: _u, ...resto } = k; // la forma de siempre: sin los campos de lo retirado
+        void _r; void _l; void _p; void _u;
+        return resto;
+      }),
+    };
+    const retirados = {
+      rows: filas.filter((k) => !enUso(k)).map((k) => ({
+        id: k.id, magnitud: k.magnitud, nombre: k.magnitud_nombre, unidad: k.unidad, retirado_en: k.retirado_en, actualizado_en: k.actualizado_en,
+        lecturas: k.lecturas ?? 0, primera_lectura: k.primera_lectura, ultima_lectura: k.ultima_lectura,
+      })),
+    };
 
     const condiciones = await this.pool.query(`
       SELECT id, tipo, regla_id, abierta_en, cerrada_en FROM condicion
@@ -158,7 +186,7 @@ export class ConsultaService {
       ...k,
       ultima_medicion: k.ultima_medicion && { ...k.ultima_medicion, porcentaje: porcentaje(k.ultima_medicion.valor, k.escala_cero, k.escala_cien) },
     }));
-    return { ...d.rows[0], canales: conPorcentaje, condiciones_abiertas: condiciones.rows };
+    return { ...d.rows[0], canales: conPorcentaje, canales_retirados: retirados.rows, condiciones_abiertas: condiciones.rows };
   }
 
   // Histórico agregado por la base de datos con time_bucket EN LA ZONA DEL SITIO (docs/13, regla 4).
@@ -260,7 +288,8 @@ export class ConsultaService {
   // JavaScript (milisegundos), la última fila de cada tanda se repetiría en la siguiente. Una conexión propia con un tope de
   // 30 s por consulta, para que una exportación larga no se quede con el pool de la recepción; el plan de la consulta se mide
   // en el banco antes de afirmar nada sobre índices (pendiente). El llamador escribe cada fila al flujo de salida.
-  async *mediciones(dispositivoId: string, desde: Date, hasta: Date, tanda = 10_000): AsyncGenerator<FilaExportada> {
+  // `retirados` (docs/10 §8.4 punto 73 ii): por omisión, sin los canales retirados; con `retirados=si`, también sus mediciones.
+  async *mediciones(dispositivoId: string, desde: Date, hasta: Date, tanda = 10_000, retirados = false): AsyncGenerator<FilaExportada> {
     // Una exportación larga tiene su cliente prestado minutos: si la base corta la conexión a mitad, falla esta descarga y no el proceso.
     const { cliente, devolver } = await this.prestarCliente(30_000);
     try {
@@ -273,8 +302,9 @@ export class ConsultaService {
              FROM medicion m JOIN canal c ON c.id = m.canal_id
             WHERE c.dispositivo_id = $1 AND m.tiempo >= $2 AND m.tiempo < $3
               AND ($4::text IS NULL OR (m.tiempo, m.canal_id) > ($4::timestamptz, $5::uuid))
+              AND ($7::boolean OR c.retirado_en IS NULL)
             ORDER BY m.tiempo, m.canal_id LIMIT $6`,
-          [dispositivoId, desde, hasta, ultimoTiempo, ultimoCanal, tanda],
+          [dispositivoId, desde, hasta, ultimoTiempo, ultimoCanal, tanda, retirados],
         );
         const filas: FilaExportada[] = r.rows;
         for (const fila of filas) yield fila;
@@ -344,11 +374,12 @@ export class ConsultaService {
 
   // Mediciones del sitio, canal por canal (por dispositivo y magnitud), y dentro de cada canal por tiempo: (canal_id, tiempo) es único
   // (migración 06), así que la clave de la página es el tiempo, que viaja como texto exacto de la base (microsegundos).
-  async *medicionesSitio(c: Pick<PoolClient, 'query'>, sitioId: string, desde: Date, hasta: Date, tanda = 10_000): AsyncGenerator<FilaMedicionSitio> {
+  // `retirados`: como en la exportación por dispositivo (docs/10 §8.4 punto 73 ii), la misma regla en las tres (esta, aquélla y la estimación).
+  async *medicionesSitio(c: Pick<PoolClient, 'query'>, sitioId: string, desde: Date, hasta: Date, tanda = 10_000, retirados = false): AsyncGenerator<FilaMedicionSitio> {
     const canales = await c.query<{ id: string; id_fisico: string; magnitud: string }>(
       `SELECT ca.id, d.id_fisico, ca.magnitud_codigo AS magnitud
          FROM canal ca JOIN dispositivo d ON d.id = ca.dispositivo_id JOIN zona z ON z.id = d.zona_id
-        WHERE z.sitio_id = $1 ORDER BY d.id_fisico, ca.magnitud_codigo`, [sitioId]);
+        WHERE z.sitio_id = $1 AND ($2::boolean OR ca.retirado_en IS NULL) ORDER BY d.id_fisico, ca.magnitud_codigo`, [sitioId, retirados]);
     for (const k of canales.rows) {
       let ultimo: string | null = null;
       for (;;) {
@@ -413,13 +444,14 @@ export class ConsultaService {
   // Estimación antes de descargar (bloque R, punto 5): cuántas filas trae cada conjunto, contadas con tope. El LIMIT de adentro corta cada
   // canal o dispositivo y el de afuera, el total: ninguna cuenta recorre más de `tope + 1` entradas del índice. `tramas_desde`: la trama más
   // antigua del rango (las tramas vencen a los RETENCION_TRAMA_DIAS), o null si no hay.
-  async estimarSitio(c: Pick<PoolClient, 'query'>, sitioId: string, desde: Date, hasta: Date, tope: number) {
-    const contar = async (sql: string): Promise<number> => (await c.query<{ n: number }>(sql, [sitioId, desde, hasta, tope + 1])).rows[0]?.n ?? 0;
+  async estimarSitio(c: Pick<PoolClient, 'query'>, sitioId: string, desde: Date, hasta: Date, tope: number, retirados = false) {
+    const contar = async (sql: string, extra: unknown[] = []): Promise<number> => (await c.query<{ n: number }>(sql, [sitioId, desde, hasta, tope + 1, ...extra])).rows[0]?.n ?? 0;
+    // Las mediciones, con la MISMA regla de los canales retirados que la descarga (docs/10 §8.4 punto 73 ii): si no, la estimación y el archivo no coincidirían.
     const mediciones = await contar(`
       SELECT count(*)::int AS n FROM (
         SELECT 1 FROM canal ca JOIN dispositivo d ON d.id = ca.dispositivo_id JOIN zona z ON z.id = d.zona_id
          CROSS JOIN LATERAL (SELECT 1 FROM medicion m WHERE m.canal_id = ca.id AND m.tiempo >= $2 AND m.tiempo < $3 LIMIT $4) x
-         WHERE z.sitio_id = $1 LIMIT $4) y`);
+         WHERE z.sitio_id = $1 AND ($5::boolean OR ca.retirado_en IS NULL) LIMIT $4) y`, [retirados]);
     const tramas = await contar(`
       SELECT count(*)::int AS n FROM (
         SELECT 1 FROM dispositivo d JOIN zona z ON z.id = d.zona_id

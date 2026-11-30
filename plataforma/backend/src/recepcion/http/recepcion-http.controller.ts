@@ -55,7 +55,7 @@ export class RecepcionHttpController {
   @ApiParam({ name: 'idFisico', description: 'Identificador físico del dispositivo (el del alta)' })
   @ApiHeader({ name: 'Authorization', required: true, description: 'Bearer <token del alta>' })
   @ApiQuery({ name: 'magnitud', required: false, description: 'Solo para el formato plano: qué mide el número' })
-  @ApiResponse({ status: 202, description: 'Recibida: al menos una lectura válida o repetida; trae el resumen' })
+  @ApiResponse({ status: 202, description: 'Recibida: al menos una lectura válida o repetida, o solo de canales retirados; trae el resumen (`guardadas`, `repetidas`, `rechazos` y, si hubo, `omitidas`: las magnitudes de canales retirados, que no son un error del equipo y no van a cuarentena)' })
   @ApiResponse({ status: 400, description: 'Cuerpo ilegible (por ejemplo, una codificación declarada que no es la del cuerpo)' })
   @ApiResponse({ status: 401, description: 'Sin token válido para ese dispositivo (no dice el motivo)' })
   @ApiResponse({ status: 413, description: 'Más de 64 KiB' })
@@ -108,12 +108,16 @@ export class RecepcionHttpController {
     const carga = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     const resumen = await this.recepcion.procesarHttp(idFisico, carga, typeof magnitud === 'string' ? magnitud : undefined);
     if (resumen === null) return this.noAutorizado(res, par, direccion, idFisico); // se dio de baja entre la autenticación y aquí
-    const util = resumen.guardadas + resumen.duplicadas + (resumen.repetida ? 1 : 0);
+    // Una trama que solo trae magnitudes de canales retirados no es inválida (docs/10 §8.4 punto 73 iii): 202, con `omitidas` (las magnitudes).
+    const util = resumen.guardadas + resumen.duplicadas + (resumen.repetida ? 1 : 0) + (resumen.retiradas.length > 0 ? 1 : 0);
     if (resumen.malformada !== null || util === 0) {
       res.status(422).json({ statusCode: 422, message: resumen.malformada ?? 'ninguna lectura válida', rechazos: resumen.rechazos });
       return;
     }
-    res.status(202).json({ guardadas: resumen.guardadas, repetidas: resumen.duplicadas + (resumen.repetida ? 1 : 0), rechazos: resumen.rechazos });
+    res.status(202).json({
+      guardadas: resumen.guardadas, repetidas: resumen.duplicadas + (resumen.repetida ? 1 : 0), rechazos: resumen.rechazos,
+      ...(resumen.retiradas.length > 0 ? { omitidas: [...new Set(resumen.retiradas)] } : {}),
+    });
   }
 
   private bloqueada(res: Response, esperaMs: number, mensaje: string): void {

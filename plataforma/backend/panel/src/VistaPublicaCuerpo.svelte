@@ -10,6 +10,7 @@
   import Grafico from './Grafico.svelte';
   import Icono from './Icono.svelte';
   import { AVISO_PROTEGIDO, TEXTO_PIE, armarVista, explicacionProtegido, type VentanaPublica, type VistaPublica } from './lib/publico';
+  import { claseDeMagnitud, colorDeMagnitud } from './lib/color-magnitud';
   import { SERIES, temaVivo } from './lib/tema';
 
   let {
@@ -25,8 +26,10 @@
   const h1 = $derived(previa ? 'h3' : 'h1');
   const h2 = $derived(previa ? 'h4' : 'h2');
   const h3 = $derived(previa ? 'h5' : 'h3');
-  const lineas = (nombres: string[]): { label: string; stroke: string; width: number }[] =>
-    nombres.map((label, i) => ({ label, stroke: SERIES[$temaVivo][i % SERIES[$temaVivo].length]!, width: i === 0 ? 2.5 : 1.5 }));
+  // Una sola serie: el color de su magnitud (docs/19 §4 AC punto 2). Con varias (el sitio y sus zonas) siguen el orden fijo de la paleta
+  // (punto 3): dos series de una misma magnitud no pueden compartir color.
+  const lineas = (nombres: string[], codigo: string): { label: string; stroke: string; width: number }[] =>
+    nombres.map((label, i) => ({ label, stroke: nombres.length === 1 ? colorDeMagnitud(codigo, $temaVivo) : SERIES[$temaVivo][i % SERIES[$temaVivo].length]!, width: i === 0 ? 2.5 : 1.5 }));
 </script>
 
 <article class="vista-publica" class:previa aria-busy={cargando || undefined} data-vista-publica>
@@ -41,7 +44,7 @@
 
   <ul class="vp-tarjetas" aria-label="Ahora, por magnitud">
     {#each d.tarjetas as t (t.codigo)}
-      <li class="vp-tarjeta" data-vp-magnitud={t.codigo}>
+      <li class="vp-tarjeta {claseDeMagnitud(t.codigo)}" data-vp-magnitud={t.codigo}>
         <svelte:element this={h2} class="vp-magnitud">{t.nombre}</svelte:element>
         <p class="vp-valor" class:sin-valor={!t.conValor} data-vp-ahora>{t.ahora}</p>
         <p class="vivo" data-vp-k>{d.textoK}, ahora</p>
@@ -85,7 +88,7 @@
           <p class="vivo">{d.textoK}, {d.cada}{t.zonas.length > 0 ? '; también por zona' : ''}.</p>
           <!-- {#key}: otra ventana u otras series es otro gráfico (Grafico lee las líneas al crearse) -->
           {#key `${d.ventana}|${t.nombresSeries.join('|')}`}
-            <Grafico series={t.series} unidad={t.unidad} zona={d.zona} titulo={`${t.nombre} (${t.unidad}), ${d.sitio}`} lineas={lineas(t.nombresSeries)} ventana={d.graficoVentana} />
+            <Grafico series={t.series} unidad={t.unidad} zona={d.zona} titulo={`${t.nombre} (${t.unidad}), ${d.sitio}`} lineas={lineas(t.nombresSeries, t.codigo)} ventana={d.graficoVentana} />
           {/key}
         {:else}
           <p class="vacio" data-vp-sin-datos>Sin datos de {t.nombre} en esta ventana.</p>

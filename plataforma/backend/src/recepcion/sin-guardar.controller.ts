@@ -24,12 +24,15 @@ export class SinGuardarController {
       'escribir nada, y responde `revisadas` y `claves[{clave, magnitud, valor, unidad, visto, origen}]`: lo que traen y el equipo no tiene como canal. ' +
       '`magnitud`: la del catálogo que la recibiría (se agrega con POST /dispositivos/{id}/canales), o null si no hay magnitud ni alias para esa clave; ' +
       '`valor`: el último valor numérico visto (un texto no se muestra); `origen`: `carga` o `enlace` (la señal de una trama LoRaWAN). ' +
+      '**Canales retirados** (docs/10 §8.4 punto 73; docs/19 §4 AB, punto 5d): una clave de una magnitud que el equipo tiene RETIRADA lleva `retirada: true` y `canal_id` (el que se vuelve a ofrecer); ' +
+      'sin esos campos, la magnitud no está en el equipo y se agrega. **Lo que no viene** (punto 5c): `no_vienen[{canal_id, magnitud, nombre}]` son los canales en uso que NINGUNA de las tramas ' +
+      'revisadas trae (con una trama LoRaWAN, `rssi` y `snr` cuentan como «vienen» si trae `rxInfo`); vacía si ninguna trama revisada se entendió. ' +
       `Hasta ${MAX_CLAVES_SIN_GUARDAR} claves: primero la señal y las claves con magnitud en el catálogo, después las demás; dentro de cada grupo, la más reciente primero; cada una recortada a 32 caracteres. Lee cargas crudas: exige la acción \`escribir\` (docs/20 §6). ` +
       `Topes, por proceso: una relectura a la vez; una cada ${ESPERA_SIN_GUARDAR_MS / 1000} s por persona y equipo, contada desde la última que terminó bien; y ${TOPE_SIN_GUARDAR_MS / 1000} s en total para el trabajo en la base, obtener la conexión incluido (docs/10 §8.4 punto 72 i).`,
   })
   @ApiHeader({ name: 'X-Clave-Admin', required: false, description: 'Sin sesión: la clave de administrador (HTTP_CLAVE_ADMIN), como usuario del sistema (docs/20 §5)' })
   @ApiParam({ name: 'id', description: 'UUID del dispositivo' })
-  @ApiOkResponse({ description: '`{revisadas, claves[{clave, magnitud, valor, unidad, visto, origen}]}`' })
+  @ApiOkResponse({ description: '`{revisadas, claves[{clave, magnitud, valor, unidad, visto, origen, retirada?, canal_id?}], no_vienen[{canal_id, magnitud, nombre}]}`' })
   @ApiBadRequestResponse({ description: 'UUID inválido' })
   @ApiUnauthorizedResponse({ description: 'Sin sesión ni X-Clave-Admin' })
   @ApiForbiddenResponse({ description: 'Un perfil sin la acción escribir en ese sitio (docs/20 §6)' })

@@ -10,7 +10,8 @@
   import Grafico from './Grafico.svelte';
   import { rotuloCada } from './lib/grafico';
   import type { HistoricoSitio } from './lib/modelo';
-  import { colorPromedio, temaVivo } from './lib/tema';
+  import { colorDeMagnitud } from './lib/color-magnitud';
+  import { temaVivo } from './lib/tema';
   import { conversion, convertirSerie, type PreferenciaUnidades } from './lib/unidades';
 
   let {
@@ -24,7 +25,8 @@
   const c = $derived(conversion(historico.unidad, unidades, historico.magnitud));
   // [tiempos, promedio, mínimo, máximo]: la banda va entre las series 3 (alta) y 2 (baja).
   const series = $derived([historico.tiempos, convertirSerie(historico.valores, c), convertirSerie(historico.minimos, c), convertirSerie(historico.maximos, c)]);
-  const color = $derived(colorPromedio($temaVivo));
+  // El color de su magnitud (docs/19 §4 AC); se relee con el tema vivo, como antes.
+  const color = $derived(colorDeMagnitud(historico.magnitud, $temaVivo));
 </script>
 
 <div data-grafico-sitio={historico.magnitud}>

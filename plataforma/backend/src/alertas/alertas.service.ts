@@ -114,8 +114,13 @@ export class AlertasService {
   // (prueba de carrera del 07/10) llegaban aquí las dos: la segunda rompía con 23505 y abortaba el pipeline a mitad,
   // sin trama cruda ni filtro 6. Con ON CONFLICT la segunda ve que ya está abierta y sigue. Devuelve si la abrió.
   private async abrir(dispositivoId: string, reglaId: string, detalle: object): Promise<boolean> {
+    // Solo si el canal de la regla sigue en uso (27/11/2026; docs/10 §8.4 punto 73 iv): al retirar un canal se cierran sus condiciones
+    // abiertas porque ya no llegará la lectura que las cerraría, y una lectura que iba en camino no debe abrir una nueva después. FOR SHARE
+    // sobre la fila del canal, en la misma sentencia: retirar la actualiza (FOR NO KEY UPDATE choca con FOR SHARE), así que si el retiro
+    // está en curso este INSERT espera a que confirme y vuelve a evaluar `retirado_en IS NULL` sobre la fila nueva (READ COMMITTED): no inserta.
     const r = await this.pool.query(
-      `INSERT INTO condicion (dispositivo_id, regla_id, tipo) VALUES ($1, $2, 'umbral')
+      `INSERT INTO condicion (dispositivo_id, regla_id, tipo)
+       SELECT $1, r.id, 'umbral' FROM regla_umbral r JOIN canal c ON c.id = r.canal_id WHERE r.id = $2 AND c.retirado_en IS NULL FOR SHARE OF c
        ON CONFLICT (dispositivo_id, tipo, COALESCE(regla_id, '00000000-0000-0000-0000-000000000000'::uuid))
        WHERE cerrada_en IS NULL DO NOTHING`,
       [dispositivoId, reglaId],

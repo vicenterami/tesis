@@ -4,7 +4,7 @@ Cubre las **pruebas iniciales** de la Etapa 3 (`docs/04`, rúbrica 30 %): el emu
 carga (TT-29) y las pruebas de carrera, contrastadas con RNF-01, RNF-02, RNF-03 y RNF-17 (`docs/02`). Es preliminar:
 corre en un portátil, sin TLS ni proxy y con un broker sin credenciales (§1); los valores son sintéticos. Lo que no
 cubría al escribirse se agregó después: TT-32 (sensor físico) en §43, §44 y §53, y TT-30 (recuperación ante reinicio) en §11. El
-contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1061 pruebas unitarias del backend y 708 del panel.
+contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1130 pruebas unitarias del backend y 768 del panel.
 Todo lo de aquí se repite con dos comandos (§8).
 
 ## 1. Banco de pruebas desechable
@@ -6114,4 +6114,120 @@ señal real solo está el rango medido en el servidor el 24/11/2026 (migración 
 tramas en «Red → Calidad del enlace» en el servidor (laboratorio aparte). Que el umbral de una magnitud de señal sirva para anticipar fallas
 no se evaluó: no se clasifica la señal en buena o mala sin una fuente que lo sostenga.
 
-Hoy son 1061 pruebas unitarias del backend y 708 del panel.
+Al 25/11/2026 eran 1061 pruebas unitarias del backend y 708 del panel.
+
+## 107. Rellenar una magnitud desde las tramas retenidas, en una base real (docs/19 §4, AB; 27/11/2026)
+
+**Qué se prueba.** Que al agregar una magnitud (o al pedirlo sobre una que ya estaba) con `rellenar`, las lecturas que las tramas
+retenidas del equipo ya traían llegan a su serie, una sola vez, sin tocar nada más (`docs/10 §8.4` punto 73 vi).
+
+**Cómo.** `bash plataforma/pruebas/relleno-integracion.sh`: una base desechable con la imagen de la plataforma, sin red, con todas las
+migraciones; las tramas entran por la recepción real (ChirpStack con `rxInfo`, SenML por MQTT y por HTTP) y el relleno se pide por la
+ruta real, con sesión. Cinco tramas de dos a seis días atrás se insertan a mano, porque la recepción siempre pone la hora actual.
+
+**Resultado (27/11/2026): 42 de 42 comprobaciones.**
+
+| Caso | Resultado |
+|---|---|
+| Nodo LoRaWAN con 6 tramas y sin canales de señal; se agrega `rssi` con relleno | 6 lecturas, cada una con la hora de recepción de su trama y la hora del emisor; lo mismo con `snr` |
+| Repetir el relleno | 0 rellenadas; la tabla no cambia |
+| `snr` agregado sin rellenar, 3 tramas guardadas en vivo, después el relleno | rellena solo las 4 anteriores: 7 en total, ninguna trama con dos lecturas |
+| Trama con una magnitud declarada y otra no | la trama queda en las dos tablas (aceptadas y rechazadas); el relleno la revisa una vez y recupera la lectura |
+| Tramas que solo traían la magnitud no declarada (rechazadas) | recuperadas |
+| Estado del equipo, condiciones, rechazadas y tramas después del relleno | iguales campo por campo; con una regla de umbral que las lecturas rellenadas violan, no se abre condición |
+| Constancia | un evento con quién y cuántas cuando rellenó algo; ninguno cuando rellenó 0 |
+| Lectura retenida fuera del rango de la magnitud (150 % de humedad) | no se rellena; contada como omitida |
+| Tope por petición (23 tramas, tope de 8) y continuación desde donde quedó | `completo: false` y, al terminar, 23 de 23 sin saltar ni duplicar |
+| Persona de consulta; equipo de baja; cuerpo mal formado | 403; 409; 400, sin rellenar nada |
+| Dos peticiones a la vez sobre el mismo equipo | una rellena y la otra recibe 429; el total queda exacto |
+| 2 000 tramas | entre 74 y 85 ms por la ruta en tres corridas, en cuatro tandas; la lectura usa el índice por equipo y no recorre los fragmentos antiguos |
+
+**Defecto que la prueba encontró.** La trama que está a la vez en aceptadas y rechazadas se contaba dos veces (11 «revisadas» por 7
+tramas); los datos no se duplicaban, el conteo sí. Corregido: se revisa una vez. **Plantado:** sin la comprobación de «ya hay una
+lectura de esa trama», 40 de 42 y dos fallas, las del tercer caso.
+
+**Lo que NO está probado.** Millones de tramas ni el tope real de 5 000 por petición en una base (solo en la prueba unitaria); dos
+procesos del backend rellenando a la vez (los cubre la unicidad de canal y hora, sin prueba); la casilla y el botón del panel en un
+navegador real (construidos el mismo día, con 8 pruebas de componente contra respuestas simuladas); y el relleno sobre las tramas reales de los nodos del campus.
+
+## 108. Retirar, volver a ofrecer y borrar un canal, en una base real (docs/19 §4, AB; 27/11/2026)
+
+**Qué se prueba.** Que retirar un canal es una fecha y no un borrado, y que lo demás se comporta como `docs/10 §8.4` punto 73 lo
+dice: el canal retirado deja de recibir lecturas y de verse, conserva su historia y sus reglas, se vuelve a ofrecer sobre la misma
+fila, y borrar solo es posible sin lecturas, con la base como garante (migración 31).
+
+**Cómo.** `bash plataforma/pruebas/canal-retirado-integracion.sh`: una base desechable con la imagen de la plataforma, sin red, con
+las 31 migraciones; las tramas entran por la recepción real (`RecepcionService`) y retirar, volver a ofrecer, borrar, rellenar,
+leer y exportar se piden por las rutas reales, con sesión; la visibilidad, los eventos, los permisos y las carreras se comprueban
+contra la base. Además, `db/pruebas/canal-retirado.sql` (contra la base en marcha, en una transacción que se deshace):
+`docker compose exec -T timescaledb psql -X -U plataforma -d plataforma -v ON_ERROR_STOP=1 -tA < db/pruebas/canal-retirado.sql`.
+
+**Resultado (27/11/2026): 76 de 76 comprobaciones**, y `canal-retirado.sql` con sus 11 líneas `OK` y ninguna `FALLA` (la prueba de
+integración la corre también, dentro de su base desechable).
+
+| Caso | Resultado |
+|---|---|
+| Antes de retirar: humedad con 7 lecturas, una regla y una condición abierta | está en inventario, ficha, resumen, «ahora», históricos, vista pública y las tres cuentas de exportación |
+| `PATCH {retirado: true}` (solo ese campo) | 200 con `cambio`, 7 lecturas conservadas y 1 condición cerrada con el motivo «canal retirado»; regla y lecturas siguen; eventos `condicion_cerrada` y `canal_retirado`, con la persona |
+| Trama mixta con una magnitud retirada | la otra se guarda; la retirada se omite, sin cuarentena; una humedad de 95 (sobre el umbral) no reabre la condición |
+| Trama cuyas únicas lecturas son de canales retirados | sin cuarentena; se conserva la trama cruda y «visto por última vez» avanza |
+| Magnitud sin canal (no retirada) | sigue yendo a cuarentena `invalida`; la retirada no aparece en su detalle |
+| Lectura del canal retirado en inventario, ficha, resumen, «ahora», históricos, vista pública y exportaciones | ausente; la ficha lo lista en `canales_retirados` con su id, nombre, unidad, `retirado_en`, lecturas, primera y última lectura |
+| Exportaciones con `retirados=si` | incluyen sus 7 lecturas en la del sitio, la del equipo y la estimación, que coinciden; un valor distinto de `si` o `no`: 400 en las tres |
+| Histórico directo del canal retirado y magnitud de una condición ya cerrada | siguen respondiendo (es historia) |
+| Reglas y calibración sobre un canal retirado | 409 `canal_retirado`, sin cambios |
+| Consulta; administrador de otro sitio; retirar lo ya retirado; canal inexistente; `retirado` junto con la calibración | 403; 404; 200 con `cambio: false` y sin evento; 404; 400 |
+| `GET /dispositivos/{id}/sin-guardar` | la magnitud retirada que el equipo sigue enviando sale con `retirada: true` y su `canal_id`; `no_vienen` lista solo el canal en uso que ninguna trama revisada trae |
+| `PATCH {retirado: false}` y `POST` de la magnitud retirada | la misma fila, sin canal nuevo; la ficha la devuelve con su historia y su regla; la próxima lectura entra; la regla rige otra vez; evento `canal_reofrecido`, no `canal_alta`; sobre una magnitud en uso, `agregada: false` y `reofrecida: false` |
+| `POST` con `rellenar: true` sobre la retirada | la vuelve a ofrecer y rellena lo enviado mientras estuvo retirada; rellenar un canal retirado desde el servicio: 409 |
+| Máximo de 20 canales | con 20 y uno retirado, agregar uno nuevo entra (se cuentan los en uso); con 20 en uso, agregar, volver a ofrecer por `PATCH` y por `POST` dan 409 |
+| `DELETE /canales/{id}` sin lecturas, con lecturas, repetido | 200 y la fila desaparece, con el evento `canal_borrado`; 409 `canal_con_lecturas` con un mensaje que propone retirarlo, sin evento; 404 |
+| `plataforma_app` | `DELETE FROM canal` directo, 42501; `UPDATE` de otra columna, 42501; `UPDATE` de `retirado_en`, permitido |
+| Catálogo de magnitudes | «en cuántos canales se usa» cuenta solo los en uso; una regla de un canal retirado no bloquea achicar el rango; una de un canal en uso, sí (409) |
+| Señal del enlace (`rssi`) retirada en un nodo LoRaWAN | deja de guardarse, el equipo sale del enlace del resumen, la temperatura sigue y no hay cuarentena; `sin-guardar` la marca retirada |
+| Dos personas retiran a la vez | las dos reciben 200 y exactamente una produce el cambio |
+| 40 tramas llegando durante el retiro | un solo evento `canal_retirado`, ninguna condición abierta al terminar, las 40 temperaturas guardadas y ninguna trama en cuarentena |
+| Volver a ofrecer por `PATCH` y por `POST` a la vez | una sola fila y un solo evento |
+| Una lectura cruza el umbral mientras un retiro está por confirmar | la apertura de la condición espera la fila del canal y, confirmado el retiro, no abre nada |
+| `fn_borrar_canal_vacio` con una lectura que se está guardando | espera, la cuenta al confirmarse y responde `false` (una negativa limpia, no un error de clave foránea); y con la función borrando sin confirmar, una lectura nueva espera y, confirmado el borrado, la clave foránea la rechaza (23503) |
+| Un fallo a la mitad de retirar (el último `INSERT` falla) | 500, el canal sigue en uso, la condición sigue abierta y no hay eventos; quitada la falla, repetir el retiro lo completa |
+| Fila del equipo tomada por otra operación | retirar espera su `lock_timeout` (5 s), responde 503 y no cambia nada; liberada, el mismo pedido funciona |
+| «Actividad» del sitio | trae las tres frases (retiró, volvió a ofrecer, borró una magnitud sin lecturas) con el equipo y la magnitud |
+| Migración 31 aplicada una y dos veces más; la 14 reaplicada después | no cambia nada (columnas, función, comentarios, permisos; una sola función); la 14 conserva `UPDATE (retirado_en)` y la ejecución, y sigue sin `DELETE`; la aplicación vuelve a ofrecer un canal por la ruta |
+| `db/pruebas/canal-retirado.sql` dentro de la base desechable | 11 líneas, ninguna `FALLA` |
+
+`canal-retirado.sql`, caso por caso (diez reglas y una de limpieza): la columna existe, admite nulo y un canal nuevo nace en uso;
+la aplicación actualiza `retirado_en` y ninguna otra columna de `canal`; no tiene `DELETE` sobre la tabla; la función se niega con
+mediciones y borra un canal vacío con su regla (dos veces: la segunda dice `false`); la clave foránea de `medicion` ataja al dueño;
+la función es `SECURITY DEFINER` con `search_path` fijo y solo `plataforma_app` la ejecuta; al final no queda nada en la base.
+
+**Decisiones que la construcción tomó** (anotadas en `docs/10 §8.4` punto 73): la trama cuyas únicas lecturas son de canales retirados
+no es inválida (202 por HTTP, con las omitidas); abrir una condición comprueba, con bloqueo, que el canal siga en uso; `retirado`
+viaja solo en el `PATCH`; el catálogo cuenta solo los canales en uso.
+
+**Plantado.** Sobre copias de la migración 31 montadas en la base desechable: con `GRANT DELETE ON canal TO plataforma_app`, 75 de 76
+(falla el caso del `DELETE` directo: da 23503, la clave foránea, y no el permiso denegado 42501); sin el `FOR UPDATE` de la función,
+75 de 76 (falla el caso en que la función debe esperar a la lectura que se está guardando). En el guardián, la línea 31 del paso 2 se
+probó sin el `UPDATE` de la columna, con `DELETE` sobre `canal`, sin `EXECUTE` de la aplicación, con `EXECUTE` para PUBLIC y con la
+columna `NOT NULL`: dice `FALLA` en cada una.
+
+**Lo que NO está probado.** El panel en un navegador real: retirar, volver a ofrecer y borrar desde la pantalla de configuración
+tienen 26 pruebas de componente contra respuestas simuladas, no un recorrido de navegador. Millones de lecturas en la cuenta de «lecturas conservadas» de un canal retirado: la prueba usa decenas
+(desde el 29/11/2026 el conteo se detiene en 100 000). La base caída a mitad de un retiro (solo se probó el fallo de una sentencia con el
+disparador plantado, no la caída del proceso). El bloqueo compartido del relleno sobre el canal (29/11/2026) frente a un retiro
+simultáneo desde otra conexión: la prueba unitaria simula el canal retirado entre dos tandas; no hay un caso de dos conexiones reales. Una instalación con la migración 31 aplicada sobre datos reales en el servidor.
+
+**Correcciones del 29/11/2026 (de la revisión de este bloque y del de §107).** (1) El presupuesto por hora contaba solo los canales en uso
+y las lecturas de canales retirados seguían consumiéndolo: con casi todo retirado, una trama buena podía ir a rechazadas por `tope`.
+Ahora cuenta todos los canales del equipo (`docs/10 §8.4` punto 73 ii). (2) El relleno cortaba cada tanda con «anteriores a» estricto
+sobre una hora con precisión de milisegundo: las tramas que compartían la hora del corte no se revisaban. El corte es inclusivo y lo ya
+revisado se descarta; prueba con tres tramas en el mismo milisegundo a los dos lados del corte (falla con el corte estricto). (3) Cada
+tanda comprueba que el canal siga en uso (`FOR SHARE`): retirado o borrado a mitad, 409 `canal_retirado` sin insertar más. (4) Lo que
+conserva un canal retirado se cuenta hasta 100 000 lecturas (con más, el panel dice «más de 100.000»): antes cada ficha recorría la
+historia entera de cada canal retirado. (5) Panel: el foco al abrir una segunda gráfica en grande tras cerrar la primera; un 409 al
+agregar o rellenar dice su motivo y relee; la magnitud recién retirada sale de «lo que no viene»; los bloques plegables muestran un
+indicador de que se abren; la gráfica grande conserva el foco visible por teclado. Seis pruebas nuevas (dos del backend, cuatro del
+panel), cada una vista fallar con la falla original. Las dos integraciones contra una base real se repitieron con las correcciones: relleno, 42 de 42 comprobaciones (la de la
+continuación exige ahora que nada se salte ni se duplique, con las tramas del corte vueltas a revisar); retirar y borrar, 76 de 76.
+
+Hoy son 1130 pruebas unitarias del backend y 768 del panel.

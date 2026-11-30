@@ -40,6 +40,11 @@ export const ROTULO_TIPO_ACTIVIDAD: Readonly<Record<string, string>> = {
   reglas_cambiadas: 'Cambios de umbrales',
   canal_calibrado: 'Calibraciones',
   canal_alta: 'Magnitudes agregadas', // desde el 25/11/2026 (docs/19 §4 AA)
+  // Desde el 27/11/2026 (docs/19 §4 AB), junto a las agregadas:
+  canal_retirado: 'Magnitudes retiradas',
+  canal_reofrecido: 'Magnitudes vueltas a ofrecer',
+  canal_borrado: 'Magnitudes borradas',
+  canal_rellenado: 'Magnitudes rellenadas con lecturas de las tramas',
   condicion_abierta: 'Condiciones abiertas',
   condicion_cerrada: 'Condiciones cerradas',
   pasarela_alta: 'Altas de pasarelas',

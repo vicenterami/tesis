@@ -218,6 +218,18 @@ describe('Resumen (L2, L3): dos pedidos, indicadores y «Ahora»', () => {
     expect(document.querySelector('[data-ahora-conteo]')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('3 dispositivos reportan · 1 sin señal, en «Requiere atención»');
   });
 
+  it('un color por magnitud (docs/19 §4 AC): el resumen por magnitud y cada canal de «Ahora» llevan la clase de su magnitud; temperatura y humedad no comparten', async () => {
+    montar();
+    await listo();
+    const m = (c: string): Element => document.querySelector(`[data-ahora-magnitud="${c}"]`)!;
+    expect(m('temperatura').classList.contains('mag-serie-2')).toBe(true);
+    expect(m('bateria').classList.contains('mag-serie-3')).toBe(true);
+    const canal = (id: string): Element => document.querySelector(`[data-ahora-canal="${id}"]`)!;
+    expect(canal(C_TEMP).classList.contains('mag-serie-2')).toBe(true);
+    expect(canal(C_HUM).classList.contains('mag-serie-1')).toBe(true);
+    expect(canal(C_BAT).classList.contains('mag-serie-3')).toBe(true);
+  });
+
   it('«Ahora» por dispositivo: alerta primero, valor grande y tendencia; una lectura vieja se atenúa y dice su antigüedad; «+N»; sin tramas, «esperando la primera trama»', async () => {
     montar();
     await listo();
@@ -464,6 +476,8 @@ describe('Tendencias y Red (L2, L4): se piden al abrirlas, con la fila del rango
     const temp = graficos.find((g) => g.titulo === 'temperatura (°C)')!; // la unidad para personas (D7)
     expect(temp.opciones.title).toBeUndefined(); // el lienzo no repite el título: es el de la sección (L4b)
     expect(temp.opciones.legend?.show).toBe(false); // sin la tabla de leyenda de uPlot (L4c)
+    expect(temp.opciones.series[1]!.stroke).toBe('#d55e00'); // un color por magnitud (docs/19 §4 AC): el naranja de temperatura, no el azul de siempre
+    expect(graficos.find((g) => g.titulo.startsWith('humedad'))!.opciones.series[1]!.stroke).toBe('#0072b2');
     expect(temp.opciones.bands).toHaveLength(1);
     expect(temp.opciones.series.map((s) => s.label)).toEqual(['Hora', 'promedio', 'mínimo', 'máximo']);
     expect(new Set(graficos.map((g) => g.opciones.cursor?.sync?.key))).toEqual(new Set(['tablero-s-uct']));

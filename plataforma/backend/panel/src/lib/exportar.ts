@@ -91,14 +91,20 @@ export function ventanaExportacion(rango: RangoExportacion, ahora: Date, zona: s
 }
 // Lo que identifica una estimación: el sitio y el rango elegido (los relativos no cambian de clave al correr el reloj). Una respuesta que
 // llega con otra clave es de un sitio o un rango anterior y se descarta.
-export const claveDeEstimacion = (sitioId: string, rango: RangoExportacion, dias: DiasElegidos): string =>
-  rango === 'fechas' ? `${sitioId}|fechas|${dias.desde}|${dias.hasta}` : `${sitioId}|${rango}`;
+// «Incluir canales retirados» (docs/19 §4 AB) cambia lo que se cuenta: otra estimación, otra clave.
+export const claveDeEstimacion = (sitioId: string, rango: RangoExportacion, dias: DiasElegidos, retirados = false): string =>
+  `${rango === 'fechas' ? `${sitioId}|fechas|${dias.desde}|${dias.hasta}` : `${sitioId}|${rango}`}${retirados ? '|retirados' : ''}`;
 
-const consulta = (v: { desde: Date; hasta: Date }): string => new URLSearchParams({ desde: v.desde.toISOString(), hasta: v.hasta.toISOString() }).toString();
-export const rutaEstimacion = (sitioId: string, v: { desde: Date; hasta: Date }): string =>
-  `/sitios/${encodeURIComponent(sitioId)}/exportar/estimacion?${consulta(v)}`;
-export const rutaExportar = (sitioId: string, f: FormatoExportacion, v: { desde: Date; hasta: Date }): string =>
-  `/sitios/${encodeURIComponent(sitioId)}/exportar?formato=${f}&${consulta(v)}`;
+// `retirados=si` (docs/19 §4 AB, punto 1) va igual en la estimación y en la descarga: lo que se cuenta es lo que se baja.
+const consulta = (v: { desde: Date; hasta: Date }, retirados: boolean): string => {
+  const q = new URLSearchParams({ desde: v.desde.toISOString(), hasta: v.hasta.toISOString() });
+  if (retirados) q.set('retirados', 'si');
+  return q.toString();
+};
+export const rutaEstimacion = (sitioId: string, v: { desde: Date; hasta: Date }, retirados = false): string =>
+  `/sitios/${encodeURIComponent(sitioId)}/exportar/estimacion?${consulta(v, retirados)}`;
+export const rutaExportar = (sitioId: string, f: FormatoExportacion, v: { desde: Date; hasta: Date }, retirados = false): string =>
+  `/sitios/${encodeURIComponent(sitioId)}/exportar?formato=${f}&${consulta(v, retirados)}`;
 // El nombre si la respuesta no trae uno que sirva (el servidor manda `sitio_<código>_<desde>_<hasta>.<extensión>`).
 export const nombrePorOmision = (codigo: string, f: FormatoExportacion): string => `sitio_${codigo}.${DATOS_FORMATO[f].extension}`;
 

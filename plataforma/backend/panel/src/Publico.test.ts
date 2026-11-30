@@ -51,6 +51,7 @@ describe('P9, quien visita', () => {
   it('la primera petición lleva `carga=si`; los refrescos no; el token va solo en la cabecera, sin cookies; se dibuja lo que respondió', async () => {
     render(Publico, { token: TOKEN, cadaMs: 40 });
     await waitFor(() => expect(texto('[data-vp-titulo]')).toBe('Clima del invernadero'));
+    expect(document.querySelector('[data-vp-magnitud="temperatura"]')!.classList.contains('mag-serie-2')).toBe(true); // docs/19 §4 AC
     expect(texto('[data-vp-sitio]')).toBe('Campus');
     expect(texto('[data-vp-magnitud="temperatura"] [data-vp-ahora]')).toBe('21,4 °C');
     expect(texto('[data-vp-zona="Norte"] [data-vp-zona-ahora]')).toBe('Sin dato');

@@ -48,7 +48,7 @@ docker compose -f plataforma/docker-compose.yml exec -T timescaledb psql -X -U p
   < plataforma/db/pruebas/convenciones.sql | tee "$VT"/convenciones.txt
 exige "$VT"/convenciones.txt "${PIPESTATUS[0]}" 7 || fallos=$((fallos+1))
 
-paso "1c. Reglas de identidad de las migraciones 11, 15, 16, 17, 18, 19, 20 y 21, la anonimización de la 24 y el catálogo editable de la 27, plantadas en una transacción que se deshace (docs/10 §8.4 puntos 24, 47, 62 y 69)"
+paso "1c. Reglas de identidad de las migraciones 11, 15, 16, 17, 18, 19, 20 y 21, la anonimización de la 24, el catálogo editable de la 27 y el canal retirado de la 31, plantadas en una transacción que se deshace (docs/10 §8.4 puntos 24, 47, 62 y 69)"
 # Pasarela y dispositivo no comparten identificador; lista blanca; LoRaWAN exige pasarela; código de sitio válido. Nada
 # queda en la base: el archivo termina en ROLLBACK. La carrera de dos altas simultáneas se probó a mano (docs/16 §13).
 docker compose -f plataforma/docker-compose.yml exec -T timescaledb psql -X -U plataforma -d plataforma -v ON_ERROR_STOP=1 -tA \
@@ -80,11 +80,35 @@ if command -v docker >/dev/null && command -v pnpm >/dev/null; then
   bash plataforma/pruebas/enlace-integracion.sh > "$VT"/enlace-integracion.txt 2>&1; s=$?; tail -3 "$VT"/enlace-integracion.txt
   { [ $s -eq 0 ] && grep -q '^ENLACE OK$' "$VT"/enlace-integracion.txt; } || { grep '^FALLA' "$VT"/enlace-integracion.txt | head -5; fallos=$((fallos+1)); }
 else echo "omitida: la integración de la señal del enlace necesita docker y pnpm"; fi
+# Rellenar una magnitud desde las tramas retenidas (docs/10 §8.4 punto 73 vi; docs/19 §4 AB punto 4; docs/16 §107) en una base DESECHABLE.
+# Probada plantando el 27/11/2026: sin la comprobación de «ya hay una lectura de esa trama», fallan 2 de 42 (las lecturas guardadas en
+# vivo sin hora del emisor se duplican).
+if command -v docker >/dev/null && command -v pnpm >/dev/null; then
+  bash plataforma/pruebas/relleno-integracion.sh > "$VT"/relleno-integracion.txt 2>&1; s=$?; tail -2 "$VT"/relleno-integracion.txt
+  { [ $s -eq 0 ] && grep -qE '^relleno-integracion: ([0-9]+) de \1 comprobaciones$' "$VT"/relleno-integracion.txt; } || { grep '^FALLA' "$VT"/relleno-integracion.txt | head -5; fallos=$((fallos+1)); }
+else echo "omitida: la integración del relleno necesita docker y pnpm"; fi
+# Retirar, volver a ofrecer y borrar un canal (docs/10 §8.4 punto 73 i a v; docs/19 §4 AB; migración 31; docs/16 §108) en una base DESECHABLE con las 31
+# migraciones: las tramas entran por el pipeline real y todo lo demás se pide por las rutas, con sesión. Probada plantando el 27/11/2026
+# sobre copias de la migración 31: con `GRANT DELETE ON canal TO plataforma_app`, fallan 75 de 76 (el caso k: el DELETE directo da 23503 y no el permiso
+# denegado 42501); sin el `FOR UPDATE` de la función, 75 de 76 (el caso p: la función no espera a la lectura que se está guardando).
+if command -v docker >/dev/null && command -v pnpm >/dev/null; then
+  bash plataforma/pruebas/canal-retirado-integracion.sh > "$VT"/canal-retirado-integracion.txt 2>&1; s=$?; tail -2 "$VT"/canal-retirado-integracion.txt
+  { [ $s -eq 0 ] && grep -qE '^canal-retirado-integracion: ([0-9]+) de \1 comprobaciones$' "$VT"/canal-retirado-integracion.txt; } || { grep '^FALLA' "$VT"/canal-retirado-integracion.txt | head -5; fallos=$((fallos+1)); }
+else echo "omitida: la integración del canal retirado necesita docker y pnpm"; fi
 # fn_anonimizar_usuario (SECURITY DEFINER; corrección del 11/11/2026): el último administrador del sistema y `por` nulo, rechazados dentro de
 # la función; el correo de sus intentos de acceso y el motivo de sus eventos, anulados; con otro administrador activo, la baja pasa.
 docker compose -f plataforma/docker-compose.yml exec -T timescaledb psql -X -U plataforma -d plataforma -v ON_ERROR_STOP=1 -tA \
   < plataforma/db/pruebas/anonimizacion.sql | tee "$VT"/anonimizacion.txt
 exige "$VT"/anonimizacion.txt "${PIPESTATUS[0]}" 6 || fallos=$((fallos+1))
+# Canal retirado y borrado de un canal vacío (migración 31; docs/10 §8.4 punto 73 i y v; docs/16 §108), plantado en una transacción que se deshace:
+# la columna admite nulo, la aplicación actualiza solo `retirado_en` y no puede hacer DELETE sobre `canal`, la función se niega con mediciones, borra
+# un canal vacío con su regla, es SECURITY DEFINER con search_path fijo y solo la ejecuta plataforma_app. Son 10 líneas OK más la de que no queda nada.
+# Probada plantando el 27/11/2026, en una base desechable con las 31 migraciones: con `REVOKE UPDATE (retirado_en) ON canal FROM plataforma_app`
+# falla el caso 2 (permiso denegado); con `GRANT DELETE ON canal TO plataforma_app`, el 4 (y el 7, porque ese DELETE borra el canal vacío); con la función
+# reemplazada por un DELETE sin su comprobación de mediciones, el 5, el 6 (la clave foránea la ataja) y el 8. Sin la base: la consulta no corre y `exige` falla.
+docker compose -f plataforma/docker-compose.yml exec -T timescaledb psql -X -U plataforma -d plataforma -v ON_ERROR_STOP=1 -tA \
+  < plataforma/db/pruebas/canal-retirado.sql | tee "$VT"/canal-retirado.txt
+exige "$VT"/canal-retirado.txt "${PIPESTATUS[0]}" 11 || fallos=$((fallos+1))
 
 paso "2. Migraciones aplicadas = archivos en db/init (cada NN-*.sql debe estar reflejado en la base)"
 # 02: índice por regla · 03: zona_horaria · 04: iso_utc · 05: convenciones (disparadores actualizado_en, pm2_5) · 06: índice único de medicion · 07: CHECK de cuarentena.motivo · 08: medicion.recibido_en y origen_tiempo · 09: trama y cuarentena como hypertables · 10: semántica de intervalo_esperado_s · 11: vía, pasarela, estado_dispositivo y sitio.codigo · 12: nombre ck_cuarentena_motivo
@@ -119,8 +143,12 @@ SELECT CASE WHEN (SELECT count(*) FROM information_schema.tables WHERE table_sch
 SELECT CASE WHEN (SELECT is_nullable='NO' AND column_default='true' FROM information_schema.columns WHERE table_schema='public' AND table_name='zona' AND column_name='activo') AND (SELECT count(*) FROM pg_indexes WHERE indexname='uq_zona_sitio_nombre_normalizado')=1 AND has_column_privilege('plataforma_app','zona','nombre','INSERT') AND NOT has_table_privilege('plataforma_app','zona','DELETE') AND NOT has_column_privilege('plataforma_app','sitio','codigo','UPDATE') THEN 'OK    28 zona.activo, nombre único normalizado por sitio y permisos por columna sin DELETE' ELSE 'FALLA 28 zona.activo, índice normalizado o permisos de sitio y zona' END;
 SELECT CASE WHEN (SELECT count(*) FROM magnitud WHERE codigo='snr' AND unidad_canonica='dB' AND rango_min=-32 AND rango_max=32)=1 THEN 'OK    29 magnitud snr (relación señal/ruido del enlace, dB, de −32 a 32)' ELSE 'FALLA 29 falta la magnitud snr con su unidad y rango' END;
 SELECT CASE WHEN (SELECT is_nullable='NO' AND column_default='''{}''::text[]' FROM information_schema.columns WHERE table_schema='public' AND table_name='preferencia' AND column_name='magnitudes_ocultas') AND (SELECT count(*) FROM pg_constraint WHERE conname='ck_preferencia_magnitudes_ocultas' AND conrelid='preferencia'::regclass)=1 AND col_description('preferencia'::regclass, (SELECT attnum FROM pg_attribute WHERE attrelid='preferencia'::regclass AND attname='magnitudes_ocultas')) IS NOT NULL AND (NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname='plataforma_app') OR has_column_privilege('plataforma_app','preferencia','magnitudes_ocultas','UPDATE')) THEN 'OK    30 preferencia.magnitudes_ocultas (NOT NULL, vacía por omisión, a lo más 50, documentada, UPDATE de la aplicación)' ELSE 'FALLA 30 preferencia.magnitudes_ocultas incompleta' END;
+SELECT CASE WHEN (SELECT is_nullable='YES' AND data_type='timestamp with time zone' FROM information_schema.columns WHERE table_schema='public' AND table_name='canal' AND column_name='retirado_en') AND has_column_privilege('plataforma_app','canal','retirado_en','UPDATE') AND has_function_privilege('plataforma_app','fn_borrar_canal_vacio(uuid)','EXECUTE') AND NOT has_function_privilege('public','fn_borrar_canal_vacio(uuid)','EXECUTE') AND NOT has_table_privilege('plataforma_app','canal','DELETE') THEN 'OK    31 canal.retirado_en (admite nulo) y fn_borrar_canal_vacio: la aplicación actualiza esa columna y ejecuta la función, y no tiene DELETE sobre canal' ELSE 'FALLA 31 falta canal.retirado_en, o la aplicación no puede actualizarlo o ejecutar fn_borrar_canal_vacio, o PUBLIC la ejecuta, o la aplicación puede borrar canales (migración 31)' END;
 SQL
-exige "$VT"/mig.txt "${PIPESTATUS[0]}" 30 || fallos=$((fallos+1))
+# 31 (27/11/2026): canal.retirado_en y fn_borrar_canal_vacio con sus permisos. Probada plantando en una base desechable: sin el GRANT de UPDATE sobre la columna,
+# con un GRANT DELETE sobre canal, sin EXECUTE de la aplicación o con EXECUTE para PUBLIC, la línea 31 dice FALLA; con la columna NOT NULL, también; con la
+# columna borrada, la consulta falla (has_column_privilege) y `exige` la cuenta como no corrida.
+exige "$VT"/mig.txt "${PIPESTATUS[0]}" 31 || fallos=$((fallos+1))
 # Toda migración en disco debe tener su comprobación arriba: una 08 nueva sin comprobación falla aquí,
 # no solo por el conteo en prosa del paso 2g.
 sin_chequeo=$(ls plataforma/db/init/ | grep -oE '^[0-9]{2}' | while read -r nn; do grep -q "^OK    $nn \|^FALLA $nn " "$VT"/mig.txt || echo "$nn"; done)
@@ -233,6 +261,8 @@ paso "2f5. Sin identificadores de 16 hexadecimales con forma de dato real (DevEU
 # no dan falsos positivos. Lo permitido es esta lista corta, con su origen; ampliarla es decidir que ese valor no identifica a nadie:
 #   0000000000000001 0102030405060708 0101010101010101 0202020202020202 ffffffffffffffff aaaaaaaaaaaaaaaa a1b2c3d4e5f60708 abcdef1234567890
 #       sintéticos con patrón evidente (el 0101… es el del ejemplo oficial de ChirpStack; 0000…01, 0102…08, 0202…, ffff…, aaaa… y a1b2… los de las pruebas)
+#   y cualquier cadena que sea UN MISMO BYTE repetido ocho veces (0a0a…, 1c1c…; 27/11/2026): un EUI real empieza por el prefijo de su
+#       fabricante y no puede tener esa forma; es la misma razón por la que ya estaban 0101…, 0202…, aaaa… y ffff…
 #   10e2073a01080063   el identificador del ejemplo textual de RFC 8428 §5.1 (se cita como lo trae la RFC, no se inventa otro)
 #   123418138100007b 1234181158010037   mensajes Contact ID de ejemplo de los documentos históricos (16 dígitos de DC-05 con su suma de verificación, no un EUI)
 # Lo hallado se muestra enmascarado (archivo:línea y 4 caracteres): si fuera real, no se repite entero en pantalla.
@@ -241,7 +271,7 @@ archivos16=$(archivos_repo | while IFS= read -r f; do [ -f "$f" ] && printf '%s\
 n16=$(grep -c . <<<"$archivos16")
 crudas16=$(tr '\n' '\0' <<<"$archivos16" | xargs -0 grep -IHnoP '(?<![0-9a-fA-F])[0-9a-fA-F]{16}(?![0-9a-fA-F])|(?<![0-9a-fA-F:-])(?:[0-9a-fA-F]{2}[:-]){7}[0-9a-fA-F]{2}(?![0-9a-fA-F:-])' 2>/dev/null)
 total16=$(grep -c . <<<"$crudas16")
-ajenos16=$(while IFS= read -r l; do [ -z "$l" ] && continue; f16=${l%%:*}; r16=${l#*:}; v=${r16#*:}; v=${v//[:-]/}; v=${v,,}; case "$PERMITIDOS_16HEX" in *" $v "*) ;; *) echo "$f16:${r16%%:*}: ${v:0:4}…(16)";; esac; done <<<"$crudas16")
+ajenos16=$(while IFS= read -r l; do [ -z "$l" ] && continue; f16=${l%%:*}; r16=${l#*:}; v=${r16#*:}; v=${v//[:-]/}; v=${v,,}; case "$PERMITIDOS_16HEX" in *" $v "*) ;; *) b16=${v:0:2}; [ "$v" = "$b16$b16$b16$b16$b16$b16$b16$b16" ] || echo "$f16:${r16%%:*}: ${v:0:4}…(16)";; esac; done <<<"$crudas16")
 if [ "$n16" -lt 100 ] || [ "$total16" -lt 1 ]; then echo "FALLA revisó $n16 archivos y encontró $total16 cadenas de 16 hexadecimales: algo no se leyó (no revisó nada)"; fallos=$((fallos+1))
 elif [ -n "$ajenos16" ]; then echo "FALLA cadenas de 16 hexadecimales con forma de dato real (no están en la lista de sintéticos del paso):"; echo "$ajenos16" | cut -c1-140 | sed 's/^/  /'; fallos=$((fallos+1))
 else echo "OK    $n16 archivos revisados; $total16 cadenas de 16 hexadecimales, todas de la lista de sintéticos"; fi
@@ -1368,17 +1398,17 @@ comparar_constantes_estructura() {
 # --- fin comparar_constantes_estructura ---
 comparar_constantes_estructura plataforma/backend/src/consulta/sitios-zonas.ts plataforma/backend/panel/src/lib/estructura.ts || fallos=$((fallos+1))
 
-paso "2y3. Panel: todo botón es Boton.svelte (docs/19 §6): ningún <button fuera de él y de los tres archivos justificados"
+paso "2y3. Panel: todo botón es Boton.svelte (docs/19 §6): ningún <button fuera de él y de los cuatro archivos justificados"
 # 08/11: la regla «todo botón nuevo es Boton.svelte» no tenía guardia. Ficha, Inventario y SelectorRango conservan botones propios
 # justificados en docs/19 §6 (fichas de conteo por estado y tarjetas de canal, con contenido rico; botones de rango); otro .svelte con «<button» falla.
-justificados="Boton.svelte Ficha.svelte Inventario.svelte SelectorRango.svelte"
+justificados="Boton.svelte Ficha.svelte Inventario.svelte SelectorRango.svelte CuadriculaCanales.svelte" # 27/11: la cabecera de cada gráfica pequeña de la ficha (docs/19 §4 AE), mismo caso que las tarjetas de canal
 n=$(git ls-files -co --exclude-standard 'plataforma/backend/panel/src/*.svelte' | wc -l)
 malos=$(git ls-files -co --exclude-standard 'plataforma/backend/panel/src/*.svelte' | while IFS= read -r f; do
   case " $justificados " in *" $(basename "$f") "*) continue ;; esac
   grep -nH '<button' "$f"; done)
 if [ "$n" -lt 10 ]; then echo "FALLA revisé solo $n componentes del panel (¿cambió la carpeta?)"; fallos=$((fallos+1))
 elif [ -n "$malos" ]; then echo "FALLA <button fuera de Boton.svelte (usar el componente; docs/19 §6):"; sed 's/^/  /' <<<"$malos"; fallos=$((fallos+1))
-else echo "OK    $n componentes del panel: ningún <button fuera de Boton.svelte y de los tres justificados ($justificados)"; fi
+else echo "OK    $n componentes del panel: ningún <button fuera de Boton.svelte y de los cuatro justificados ($justificados)"; fi
 
 paso "2y4. Pruebas de navegador: ningún guion busca lo que el panel ya no dibuja (atributos data-* y la leyenda de uPlot)"
 # 13/11: el tablero v3 dejó de dibujar la tabla de leyenda de uPlot y e2e/p3.mjs (la prueba del banco, que este verificador no corre)

@@ -90,6 +90,19 @@ export interface CanalFicha {
   ultima_medicion: { valor: number; tiempo: string; porcentaje: number | null } | null;
 }
 
+// Un canal retirado (docs/19 §4 AB): deja de guardarse y de mostrarse, conserva sus lecturas; va aparte en `canales_retirados` de la ficha.
+export interface CanalRetirado {
+  id: string;
+  magnitud: string;
+  nombre: string;
+  unidad: string;
+  retirado_en: string;
+  lecturas: number;
+  primera_lectura: string | null;
+  ultima_lectura: string | null;
+  actualizado_en?: string;
+}
+
 // GET /dispositivos/{id}: los campos del inventario más `creado_en`, con los canales ampliados (reglas y última lectura); su
 // `condiciones_abiertas` es una lista de filas, no un número, y la ficha no la usa (pide /condiciones): por eso se omite.
 export interface DispositivoFicha extends Omit<DispositivoInventario, 'canales' | 'condiciones_abiertas'> {
@@ -97,6 +110,7 @@ export interface DispositivoFicha extends Omit<DispositivoInventario, 'canales' 
   // Mediana de los intervalos entre las últimas 20 tramas, en segundos; null con menos de 3 (docs/19 §4, incremento 1, punto 3).
   intervalo_observado_s: number | null;
   canales: CanalFicha[];
+  canales_retirados?: CanalRetirado[]; // ausente en un servidor anterior: se trata como ninguno
   actualizado_en?: string; // marca del bloqueo optimista de PATCH /dispositivos/{id} (P6), con microsegundos, tal cual
 }
 

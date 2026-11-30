@@ -71,15 +71,34 @@ export function validarCambioDispositivo(cuerpo: unknown): CambioDispositivo {
 // ── POST /dispositivos/{id}/canales («Agregar una magnitud», docs/19 §4 AA; docs/10 §8.4 punto 71) ─────────────────────────────────
 // Solo el código de una magnitud del catálogo, con la forma de ck_magnitud_codigo (migración 27); que exista lo decide la base (400).
 export const FORMA_MAGNITUD = /^[a-z][a-z0-9_]{0,39}$/;
-export function validarCanalNuevo(cuerpo: unknown): { magnitud: string } {
+// `rellenar` (docs/10 §8.4 punto 73 (vi); docs/19 §4 AB, punto 4): booleano, falso por omisión; con `true` se rellena la magnitud desde las
+// tramas retenidas. `rellenar_hasta`: «solo tramas anteriores a esta hora» (instante ISO 8601 con zona), para continuar un relleno que se
+// cortó por su tope; sin `rellenar: true` no tiene sentido y se rechaza. Las claves que no vienen no aparecen en el resultado.
+export interface CanalNuevoValidado { magnitud: string; rellenar?: boolean; rellenar_hasta?: Date }
+export function validarCanalNuevo(cuerpo: unknown): CanalNuevoValidado {
   if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) throw rechazo([{ campo: '(cuerpo)', motivo: 'debe ser un objeto JSON' }]);
   const c = cuerpo as Record<string, unknown>;
   const errores: Error400[] = [];
   const magnitud = typeof c.magnitud === 'string' ? c.magnitud.trim().toLowerCase() : '';
   if (!FORMA_MAGNITUD.test(magnitud)) errores.push({ campo: 'magnitud', motivo: 'el código de una magnitud del catálogo (GET /magnitudes)' });
-  for (const k of Object.keys(c)) if (k !== 'magnitud') errores.push({ campo: k, motivo: 'campo no admitido' });
+  for (const k of Object.keys(c)) if (k !== 'magnitud' && k !== 'rellenar' && k !== 'rellenar_hasta') errores.push({ campo: k, motivo: 'campo no admitido' });
+  const r: CanalNuevoValidado = { magnitud };
+  if (c.rellenar !== undefined) {
+    if (typeof c.rellenar !== 'boolean') errores.push({ campo: 'rellenar', motivo: 'debe ser verdadero o falso' });
+    else r.rellenar = c.rellenar;
+  }
+  if (c.rellenar_hasta !== undefined) {
+    const v = c.rellenar_hasta;
+    if (typeof v !== 'string' || !FORMA_ACTUALIZADO_EN.test(v) || Number.isNaN(new Date(v).getTime()) || !diaExiste(v)) {
+      errores.push({ campo: 'rellenar_hasta', motivo: 'un instante ISO 8601 con zona (la hora de «desde» que devolvió el relleno anterior)' });
+    } else if (c.rellenar !== true) {
+      errores.push({ campo: 'rellenar_hasta', motivo: 'solo con rellenar: true' });
+    } else {
+      r.rellenar_hasta = new Date(v);
+    }
+  }
   if (errores.length > 0) throw rechazo(errores);
-  return { magnitud };
+  return r;
 }
 
 // ── PUT /canales/{id}/reglas ────────────────────────────────────────────────────────────────────────────────────────────────────

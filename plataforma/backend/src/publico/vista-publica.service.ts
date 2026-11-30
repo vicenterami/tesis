@@ -135,7 +135,7 @@ export class VistaPublicaService implements OnModuleInit, OnModuleDestroy {
             FROM sitio s CROSS JOIN LATERAL (
                  SELECT coalesce(max(d.intervalo_esperado_s), 0) AS i
                    FROM dispositivo_zona h JOIN zona z ON z.id = h.zona_id JOIN dispositivo d ON d.id = h.dispositivo_id
-                   JOIN canal c ON c.dispositivo_id = d.id
+                   JOIN canal c ON c.dispositivo_id = d.id AND c.retirado_en IS NULL
                   WHERE z.sitio_id = s.id AND c.magnitud_codigo = ANY($4::text[])) mx
            WHERE s.id = $1`, [x.sitioId, intervalo, desde, x.magnitudes]);
         const meta = m.rows[0];

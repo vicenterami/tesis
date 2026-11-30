@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { POOL } from '../db/db.module.js';
 import { registrarEvento, registrarEventos } from '../db/evento.js';
 import { isoUs } from '../db/iso-us.js';
+import { canalRetiradoError } from '../db/canal-retirado.js';
 import { CambioDispositivo, ReglaValidada, rechazo, validarReglas } from './configuracion.dto.js';
 import { errorDeCliente } from '../db/cliente.js';
 import { EventosService } from '../tiempo-real/eventos.service.js';
@@ -18,7 +19,7 @@ interface DispositivoBloqueado {
 }
 interface CanalBloqueado {
   id: string; dispositivo_id: string; magnitud: string; unidad: string; etiqueta: string | null; actualizado_en: string;
-  rango_min: number | null; rango_max: number | null;
+  rango_min: number | null; rango_max: number | null; retirado: boolean;
 }
 interface ReglaGuardada extends ReglaValidada { id: string }
 
@@ -151,10 +152,12 @@ export class ConfiguracionService {
     return this.transaccion(async (c) => {
       const a = await c.query<CanalBloqueado>(
         `SELECT c.id, c.dispositivo_id, c.magnitud_codigo AS magnitud, m.unidad_canonica AS unidad, c.etiqueta, m.rango_min, m.rango_max,
-                ${isoUs('c.actualizado_en')} AS actualizado_en
+                (c.retirado_en IS NOT NULL) AS retirado, ${isoUs('c.actualizado_en')} AS actualizado_en
            FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.id = $1 FOR NO KEY UPDATE OF c FOR SHARE OF m`, [canalId]);
       const canal = a.rows[0];
       if (canal === undefined) throw new NotFoundException('canal no encontrado');
+      // Un canal retirado no admite reglas nuevas (docs/10 §8.4 punto 73; docs/19 §4 AB, punto 1): las que tiene se conservan, sin efecto.
+      if (canal.retirado) throw canalRetiradoError(canal.magnitud);
       const v = validarReglas(cuerpo, canal);
       const u = await c.query<{ actualizado_en: string }>(
         `UPDATE canal SET etiqueta = $2 WHERE id = $1 AND actualizado_en = $3::timestamptz RETURNING ${isoUs('actualizado_en')} AS actualizado_en`,

@@ -35,6 +35,7 @@
   // ── Lo elegido ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   let rango = $state<RangoExportacion>(RANGO_POR_OMISION);
   let formato = $state<FormatoExportacion>('csv');
+  let retirados = $state(false); // «Incluir canales retirados» (docs/19 §4 AB, punto 1): sin marcar por omisión
   let dias = $state<DiasElegidos>({ desde: '', hasta: '' });
   const hoy = $derived(hoyEnSitio(new Date(), zona));
   const errorFechas = $derived(rango === 'fechas' ? errorDeDias(dias, hoy) : null);
@@ -48,7 +49,7 @@
   let estimacion = $state<Estimacion | null>(null);
   let avisoEstimacion = $state<DatosAviso | null>(null);
   const cargaEstimacion = ultimaGana();
-  const clave = $derived(sitio === null ? null : claveDeEstimacion(sitio.id, rango, dias));
+  const clave = $derived(sitio === null ? null : claveDeEstimacion(sitio.id, rango, dias, retirados));
 
   // Una sola espera a la vez: la pausa tras un cambio o el reintento tras un 429 del cupo.
   let espera: ReturnType<typeof setTimeout> | null = null;
@@ -76,9 +77,9 @@
       cargaEstimacion.cancelar();
       return;
     }
-    const pedida = claveDeEstimacion(sitio.id, rango, dias);
+    const pedida = claveDeEstimacion(sitio.id, rango, dias, retirados);
     try {
-      const e = await obtener<Estimacion>(rutaEstimacion(sitio.id, v), cargaEstimacion.senal());
+      const e = await obtener<Estimacion>(rutaEstimacion(sitio.id, v, retirados), cargaEstimacion.senal());
       if (pedida !== clave) return; // de un sitio o un rango anterior: se descarta
       estimacion = e;
     } catch (x) {
@@ -119,7 +120,7 @@
     descargando = true;
     avisoDescarga = null;
     try {
-      const r = await descargar(rutaExportar(deSitio, formato, v), nombrePorOmision(sitio.codigo, formato), cargaDescarga.senal());
+      const r = await descargar(rutaExportar(deSitio, formato, v, retirados), nombrePorOmision(sitio.codigo, formato), cargaDescarga.senal());
       avisoDescarga = { tipo: 'exito', texto: textoDescargado(r.nombre, r.bytes) };
     } catch (x) {
       if (sitio?.id === deSitio) avisoDescarga = avisoDeExportacion(x); // cancelada al cambiar de sitio: nada que decir en el otro
@@ -214,6 +215,12 @@
           </div>
         {/each}
       </div>
+    </fieldset>
+
+    <fieldset disabled={descargando} data-retirados-exportar>
+      <legend>Canales retirados</legend>
+      <label class="marcar"><input type="checkbox" bind:checked={retirados} aria-describedby="{uid}-retirados-ayuda" data-incluir-retirados /> Incluir canales retirados</label>
+      <p class="vivo" id="{uid}-retirados-ayuda">Una magnitud retirada de un equipo deja de guardarse, pero conserva sus lecturas: sin marcar, el archivo no las trae.</p>
     </fieldset>
 
     <section class="estimacion-exportar" aria-labelledby="{uid}-estimacion" aria-live="polite" data-estimacion>

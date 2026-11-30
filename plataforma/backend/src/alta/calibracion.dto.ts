@@ -31,3 +31,29 @@ export function validarCalibracion(cuerpo: unknown): CalibracionValidada {
   if (motivos.length > 0 || escalas === null) throw new BadRequestException(motivos);
   return { ...escalas, actualizado_en: a as string };
 }
+
+// ── PATCH /canales/{id} con `retirado` (docs/10 §8.4 punto 73; docs/19 §4 AB, puntos 1 y 2; decidido el 27/11/2026) ──────────────────────────
+// `retirado` viaja SOLO, no con la calibración: son dos acciones con efectos y eventos distintos (retirar cierra condiciones; calibrar cambia la
+// escala), y el panel las hace desde lugares distintos; mezclarlas habría exigido decidir qué pasa si una falla. Un cuerpo con `retirado` no
+// pide `escala_cero` ni `escala_cien` (con ellas, 400). `actualizado_en` es opcional: con él se aplica el bloqueo optimista de siempre; sin él, el
+// último en llegar gana (la acción es su propia inversa y no pierde datos). Lo que decide cuál de las dos validaciones corre es la presencia de la clave.
+export interface RetiroValidado { retirado: boolean; actualizado_en?: string }
+export function pideRetiro(cuerpo: unknown): boolean {
+  return typeof cuerpo === 'object' && cuerpo !== null && !Array.isArray(cuerpo) && 'retirado' in cuerpo;
+}
+export function validarRetiro(cuerpo: unknown): RetiroValidado {
+  if (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) throw new BadRequestException(['el cuerpo debe ser un objeto JSON']);
+  const c = cuerpo as Record<string, unknown>;
+  const motivos: string[] = [];
+  if (typeof c.retirado !== 'boolean') motivos.push('retirado debe ser verdadero (retirar) o falso (volver a ofrecer)');
+  const a = c.actualizado_en;
+  if (a !== undefined && (typeof a !== 'string' || !FORMA_ACTUALIZADO_EN.test(a) || Number.isNaN(new Date(a).getTime()))) {
+    motivos.push('actualizado_en, si viene, debe ser el instante ISO 8601 que entregó la ficha del dispositivo para este canal, tal cual');
+  }
+  for (const k of Object.keys(c)) {
+    if (k === 'escala_cero' || k === 'escala_cien') motivos.push(`${k}: retirado no se combina con la calibración; son dos peticiones`);
+    else if (k !== 'retirado' && k !== 'actualizado_en') motivos.push(`campo no admitido: ${k}`);
+  }
+  if (motivos.length > 0) throw new BadRequestException(motivos);
+  return { retirado: c.retirado as boolean, ...(a === undefined ? {} : { actualizado_en: a as string }) };
+}

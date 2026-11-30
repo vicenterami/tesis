@@ -147,7 +147,7 @@ describe('TableroService.ahora: las magnitudes ocultas de la persona', () => {
     expect(con.consultas).toHaveLength(3);
     expect(con.parametros[0]).toEqual(['s1', 24, 'u1']);
     const sql = (con.consultas[0] ?? '').replace(/\s+/g, ' ');
-    expect(sql).toContain("JOIN canal c ON c.dispositivo_id = dev.id AND c.magnitud_codigo <> ALL (coalesce((SELECT p.magnitudes_ocultas FROM preferencia p WHERE p.usuario_id = $3::uuid), '{}'::text[]))");
+    expect(sql).toContain("JOIN canal c ON c.dispositivo_id = dev.id AND c.retirado_en IS NULL AND c.magnitud_codigo <> ALL (coalesce((SELECT p.magnitudes_ocultas FROM preferencia p WHERE p.usuario_id = $3::uuid), '{}'::text[]))");
     const sin = base(2);
     await sin.servicio.ahora('s1', 24, false);
     expect(sin.parametros[0]).toEqual(['s1', 24]);

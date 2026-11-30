@@ -171,6 +171,35 @@
     document.addEventListener('keydown', teclaEnCajon);
     return () => document.removeEventListener('keydown', teclaEnCajon);
   });
+  // Menú de la cuenta (docs/19 §4, bloque L, punto 1d): tocar fuera, Escape o elegir una opción lo cierran; no hace falta volver a
+  // pulsar «Cuenta». Escape devuelve el foco a «Cuenta». Se escucha en el documento solo mientras está abierto.
+  let menuCuenta = $state<HTMLDetailsElement | null>(null);
+  let cuentaAbierta = $state(false);
+  $effect(() => {
+    if (!cuentaAbierta) return;
+    const fuera = (e: Event): void => {
+      if (menuCuenta !== null && e.target instanceof Node && !menuCuenta.contains(e.target)) cuentaAbierta = false;
+    };
+    const tecla = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return; // una ayuda emergente abierta se queda con el primer Escape
+      cuentaAbierta = false;
+      menuCuenta?.querySelector('summary')?.focus();
+    };
+    document.addEventListener('pointerdown', fuera);
+    document.addEventListener('focusin', fuera);
+    document.addEventListener('keydown', tecla);
+    return () => {
+      document.removeEventListener('pointerdown', fuera);
+      document.removeEventListener('focusin', fuera);
+      document.removeEventListener('keydown', tecla);
+    };
+  });
+  function alElegirEnCuenta(e: MouseEvent): void {
+    // «Salir» y «Cerrar en todos lados» no lo cierran: su «Saliendo…» debe verse, y al terminar la cabecera entera desaparece.
+    if (!(e.target instanceof Element) || e.target.closest('a, [data-cambiar-mi-clave]') === null) return;
+    cuentaAbierta = false;
+    menuCuenta?.querySelector('summary')?.focus(); // el foco no queda en un control que acaba de ocultarse
+  }
   // Elegir un destino cierra el cajón (la ruta cambia o, si es la misma, el clic igual lo cierra).
   function alElegirDestino(): void {
     if (cajonAbierto) cerrarCajon();
@@ -419,9 +448,10 @@
     <span class="espacio"></span>
     {#if !dentro || ancho !== 'cajon'}{@render botonTema()}{/if}
     {#if dentro && quien !== null}
-      <details class="cuenta" data-quien>
+      <details class="cuenta" bind:this={menuCuenta} bind:open={cuentaAbierta} data-quien>
         <summary><Icono nombre="cuenta" /><span class="solo-angosto">Cuenta</span><span class="solo-ancho">Cuenta: <strong data-quien-nombre>{quien.nombre}</strong></span></summary>
-        <div class="cuenta-menu">
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (el clic solo cierra el menú tras elegir; cada control ya responde al teclado) -->
+        <div class="cuenta-menu" onclick={alElegirEnCuenta}>
           <span class="vivo" data-quien-sitios>{quien.sitios}</span>
           <a href="#/preferencias" data-ir-preferencias>Preferencias y mi cuenta</a>
           {#if sesion !== null && !sesion.sistema}

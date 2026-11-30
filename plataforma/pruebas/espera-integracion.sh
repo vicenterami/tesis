@@ -9,6 +9,7 @@
 #   2. siembra un sitio con cinco dispositivos de fechas distintas (uno en mantenimiento, dos que ya enviaron tramas) y aplica la migración
 #      26 DOS veces, moviendo entre una y otra un `en_servicio_desde` y el plazo del sitio: la segunda pasada no debe pisar nada; reaplica la
 #      14 y corre la línea 26 del paso 2 de verificar-todo.sh y las convenciones del esquema (db/pruebas/convenciones.sql);
+#      Después aplica, en orden, las migraciones posteriores a la 26 (el backend actual lee sus columnas) y reaplica la 14;
 #   3. compila el backend (pnpm build) y corre backend/integracion/espera.ts con tsx: la regla del estado visual en SQL con la tabla de casos
 #      del panel, el supervisor, el inventario y el resumen con el rol de la aplicación (plataforma_app), y la API del plazo con la aplicación
 #      compilada en un puerto efímero de 127.0.0.1;
@@ -83,8 +84,18 @@ psql_ -c "UPDATE dispositivo SET en_servicio_desde = now() WHERE id_fisico = 'mi
 psql_ < db/init/26-espera-primera-trama.sql 2>"$TRABAJO/m2.err" || falla "la segunda pasada de la 26 falló: $(head -c 300 "$TRABAJO/m2.err")"
 r=$(psql_ -tAc "SELECT count(*) FILTER (WHERE en_servicio_desde = creado_en) || '/' || count(*) FROM dispositivo; SELECT espera_primera_trama_h FROM sitio WHERE codigo = 'mig-d127'; SELECT count(*) FROM pg_constraint WHERE conname = 'ck_sitio_espera_primera_trama_h'" | tr '\n' ' ')
 [ "$r" = "4/5 24 1 " ] && ok "la 26 repetida no pisa lo que ya cambió (4 de 5 iguales a creado_en, el plazo sigue en 24 h) ni duplica su CHECK" || falla "después de repetir la 26: «$r» (se esperaba «4/5 24 1 »)"
-psql_ < db/init/14-rol-aplicacion.sql >/dev/null 2>&1 && ok "la 14 reaplicada después de la 26" || falla "la 14 no se pudo reaplicar"
-# La línea 26 del paso 2 del verificador, tal cual (y las convenciones del esquema, como el paso 1b).
+# ── 2b. Las migraciones posteriores a la 26 (27/11/2026) ──────────────────────────────────────────────────────────────────────────
+# El backend actual lee columnas de migraciones más nuevas (p. ej. canal.retirado_en, la 31): contra una base que se detuviera en la 26 falla con
+# «column … does not exist». La 26 se prueba arriba sobre datos con la base en la 25; aquí se aplican, en orden y sin saltar ninguna, todas las que
+# haya después, y se reaplica la 14 (cuyos permisos las posteriores repiten), como queda una base viva. Una migración que no se aplica detiene el guion.
+posteriores=0
+for f in $(ls db/init/*.sql | sort); do n=$(basename "$f"); [ "$((10#${n:0:2}))" -gt 26 ] || continue
+  psql_ < "$f" >/dev/null 2>"$TRABAJO/post.err" && posteriores=$((posteriores+1)) || { falla "la migración $n no se aplicó sobre la base de la 26: $(head -c 300 "$TRABAJO/post.err")"; exit 1; }
+done
+[ "$posteriores" -ge 1 ] || { falla "no había migraciones posteriores a la 26 en db/init"; exit 1; }
+psql_ < db/init/14-rol-aplicacion.sql >/dev/null 2>&1 && ok "$posteriores migraciones posteriores a la 26 aplicadas en orden y la 14 reaplicada" || falla "la 14 no se pudo reaplicar después de las posteriores"
+
+# La línea 26 del paso 2 del verificador, tal cual (con las posteriores ya aplicadas, como en la base viva: su lista de permisos de `sitio` incluye lo que dio la 28) y las convenciones del esquema, como el paso 1b.
 linea=$(grep -E "^SELECT .*'OK    26 " pruebas/verificar-todo.sh)
 [ -n "$linea" ] || falla "no encontré la línea 26 en el paso 2 de verificar-todo.sh"
 r=$(psql_ -tA <<<"$linea")

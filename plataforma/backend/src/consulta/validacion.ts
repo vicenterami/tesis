@@ -40,6 +40,16 @@ export function fecha(valor: unknown, porDefecto: Date, nombre: string): Date {
   return d;
 }
 
+// `retirados` de las exportaciones y de su estimación (docs/10 §8.4 punto 73 ii; docs/19 §4 AB, punto 1): `si` incluye las mediciones de los canales
+// retirados; ausente o `no`, no. Cualquier otro valor (o un parámetro repetido) es 400, no un «no» silencioso: un archivo sin lo que se creyó pedir
+// no debe parecer entero.
+export function incluirRetirados(valor: unknown): boolean {
+  const v = texto(valor, 'retirados');
+  if (v === undefined || v === 'no') return false;
+  if (v === 'si') return true;
+  throw new BadRequestException('retirados debe ser «si» o «no»');
+}
+
 export function intervalo(valor: unknown): Intervalo {
   const v = texto(valor, 'intervalo');
   if (v === undefined) return '15 minutes';

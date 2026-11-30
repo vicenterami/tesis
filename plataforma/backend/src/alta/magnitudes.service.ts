@@ -27,7 +27,7 @@ const SELECT_MAGNITUD = (conteos: boolean): string =>
   `SELECT m.codigo, m.nombre, m.unidad_canonica AS unidad, m.rango_min, m.rango_max, m.umbral_alto_sugerido, m.umbral_bajo_sugerido,
           m.histeresis_sugerida, coalesce((SELECT array_agg(a.clave ORDER BY a.clave) FROM magnitud_alias a WHERE a.magnitud_codigo = m.codigo), '{}') AS alias,
           ${isoUs('m.actualizado_en')} AS actualizado_en
-          ${conteos ? ', (SELECT count(*)::int FROM canal c WHERE c.magnitud_codigo = m.codigo) AS canales' : ''}
+          ${conteos ? ', (SELECT count(*)::int FROM canal c WHERE c.magnitud_codigo = m.codigo AND c.retirado_en IS NULL) AS canales' : ''}
      FROM magnitud m`;
 
 // Las escrituras del catálogo (magnitudes y recetas), de a una (pocas y de una sola persona: el administrador del sistema). Sin esto, dos
@@ -178,11 +178,11 @@ export class MagnitudesService {
          SELECT 'regla' AS tipo, k.id AS canal_id, d.id AS dispositivo_id, d.nombre AS dispositivo, k.etiqueta,
                 array_remove(ARRAY[r.umbral_alto, r.umbral_bajo], NULL) AS valores
            FROM regla_umbral r JOIN canal k ON k.id = r.canal_id JOIN dispositivo d ON d.id = k.dispositivo_id
-          WHERE k.magnitud_codigo = $1 AND (r.umbral_alto < $2 OR r.umbral_alto > $3 OR r.umbral_bajo < $2 OR r.umbral_bajo > $3)
+          WHERE k.magnitud_codigo = $1 AND k.retirado_en IS NULL AND (r.umbral_alto < $2 OR r.umbral_alto > $3 OR r.umbral_bajo < $2 OR r.umbral_bajo > $3)
          UNION ALL
          SELECT 'calibracion', k.id, d.id, d.nombre, k.etiqueta, ARRAY[k.escala_cero, k.escala_cien]
            FROM canal k JOIN dispositivo d ON d.id = k.dispositivo_id
-          WHERE k.magnitud_codigo = $1 AND k.escala_cero IS NOT NULL
+          WHERE k.magnitud_codigo = $1 AND k.retirado_en IS NULL AND k.escala_cero IS NOT NULL
             AND (k.escala_cero < $2 OR k.escala_cero > $3 OR k.escala_cien < $2 OR k.escala_cien > $3))
        SELECT *, count(*) OVER ()::int AS total FROM f ORDER BY dispositivo, tipo LIMIT ${MAX_FUERA}`,
       [codigo, min, max]);

@@ -108,7 +108,10 @@ export const ROTULO_ROL: Readonly<Record<Rol, string>> = { administrador: 'admin
 // «Ana · Campus (administrador), Magallanes (consulta)»: quién soy, para la cabecera.
 export function quienSoy(s: Sesion): { nombre: string; sitios: string } {
   if (s.sistema) return { nombre: s.nombre, sitios: 'todos los sitios (administrador)' };
-  return { nombre: s.usuario.nombre, sitios: s.sitios.length === 0 ? 'sin sitios asignados' : s.sitios.map((x) => `${x.nombre} (${ROTULO_ROL[x.rol] ?? x.rol})`).join(', ') };
+  const propios = s.sitios.map((x) => `${x.nombre} (${ROTULO_ROL[x.rol] ?? x.rol})`).join(', ');
+  // El administrador del sistema lo lee primero (docs/20 §2): antes la cabecera solo decía su rol en un sitio y parecía uno más.
+  if (s.administrador_sistema === true) return { nombre: s.usuario.nombre, sitios: `Administrador del sistema: todos los sitios${propios === '' ? '' : ` · ${propios}`}` };
+  return { nombre: s.usuario.nombre, sitios: propios === '' ? 'sin sitios asignados' : propios };
 }
 
 // ── Renovación (docs/20 §3): un `GET /sesion` liviano como mucho cada 5 minutos, y solo si la persona interactúa ───────────────────

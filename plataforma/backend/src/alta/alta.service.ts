@@ -1,6 +1,6 @@
 import {
   BadGatewayException, BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, InternalServerErrorException,
-  Logger, NotFoundException, ServiceUnavailableException,
+  Logger, NotFoundException, Optional, ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Pool, PoolClient } from 'pg';
 import { POOL } from '../db/db.module.js';
@@ -11,10 +11,13 @@ import { CalibracionValidada } from './calibracion.dto.js';
 import { isoUs } from '../db/iso-us.js';
 import { registrarEvento, registrarEventos } from '../db/evento.js';
 import { errorDeCliente } from '../db/cliente.js';
+import { canalRetiradoError, TOPE_CONTEO_LECTURAS } from '../db/canal-retirado.js';
 import { generarSecreto, resumirSecreto } from './credenciales.js';
 import { FormatoPasarela, PasarelaValidada } from './pasarela.dto.js';
 import { AltaDeLote, Catalogos, ChoqueDeLote, ClaveEnLaBase, PasarelaCatalogo, ZonaCatalogo } from './lote.js';
 import { EventosService } from '../tiempo-real/eventos.service.js';
+import { RecepcionService } from '../recepcion/recepcion.service.js';
+import type { ResultadoRelleno } from '../recepcion/relleno.js';
 
 // El COMMIT del lote falló y no se pudo saber si se aplicó (crearLote): no se deshace nada en el broker.
 class LoteIncierto extends Error {}
@@ -51,9 +54,21 @@ export interface CanalCalibrado {
   escala_cien: number | null;
   actualizado_en: string;
 }
-// Resultado de POST /dispositivos/{id}/canales: el canal (el nuevo, o el que ya tenía esa magnitud) y si se agregó ahora.
-export interface CanalAgregado { agregada: boolean; dispositivo_id: string; canal: CanalCreado }
-interface CanalBloqueado { id: string; dispositivo_id: string; magnitud: string; unidad: string; etiqueta: string | null; escala_cero: number | null; escala_cien: number | null; actualizado_en: string }
+// Resultado de POST /dispositivos/{id}/canales: el canal (el nuevo, o el que ya tenía esa magnitud), si se agregó ahora y, si se pidió
+// `rellenar`, lo que el relleno hizo (null si no se pidió).
+// `reofrecida` (docs/10 §8.4 punto 73 i): la magnitud estaba RETIRADA y esta llamada reactivó la misma fila (con `agregada: true`: ahora está en uso);
+// falso en un canal nuevo y en uno que ya estaba en uso.
+export interface CanalAgregado { agregada: boolean; reofrecida: boolean; dispositivo_id: string; canal: CanalCreado; relleno: ResultadoRelleno | null }
+// Resultado de PATCH /canales/{id} con `retirado` y de DELETE /canales/{id} (docs/10 §8.4 punto 73; docs/19 §4 AB). `cambio`: false si el canal ya
+// estaba en el estado pedido (sin UPDATE ni evento). `lecturas` solo al retirar: cuántas conserva; `condiciones_cerradas`: las de umbral que cerró.
+export interface CanalRetirado {
+  id: string; dispositivo_id: string; magnitud: string; unidad: string; etiqueta: string | null; escala_cero: number | null; escala_cien: number | null;
+  retirado_en: string | null; actualizado_en: string; cambio: boolean; lecturas: number | null; condiciones_cerradas: number;
+}
+export interface CanalBorrado { id: string; dispositivo_id: string; magnitud: string; borrado: true }
+// Lo que pide `rellenar` (validarCanalNuevo): `hasta` = «solo tramas anteriores a esta hora» (rellenar_hasta).
+export interface PedidoRelleno { hasta?: Date }
+interface CanalBloqueado { id: string; dispositivo_id: string; magnitud: string; unidad: string; etiqueta: string | null; escala_cero: number | null; escala_cien: number | null; actualizado_en: string; retirado: boolean }
 // Lo que el dispositivo necesita para conectarse, según su vía (docs/10 §3). La credencial aparece aquí UNA vez.
 export interface ConexionMqtt {
   via: 'mqtt';
@@ -172,7 +187,7 @@ interface FilaBloqueada {
   pasarela_id: string | null;
   sitio_codigo: string;
 }
-type Operacion = 'alta' | 'baja' | 'rotación' | 'calibración' | 'magnitud nueva';
+type Operacion = 'alta' | 'baja' | 'rotación' | 'calibración' | 'magnitud nueva' | 'retiro de magnitud' | 'borrado de magnitud';
 
 // Operaciones de escritura simultáneas admitidas por proceso (alta, baja o rotación): cada una retiene una conexión del pool
 // (de 5, compartido con la recepción de tramas) mientras espera al broker (hasta 5 s). Más que esto, 429: el pool no se agota
@@ -194,6 +209,7 @@ export class AltaService {
     @Inject(POOL) private readonly pool: Pool,
     private readonly dynsec: DynsecService,
     private readonly eventos: EventosService,
+    @Optional() private readonly recepcion?: RecepcionService, // el relleno de una magnitud desde las tramas retenidas (docs/10 §8.4 punto 73 (vi))
   ) {}
 
   // Operaciones de aprovisionamiento en curso (las ve GET /salud, docs/10 §8.4 punto 43).
@@ -343,12 +359,14 @@ export class AltaService {
       await this.abrir(c);
       const a = await c.query<CanalBloqueado>(
         `SELECT c.id, c.dispositivo_id, c.magnitud_codigo AS magnitud, m.unidad_canonica AS unidad, c.etiqueta, c.escala_cero, c.escala_cien,
-                ${isoUs('c.actualizado_en')} AS actualizado_en
+                (c.retirado_en IS NOT NULL) AS retirado, ${isoUs('c.actualizado_en')} AS actualizado_en
            FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.id = $1 FOR NO KEY UPDATE OF c FOR SHARE OF m`,
         [id],
       );
       const antes = a.rows[0];
       if (antes === undefined) throw new NotFoundException('canal no encontrado');
+      // Un canal retirado no se calibra (docs/10 §8.4 punto 73): se vuelve a ofrecer primero. Antes del «nada que cambiar»: tampoco un reintento idéntico.
+      if (antes.retirado) throw canalRetiradoError(antes.magnitud);
       if (antes.escala_cero === cal.escala_cero && antes.escala_cien === cal.escala_cien) {
         // Nada que cambiar: sin UPDATE ni evento, y actualizado_en sigue siendo el vigente (revisión del 22/10: un reintento idéntico
         // no debe mover la marca ni llenar el rastro).
@@ -391,8 +409,29 @@ export class AltaService {
   // magnitud del catálogo, con su evento `canal_alta` y quién, en una transacción; los canales existentes no se tocan. Idempotente: si ya la
   // tiene, responde el canal que hay y `agregada: false`, sin evento. La fila del dispositivo se bloquea (FOR NO KEY UPDATE, como la baja):
   // dos peticiones a la vez se ordenan y el tope de MAX_CANALES no se cruza; una trama que entra a la vez no espera (las inserciones hijas
-  // toman FOR KEY SHARE). Lo que llegó antes no se rellena: el canal empieza con la próxima trama.
-  async agregarCanal(id: string, magnitud: string, usuarioId: string | null = null): Promise<CanalAgregado> {
+  // toman FOR KEY SHARE). Con `rellenar` (docs/10 §8.4 punto 73 (vi); docs/19 §4 AB, punto 4), DESPUÉS de confirmar y soltar ese bloqueo, se
+  // rellena la magnitud desde las tramas retenidas, tanto si el canal es nuevo como si ya existía: el relleno es largo (tandas de hasta
+  // TOPE_RELLENO_MS) y sostener el bloqueo frenaría las bajas y rotaciones del equipo; no hace falta, porque con el canal ya confirmado la
+  // recepción guarda lo nuevo y el relleno solo mira lo retenido. Sin `rellenar`, el canal empieza con la próxima trama.
+  async agregarCanal(id: string, magnitud: string, usuarioId: string | null = null, relleno?: PedidoRelleno): Promise<CanalAgregado> {
+    const base = await this.agregarCanalSinRelleno(id, magnitud, usuarioId);
+    if (relleno === undefined) return { ...base, relleno: null };
+    if (this.recepcion === undefined) throw new ServiceUnavailableException('el relleno no está disponible');
+    const r = await this.recepcion.rellenar(id, magnitud, relleno.hasta);
+    // El evento solo si se insertó algo (una repetición que no agrega nada no llena el rastro). Va aparte de las inserciones, que ya están
+    // confirmadas por tandas: si el proceso se cortara entre una cosa y la otra, quedan los datos y falta la línea de «Actividad».
+    if (r.rellenadas > 0) {
+      await registrarEvento(this.pool, {
+        dispositivoId: id, tipo: 'canal_rellenado', usuarioId, detalle: {
+          canal_id: base.canal.id, magnitud, revisadas: r.revisadas, rellenadas: r.rellenadas, desde: r.desde, hasta: r.hasta, origen: 'api',
+        },
+      });
+      this.log.log(`canal: ${base.dispositivo_id} ${magnitud} rellenado con ${r.rellenadas} lectura(s) de ${r.revisadas} trama(s) retenida(s)`);
+    }
+    return { ...base, relleno: r };
+  }
+
+  private async agregarCanalSinRelleno(id: string, magnitud: string, usuarioId: string | null): Promise<Omit<CanalAgregado, 'relleno'>> {
     const c = await this.pool.connect();
     c.on('error', errorDeCliente);
     try {
@@ -401,13 +440,25 @@ export class AltaService {
       if (d.estado === 'baja') throw new ConflictException('está dado de baja: no se le agregan magnitudes');
       const m = await c.query<{ unidad: string }>('SELECT unidad_canonica AS unidad FROM magnitud WHERE codigo = $1 FOR SHARE', [magnitud]);
       if (m.rows.length === 0) throw new BadRequestException({ statusCode: 400, error: 'Bad Request', message: [`magnitud: «${magnitud}» no está en el catálogo`], errores: [{ campo: 'magnitud', motivo: 'no está en el catálogo (GET /magnitudes)' }] });
-      const existentes = await this.canalesDe(c, id);
-      const ya = existentes.find((k) => k.magnitud === magnitud);
-      if (ya !== undefined) {
+      // Todos los canales del equipo, también los retirados: la unicidad (dispositivo, magnitud) obliga a reactivar la misma fila, nunca a insertar otra.
+      const todos = await this.canalesDe(c, id, true);
+      const ya = todos.find((k) => k.magnitud === magnitud);
+      // El máximo cuenta solo los canales EN USO (docs/10 §8.4 punto 73; docs/19 §4 AB, punto 1).
+      const enUso = todos.filter((k) => !k.retirado).length;
+      if (ya !== undefined && !ya.retirado) {
         await c.query('COMMIT');
-        return { agregada: false, dispositivo_id: id, canal: ya };
+        return { agregada: false, reofrecida: false, dispositivo_id: id, canal: soloCanal(ya) };
       }
-      if (existentes.length >= MAX_CANALES) throw new ConflictException(`ya tiene ${MAX_CANALES} canales, el máximo por dispositivo`);
+      if (enUso >= MAX_CANALES) throw new ConflictException(`ya tiene ${MAX_CANALES} canales, el máximo por dispositivo`);
+      if (ya !== undefined) {
+        // La magnitud estaba retirada: volver a ofrecerla. Se bloquea la fila del canal (como PATCH /canales/{id}): un retiro o una baja a la vez.
+        await c.query('SELECT 1 FROM canal WHERE id = $1 FOR NO KEY UPDATE', [ya.id]);
+        await c.query('UPDATE canal SET retirado_en = NULL WHERE id = $1', [ya.id]);
+        await registrarEvento(c, { dispositivoId: id, tipo: 'canal_reofrecido', usuarioId, detalle: { canal_id: ya.id, magnitud, origen: 'api' } });
+        await c.query('COMMIT');
+        this.log.log(`canal: ${d.id_fisico} + ${magnitud} (vuelto a ofrecer)`);
+        return { agregada: true, reofrecida: true, dispositivo_id: id, canal: soloCanal(ya) };
+      }
       const r = await c.query<{ id: string }>(
         'INSERT INTO canal (dispositivo_id, magnitud_codigo) VALUES ($1, $2) ON CONFLICT (dispositivo_id, magnitud_codigo) DO NOTHING RETURNING id', [id, magnitud]);
       const canalId = r.rows[0]?.id;
@@ -415,10 +466,138 @@ export class AltaService {
       await registrarEvento(c, { dispositivoId: id, tipo: 'canal_alta', usuarioId, detalle: { canal_id: canalId, magnitud, origen: 'api' } });
       await c.query('COMMIT');
       this.log.log(`canal: ${d.id_fisico} + ${magnitud}`);
-      return { agregada: true, dispositivo_id: id, canal: { id: canalId, magnitud, unidad: m.rows[0].unidad, etiqueta: null, escala_cero: null, escala_cien: null } };
+      return { agregada: true, reofrecida: false, dispositivo_id: id, canal: { id: canalId, magnitud, unidad: m.rows[0].unidad, etiqueta: null, escala_cero: null, escala_cien: null } };
     } catch (e) {
       await c.query('ROLLBACK').catch(() => undefined);
       throw this.traducir(e, id, 'magnitud nueva');
+    } finally {
+      c.off('error', errorDeCliente);
+      c.release();
+    }
+  }
+
+  // Retirar o volver a ofrecer un canal (PATCH /canales/{id} con `retirado`; docs/10 §8.4 punto 73 i a iv; docs/19 §4 AB, puntos 1 y 2). Retirar es
+  // una fecha en el canal, no un borrado: `retirado_en = now()` (volver a ofrecer: NULL), sobre la MISMA fila, con su historia y sus reglas. Al
+  // retirar se cierran las condiciones de umbral ABIERTAS de sus reglas (ya no llegará la lectura que las cerraría), cada una con su evento
+  // `condicion_cerrada` y el motivo «canal retirado», y se borra la marca de `fuera_de_banda_desde` (la cuenta del retardo empieza de cero al
+  // volver); el aviso al canal en vivo sale después del COMMIT, como en cualquier cierre. Idempotente: pedir el estado en que ya está responde
+  // `cambio: false`, sin UPDATE ni evento. `actualizado_en` es OPCIONAL: con él, el bloqueo optimista de la ficha (409 si el canal cambió); sin él,
+  // el último en llegar gana, porque la acción es su propia inversa y no pierde datos. Orden de bloqueos: primero la fila del dispositivo (como
+  // agregar y dar de baja: se ordenan, y una baja no se cruza con esto), después la del canal (FOR NO KEY UPDATE: las lecturas que se guardan en este
+  // momento no esperan, pero una condición que se abre sí: alertas.abrir toma FOR SHARE sobre la fila y revisa `retirado_en`).
+  async cambiarRetiro(id: string, retirar: boolean, actualizadoEn: string | undefined, usuarioId: string | null = null): Promise<CanalRetirado> {
+    const c = await this.pool.connect();
+    c.on('error', errorDeCliente);
+    let cerradas: { id: string }[] = [];
+    let dispositivoId = '';
+    try {
+      await this.abrir(c);
+      const previo = await c.query<{ dispositivo_id: string }>('SELECT dispositivo_id FROM canal WHERE id = $1', [id]);
+      if (previo.rows[0] === undefined) throw new NotFoundException('canal no encontrado');
+      dispositivoId = previo.rows[0].dispositivo_id;
+      const d = await this.bloquear(c, dispositivoId);
+      const a = await c.query<CanalBloqueado & { retirado_en: string | null }>(
+        `SELECT c.id, c.dispositivo_id, c.magnitud_codigo AS magnitud, m.unidad_canonica AS unidad, c.etiqueta, c.escala_cero, c.escala_cien,
+                (c.retirado_en IS NOT NULL) AS retirado, ${isoUs('c.retirado_en')} AS retirado_en, ${isoUs('c.actualizado_en')} AS actualizado_en
+           FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.id = $1 FOR NO KEY UPDATE OF c FOR SHARE OF m`,
+        [id],
+      );
+      const antes = a.rows[0];
+      if (antes === undefined) throw new NotFoundException('canal no encontrado'); // se borró entre las dos lecturas
+      const forma = (x: CanalBloqueado & { retirado_en: string | null }, extra: Pick<CanalRetirado, 'cambio' | 'lecturas' | 'condiciones_cerradas'>): CanalRetirado => ({
+        id: x.id, dispositivo_id: x.dispositivo_id, magnitud: x.magnitud, unidad: x.unidad, etiqueta: x.etiqueta, escala_cero: x.escala_cero, escala_cien: x.escala_cien,
+        retirado_en: x.retirado_en, actualizado_en: x.actualizado_en, ...extra,
+      });
+      if (d.estado === 'baja') throw new ConflictException('está dado de baja: no se retiran ni se vuelven a ofrecer sus magnitudes');
+      if (antes.retirado === retirar) {
+        await c.query('COMMIT');
+        return forma(antes, { cambio: false, lecturas: null, condiciones_cerradas: 0 });
+      }
+      if (actualizadoEn !== undefined && actualizadoEn !== antes.actualizado_en) {
+        // Con el valor de la ficha tal cual (microsegundos): se compara en la base, no en JavaScript.
+        const igual = await c.query<{ igual: boolean }>('SELECT $1::timestamptz = $2::timestamptz AS igual', [actualizadoEn, antes.actualizado_en]);
+        if (igual.rows[0]?.igual !== true) {
+          throw new ConflictException({
+            statusCode: 409, error: 'Conflict', actualizado_en: antes.actualizado_en,
+            message: `alguien lo cambió a las ${antes.actualizado_en.slice(11, 16)} UTC (${antes.actualizado_en}); recarga`,
+          });
+        }
+      }
+      let lecturas: number | null = null;
+      if (retirar) {
+        // Acotado (TOPE_CONTEO_LECTURAS): esta transacción tiene filas bloqueadas y un plazo; no recorre años de historia para dar una cifra.
+        const n = await c.query<{ n: number }>('SELECT count(*)::int AS n FROM (SELECT 1 FROM medicion WHERE canal_id = $1 LIMIT $2) x', [id, TOPE_CONTEO_LECTURAS + 1]);
+        lecturas = n.rows[0]?.n ?? 0;
+        const cc = await c.query<{ id: string }>(
+          `UPDATE condicion SET cerrada_en = now()
+            WHERE tipo = 'umbral' AND cerrada_en IS NULL AND regla_id IN (SELECT r.id FROM regla_umbral r WHERE r.canal_id = $1) RETURNING id`, [id]);
+        cerradas = cc.rows;
+        await c.query('UPDATE regla_umbral SET fuera_de_banda_desde = NULL WHERE canal_id = $1 AND fuera_de_banda_desde IS NOT NULL', [id]);
+        await c.query('UPDATE canal SET retirado_en = now() WHERE id = $1', [id]);
+        await registrarEventos(c, cerradas.map((k) => ({
+          dispositivoId, tipo: 'condicion_cerrada', usuarioId, detalle: { tipo: 'umbral', condicion_id: k.id, motivo: 'canal retirado', canal_id: id },
+        })));
+        await registrarEvento(c, {
+          dispositivoId, tipo: 'canal_retirado', usuarioId,
+          detalle: { canal_id: id, magnitud: antes.magnitud, lecturas, condiciones_cerradas: cerradas.length, origen: 'api' },
+        });
+      } else {
+        // Volver a ofrecer cuenta para el máximo de canales del equipo, como agregar (docs/19 §4 AB, punto 1).
+        const n = await c.query<{ n: number }>('SELECT count(*)::int AS n FROM canal WHERE dispositivo_id = $1 AND retirado_en IS NULL', [dispositivoId]);
+        if ((n.rows[0]?.n ?? 0) >= MAX_CANALES) throw new ConflictException(`ya tiene ${MAX_CANALES} canales, el máximo por dispositivo`);
+        await c.query('UPDATE canal SET retirado_en = NULL WHERE id = $1', [id]);
+        await registrarEvento(c, { dispositivoId, tipo: 'canal_reofrecido', usuarioId, detalle: { canal_id: id, magnitud: antes.magnitud, origen: 'api' } });
+      }
+      const despues = await c.query<{ retirado_en: string | null; actualizado_en: string }>(
+        `SELECT ${isoUs('retirado_en')} AS retirado_en, ${isoUs('actualizado_en')} AS actualizado_en FROM canal WHERE id = $1`, [id]);
+      await c.query('COMMIT');
+      this.log.log(`canal: ${d.id_fisico} ${antes.magnitud} ${retirar ? `retirado (${(lecturas ?? 0) > TOPE_CONTEO_LECTURAS ? `más de ${TOPE_CONTEO_LECTURAS}` : lecturas} lectura(s) conservada(s), ${cerradas.length} condición(es) cerrada(s))` : 'vuelto a ofrecer'}`);
+      cerradas.forEach(() => this.eventos.publicar({ tipo: 'condicion', dispositivo_id: dispositivoId, condicion: 'umbral', estado: 'cerrada' }));
+      return forma({ ...antes, ...despues.rows[0] }, { cambio: true, lecturas, condiciones_cerradas: cerradas.length });
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw this.traducir(e, id, 'retiro de magnitud');
+    } finally {
+      c.off('error', errorDeCliente);
+      c.release();
+    }
+  }
+
+  // DELETE /canales/{id} (docs/10 §8.4 punto 73 v; docs/19 §4 AB, punto 3): borra un canal SIN lecturas, y solo por fn_borrar_canal_vacio (la aplicación no
+  // tiene DELETE sobre `canal`; migración 31). Con lecturas, 409 `canal_con_lecturas`: el panel ofrece retirarlo. Mismo orden de bloqueos que retirar
+  // (dispositivo, luego canal): la función vuelve a tomar la fila del canal con FOR UPDATE, que espera a una lectura que se esté guardando. Deja el
+  // evento `canal_borrado` con la magnitud en el detalle (la fila ya no existe) y quién.
+  async borrarCanal(id: string, usuarioId: string | null = null): Promise<CanalBorrado> {
+    const c = await this.pool.connect();
+    c.on('error', errorDeCliente);
+    try {
+      await this.abrir(c);
+      const previo = await c.query<{ dispositivo_id: string }>('SELECT dispositivo_id FROM canal WHERE id = $1', [id]);
+      if (previo.rows[0] === undefined) throw new NotFoundException('canal no encontrado');
+      const dispositivoId = previo.rows[0].dispositivo_id;
+      const d = await this.bloquear(c, dispositivoId);
+      const a = await c.query<{ magnitud: string }>('SELECT magnitud_codigo AS magnitud FROM canal WHERE id = $1 FOR UPDATE', [id]);
+      if (a.rows[0] === undefined) throw new NotFoundException('canal no encontrado');
+      if (d.estado === 'baja') throw new ConflictException('está dado de baja: no se le borran magnitudes');
+      const f = await c.query<{ borrado: boolean }>('SELECT fn_borrar_canal_vacio($1::uuid) AS borrado', [id]);
+      if (f.rows[0]?.borrado !== true) {
+        throw new ConflictException({
+          statusCode: 409, error: 'Conflict', codigo: 'canal_con_lecturas',
+          message: `el canal de «${a.rows[0].magnitud}» tiene lecturas guardadas y no se borra: retíralo (deja de guardarse y de mostrarse, y se conserva lo guardado)`,
+        });
+      }
+      await registrarEvento(c, { dispositivoId, tipo: 'canal_borrado', usuarioId, detalle: { canal_id: id, magnitud: a.rows[0].magnitud, origen: 'api' } });
+      await c.query('COMMIT');
+      this.log.log(`canal: ${d.id_fisico} ${a.rows[0].magnitud} borrado (sin lecturas)`);
+      return { id, dispositivo_id: dispositivoId, magnitud: a.rows[0].magnitud, borrado: true };
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      // La segunda guarda: si la función dejara pasar un canal con mediciones, la clave foránea de `medicion` lo rechaza (23503): es el mismo «tiene
+      // lecturas», no un «zona o pasarela no existe».
+      if ((e as { code?: string }).code === '23503' && (e as { constraint?: string }).constraint === 'fk_medicion_canal') {
+        throw new ConflictException({ statusCode: 409, error: 'Conflict', codigo: 'canal_con_lecturas', message: 'el canal tiene lecturas guardadas y no se borra: retíralo (deja de guardarse y de mostrarse, y se conserva lo guardado)' });
+      }
+      throw this.traducir(e, id, 'borrado de magnitud');
     } finally {
       c.off('error', errorDeCliente);
       c.release();
@@ -820,11 +999,15 @@ export class AltaService {
     return r.rows[0];
   }
 
-  private async canalesDe(c: PoolClient, id: string): Promise<CanalCreado[]> {
-    const r = await c.query<CanalCreado>(
-      `SELECT c.id, c.magnitud_codigo AS magnitud, m.unidad_canonica AS unidad, c.etiqueta, c.escala_cero, c.escala_cien
-         FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = $1 ORDER BY c.magnitud_codigo`,
-      [id],
+  // Los canales del equipo. Por omisión solo los EN USO (los que cuentan para el ejemplo de conexión y el máximo); `conRetirados` agrega los retirados,
+  // con su marca, para que agregar una magnitud reactive la fila que ya existe (docs/10 §8.4 punto 73).
+  private async canalesDe(c: PoolClient, id: string, conRetirados?: false): Promise<CanalCreado[]>;
+  private async canalesDe(c: PoolClient, id: string, conRetirados: true): Promise<(CanalCreado & { retirado: boolean })[]>;
+  private async canalesDe(c: PoolClient, id: string, conRetirados = false): Promise<(CanalCreado & { retirado: boolean })[]> {
+    const r = await c.query<CanalCreado & { retirado: boolean }>(
+      `SELECT c.id, c.magnitud_codigo AS magnitud, m.unidad_canonica AS unidad, c.etiqueta, c.escala_cero, c.escala_cien, (c.retirado_en IS NOT NULL) AS retirado
+         FROM canal c JOIN magnitud m ON m.codigo = c.magnitud_codigo WHERE c.dispositivo_id = $1 AND ($2::boolean OR c.retirado_en IS NULL) ORDER BY c.magnitud_codigo`,
+      [id, conRetirados],
     );
     return r.rows;
   }
@@ -941,4 +1124,9 @@ export class AltaService {
         return new InternalServerErrorException(`no se pudo completar la ${op}; nada cambió en la base${remedio}`);
     }
   }
+}
+
+// El canal sin la marca interna de retirado (la forma de CanalCreado).
+function soloCanal(k: CanalCreado & { retirado: boolean }): CanalCreado {
+  return { id: k.id, magnitud: k.magnitud, unidad: k.unidad, etiqueta: k.etiqueta, escala_cero: k.escala_cero, escala_cien: k.escala_cien };
 }

@@ -74,6 +74,8 @@ beforeEach(() => {
     if (ruta === '/terminos' || ruta === '/privacidad' || ruta === '/acerca') return new Response(JSON.stringify({ version: 1, fecha: '2026-11-11', texto: 't' }));
     if (ruta === `/dispositivos/${ID}`) return new Response(JSON.stringify(ficha));
     if (ruta.startsWith('/condiciones?') || ruta.startsWith('/cuarentena?')) return new Response('[]');
+    // La cuadrícula de la ficha (docs/19 §4 AE): todos los canales en un pedido.
+    if (ruta.startsWith(`/dispositivos/${ID}/historico?`)) return new Response(JSON.stringify({ tiempos: [1760270400], canales: ficha.canales.map((c) => ({ id: c.id, magnitud: c.magnitud, magnitud_nombre: c.magnitud_nombre, unidad: c.unidad, valores: [20], minimos: [19], maximos: [21] })) }));
     const h = /^\/canales\/([^/]+)\/historico/.exec(ruta);
     if (h) return new Response(JSON.stringify(historico(h[1]!)));
     return new Response('', { status: 404 });
@@ -134,10 +136,10 @@ describe('P3: canal y rango en la URL', () => {
     await graficoListo();
   });
 
-  it('un rango desconocido y un canal que no es UUID se ignoran: primer canal y 24 h, y la URL queda corregida', async () => {
+  it('un rango desconocido y un canal que no es UUID se ignoran: primer canal y 24 h, y la URL queda corregida (sin `canal`: abre la cuadrícula, docs/19 §4 AE)', async () => {
     history.replaceState(null, '', `#/dispositivos/${ID}?canal=c-temp&rango=2y`);
     render(App);
-    await waitFor(() => expect(window.location.hash).toBe(`#/dispositivos/${ID}?canal=${TEMP}&rango=24h`));
+    await waitFor(() => expect(window.location.hash).toBe(`#/dispositivos/${ID}?rango=24h`));
     expect(pulsado('24 horas')).toBe('true');
     expect(historicos()).toHaveLength(1);
     expect(historicos()[0]).toContain(`/canales/${TEMP}/historico`);
