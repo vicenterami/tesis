@@ -275,7 +275,7 @@ export function textoDeFalla(f: FallaCarga): string {
     case 'tls':
       return 'El equipo no reconoce el certificado del servidor: grábale la imagen de esta instalación.';
     case 'credencial':
-      return 'El broker rechazó la credencial: rótala desde la ficha del equipo y vuelve a cargarla.';
+      return 'El broker rechazó la credencial: rótala en «Configurar» del equipo (sección «Credencial y baja») y vuelve a cargarla.';
     case 'broker':
       return 'El servidor no respondió como broker: revisa la dirección y el puerto.';
     case 'sin_conexion':

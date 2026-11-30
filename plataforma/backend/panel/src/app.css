@@ -501,9 +501,9 @@ fieldset.regla > .acciones, fieldset.regla > .ayuda-campo { grid-column: 1 / -1;
 .lista-sin-guardar li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-1) var(--e-3); min-width: 0; overflow-wrap: anywhere; }
 .lista-sin-guardar code { overflow-wrap: anywhere; }
 /* Retirar y borrar un canal (docs/19 §4 AB): la confirmación se abre en la misma fila, con sus consecuencias escritas; recibe el foco al abrirse. */
-.lista-sin-guardar .confirmar-canal { flex: 1 1 100%; min-width: 0; display: grid; gap: var(--e-2); padding: var(--e-2) var(--e-3); background: var(--superficie-tenue); border: 1px solid var(--error-borde); border-radius: var(--radio); }
-.lista-sin-guardar .confirmar-canal:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
-.lista-sin-guardar .confirmar-canal p { margin: 0; overflow-wrap: anywhere; }
+.lista-sin-guardar .confirmar-canal, .credencial-baja .confirmar-canal { flex: 1 1 100%; min-width: 0; display: grid; gap: var(--e-2); padding: var(--e-2) var(--e-3); background: var(--superficie-tenue); border: 1px solid var(--error-borde); border-radius: var(--radio); }
+.lista-sin-guardar .confirmar-canal:focus-visible, .credencial-baja .confirmar-canal:focus-visible, .credencial-baja [data-credencial-nueva]:focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+.lista-sin-guardar .confirmar-canal p, .credencial-baja .confirmar-canal p { margin: 0; overflow-wrap: anywhere; }
 .lista-sin-guardar li.retirada .nombre-canal { color: var(--texto-secundario); }
 /* «Red → Calidad del enlace» (docs/19 §4 AA): una línea por equipo; el nombre es el enlace a su ficha, con el área táctil mínima. */
 .lista-enlace { list-style: none; margin: var(--e-2) 0 var(--e-4); padding: 0; }

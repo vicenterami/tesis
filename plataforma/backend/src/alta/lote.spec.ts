@@ -106,10 +106,10 @@ describe('validarLote: el plan por fila', () => {
     expect(r.informe[2]).toMatchObject({ resultado: 'rechazada', avisos: [] });
     expect(t.con_aviso).toBe(r.informe.filter((f) => f.resultado === 'valida' && f.avisos.length > 0).length);
   });
-  it('un id_fisico que ya existe (aunque esté de baja) es «existe» con su id: reactivarlo es de su ficha, no se duplica', () => {
+  it('un id_fisico que ya existe (aunque esté de baja) es «existe» con su id: no se duplica y el motivo dice qué se puede hacer', () => {
     const r = validarLote([fila({ id_fisico: 'nodo-viejo' })], cat);
     expect(r.informe[0]).toMatchObject({ resultado: 'existe', id: '00000000-0000-4000-8000-0000000000d1' });
-    expect(r.informe[0]?.motivo).toMatch(/reactivarlo desde su ficha/);
+    expect(r.informe[0]?.motivo).toMatch(/la baja no se deshace desde el panel|se reactiva en «Configurar»/);
     expect(totales(r.informe).existentes).toBe(1);
   });
   it('lorawan: la pasarela por su id_fisico, del mismo sitio; el nodo hereda su formato; la columna decodificador se admite', () => {

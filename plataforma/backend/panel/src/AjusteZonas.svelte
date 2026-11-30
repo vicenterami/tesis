@@ -83,7 +83,7 @@
           aria-label="Renombrar {z.nombre}" data-renombrar-zona />
         {#if activa}
           <Boton etiqueta="Retirar" variante="discreto" onclick={() => cambiarActivo(z.id, z.nombre, false)} aria-label="Retirar {z.nombre}"
-            motivoDesactivado={n > 0 ? `Tiene ${textoDispositivos(n)}: muévelos de zona o dalos de baja antes de retirarla.` : null} data-retirar-zona />
+            motivoDesactivado={n > 0 ? `Tiene ${textoDispositivos(n)}: muévelos de zona o dalos de baja (desde «Configurar» de cada uno, sección «Credencial y baja») antes de retirarla.` : null} data-retirar-zona />
         {:else}
           <Boton etiqueta="Volver a ofrecer" variante="discreto" onclick={() => cambiarActivo(z.id, z.nombre, true)} aria-label="Volver a ofrecer {z.nombre}" data-reactivar-zona />
         {/if}

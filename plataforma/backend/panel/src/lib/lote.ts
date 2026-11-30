@@ -472,7 +472,7 @@ export const ACCION_DE: Readonly<Record<CasoError, AccionLote>> = {
   plan_cambio: 'revisar', choque_sin_cambio: 'otro_archivo', demasiadas_peticiones: 'reintentar', sin_respuesta: 'inventario', sin_conexion: 'reintentar', nada_creado: 'reintentar',
   lote_incierto: 'inventario', llave_reutilizada: 'revisar', otro: 'reintentar',
 };
-export const AVISO_SIN_RESPUESTA = 'No llegó la respuesta de la creación y no se sabe si se crearon. Revisa el inventario: las filas que al validar de nuevo salgan «ya existe» se crearon, y sus credenciales no se pueden recuperar: rota la credencial de cada una desde su ficha.';
+export const AVISO_SIN_RESPUESTA = 'No llegó la respuesta de la creación y no se sabe si se crearon. Revisa el inventario: las filas que al validar de nuevo salgan «ya existe» se crearon, y sus credenciales no se pueden recuperar: rota la credencial de cada una en «Configurar» del dispositivo (sección «Credencial y baja»).';
 // Los mensajes fijos de cada caso que no lleva datos propios (los que dependen de la respuesta se arman en explicarError).
 export const TEXTO_DE: Readonly<Record<CasoError, string>> = {
   archivo_vacio: 'El archivo está vacío.',
@@ -499,7 +499,7 @@ export const TEXTO_DE: Readonly<Record<CasoError, string>> = {
   sin_respuesta: AVISO_SIN_RESPUESTA,
   sin_conexion: 'No hubo respuesta del servidor. Validar no crea nada: reintenta cuando vuelva la conexión.',
   nada_creado: 'No se creó ninguno: el servidor no logró hablar con el broker o con la base de datos. Reintenta en un momento.',
-  lote_incierto: 'El servidor no pudo confirmar si se crearon. Revisa el inventario: los que aparezcan quedaron creados y necesitan rotar su credencial desde su ficha; si no aparecen, avisa al administrador del servidor.',
+  lote_incierto: 'El servidor no pudo confirmar si se crearon. Revisa el inventario: los que aparezcan quedaron creados y necesitan rotar su credencial en «Configurar» del dispositivo (sección «Credencial y baja»); si no aparecen, avisa al administrador del servidor.',
   llave_reutilizada: 'Esta creación se cruzó con una anterior de otro contenido y no se creó nada con ella. Vuelve a revisar y crea de nuevo.',
   otro: 'No se pudo completar. Reintenta en un momento.',
 };

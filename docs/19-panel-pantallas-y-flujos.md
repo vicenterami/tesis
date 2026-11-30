@@ -73,7 +73,7 @@ tabla de casos**, un archivo del panel que leen las tres (`panel/src/lib/estado-
 | P3b | **Comparar dispositivos** (`#/comparar`; incremento 2) | La misma magnitud de 2 a 6 dispositivos en un gráfico de historia (promedios por cubo; misma ventana y resolución que P3) y, debajo, la tabla en tiempo real con la última lectura, hace cuánto y el estado de cada uno; selector de magnitud; entradas desde las casillas de P2 y el enlace de P3 | Abrir la ficha de cada dispositivo; volver al inventario con las casillas marcadas | `GET /dispositivos/{id}` por dispositivo, `GET /canales/{id}/historico`, `GET /condiciones?abiertas`, `GET /eventos` | — | — |
 | P4 | **Condiciones** | Lista con tipo, dispositivo, magnitud y umbral, abierta en, duración; filtro abiertas / todas; al cerrarse, el resumen del episodio, y el reconocimiento con su clasificación (`docs/10 §8.4` punto 49) | Abrir la ficha del dispositivo | `GET /condiciones?abiertas&limite` | HU-05, RF-24 | Etapa 4 (lista sobre lo que la API ya devuelve) |
 | P5 | **Cuarentena** | Últimas tramas rechazadas: cuándo, por qué (`no_registrado`, `dado_de_baja`, `malformada`, `invalida`), detalle, dispositivo si se conoce, la trama cruda plegada | Copiar la trama; ir al alta si el motivo es `no_registrado` | `GET /cuarentena?limite` | RF-11 a RF-13 | Etapa 4 (lista sobre lo que la API ya devuelve) |
-| P6 | **Configurar dispositivo y canales** | Nombre, estado (activo / mantenimiento), intervalo esperado, zona; por canal, etiqueta, umbral alto, umbral bajo, histéresis y retardo de activación | Guardar con bloqueo optimista; validación en vivo (bajo < alto, histéresis dentro de la banda, rango de la magnitud) | `PATCH /dispositivos/{id}`, `PUT /canales/{id}/reglas` (Etapa 4), fijadas el 11/11/2026 (§4 tablero v2, E) | HU-06, HU-13, RF-14, punto 28 | Etapa 4, iteración 1 (exige sesión) |
+| P6 | **Configurar dispositivo y canales** | Nombre, estado (activo / mantenimiento), intervalo esperado, zona; por canal, etiqueta, umbral alto, umbral bajo, histéresis y retardo de activación | Guardar con bloqueo optimista; validación en vivo (bajo < alto, histéresis dentro de la banda, rango de la magnitud); sección «Credencial y baja»: rotar la credencial y dar de baja, con confirmación (30/11/2026, §4 AB, punto 7) | `PATCH /dispositivos/{id}`, `PUT /canales/{id}/reglas` (Etapa 4), fijadas el 11/11/2026 (§4 tablero v2, E); `POST /dispositivos/{id}/credencial`, `DELETE /dispositivos/{id}` | HU-06, HU-13, RF-14, punto 28 | Etapa 4, iteración 1 (exige sesión) |
 | P7 | **Alta de dispositivo** (asistente) | Paso 1 identidad y zona; paso 2 vía y formato (y pasarela si LoRaWAN); paso 3 canales y magnitudes; paso 4 credencial según la vía, mostrada una sola vez; paso 5 «esperando la primera trama» en vivo | Crear; copiar la credencial y el tópico; subir un CSV, validarlo y crear las filas válidas (el alta masiva: §4, bloques N y, desde el 19/11/2026, S); dar de alta un emisor detectado; «+ Nueva zona…» en el selector de zona (con `ajustes`) y, en el alta masiva, la casilla para crear las zonas que no existan (bloque U2); desde el 25/11/2026, «Cargar en el equipo» por USB y la ficha de conexión con «Copiar» por campo (bloque Z) | `POST /dispositivos` (API hecha el 12/10, HU-11, `docs/16 §20`); `POST /dispositivos/lote?modo=validar\|crear` y `GET /cuarentena/detectados` (Etapa 4), fijadas el 11/11/2026 (§4 tablero v2, F) | RF-50, HU-11, HU-22, punto 25 | API: Etapa 3; pantalla, lote y detectados: Etapa 4, iteración 1 |
 | P8 | **Exportar** (el sitio, diseñada el 19/11/2026, §4 bloque R) | Dispositivo (hoy) o sitio (Etapa 4), rango, formato (CSV, XLSX, JSON); tamaño estimado antes de descargar | Descargar | Hecho el 12/10 por dispositivo: `GET /dispositivos/{id}/exportar?formato=csv\|json&desde&hasta` (flujo por tandas; CSV estándar con coma y punto decimal para R, Python y QGIS). Por sitio (bloque R): `GET /sitios/{id}/exportar?formato=csv\|xlsx\|json` con mediciones, tramas y eventos, y `GET /sitios/{id}/exportar/estimacion` | RF-34, HU-08 (adelantada a la Etapa 3 el 12/10) | API: Etapa 3; pantalla, XLSX y por sitio: Etapa 4 |
 | P9 | **Vista pública por enlace** (diseñada el 16/11/2026, §4 bloque O; ✅ base, backend, proxy y las dos pantallas, 17/11/2026, `docs/16 §79` y §80) | Para quien visita sin cuenta: solo los promedios de las magnitudes que un administrador publicó (del sitio y, si lo eligió, de cada zona), nunca el mínimo ni el máximo; un valor sale oculto si lo aportan menos de k dispositivos. Para el administrador, «Publicar una vista» con vista previa y la lista de enlaces | Visitante: cambiar la ventana y pausar la actualización. Administrador: crear (con vencimiento), renovar y revocar | `GET /publico` (token en la cabecera `X-Enlace-Publico`) y `POST /sitios/{id}/enlaces/vista-previa`; crear y listar, `GET`/`POST /sitios/{id}/enlaces`, renovar, `POST /sitios/{id}/enlaces/{enlace}/renovar`, revocar, `DELETE /sitios/{id}/enlaces/{enlace}`, y el tope de enlaces y el k del sitio, `GET`/`PUT /sitios/{id}/enlaces/tope` y `GET`/`PUT /sitios/{id}/enlaces/minimo`, fijadas en el OpenAPI el 17/11/2026 (§4, O); desde el 18/11/2026 el k y el tope se cambian en P15 «Ajustes del sitio» (§4, Q) | RF-62, HU-32, punto 6 | Etapa 4, iteración 1 |
@@ -142,7 +142,7 @@ declara intervalo observado ni desvío de reloj. Lo que se toma, lo que no y lo 
    el menor rango de la lista cerrada que la contiene; si es anterior a 30 días, dice que el panel no la dibuja y remite a Exportar. **No**
    se amplía el rango solo (ninguna referencia lo hace y cambiaría el gráfico sin que la persona lo pida).
 3. **Intervalo observado junto al esperado.** `GET /dispositivos/{id}` entrega `intervalo_observado_s`: la mediana de las diferencias entre
-   las últimas 20 filas de `trama` del dispositivo (instantes distintos de `recibido_en`; esa tabla tiene el índice por dispositivo y recepción), nulo con menos de 3 o sin tramas retenidas (`RETENCION_TRAMA_DIAS`, 30 días por defecto). P3 lo muestra en
+   las últimas 20 filas de `trama` del dispositivo (instantes distintos de `recibido_en`; esa tabla tiene el índice por dispositivo y recepción), nulo con menos de 3 o sin tramas retenidas (`RETENCION_TRAMA_DIAS`, 3 650 días por defecto). P3 lo muestra en
    la cabecera, «reporta cada ≈ 17 s (esperado 3 min)»: las duraciones se escriben para personas (segundos hasta 2 min, minutos hasta 1 h, horas después), y avisa en texto cuando el observado es menor que la mitad o mayor que el doble del
    esperado: «más seguido / más lento de lo declarado: revisa el intervalo esperado» (P6, Etapa 4; hoy por API). La alarma de silencio
    sigue usando solo el esperado (`docs/10 §4.1` y §4.3): el observado informa, no decide. Es terreno propio: ninguna referencia lo declara.
@@ -934,7 +934,7 @@ El alta masiva de F2 (11/11/2026) valida bien y explica poco. Lo que se observa 
 7. **La pantalla (`#/alta?modo=lote`), en tres pasos.** (i) *Origen:* elegir archivo o pegar, con la plantilla para descargar y los
    límites leídos de la API. (ii) *Revisión:* cinco tarjetas que son botones de filtro (`aria-pressed`) —«Leídas», «Se crean», «Ya
    existen», «No entran», «Con aviso»— y una tabla con «Fila», «Identificador», «Qué pasa» y «Detalle»; «Qué pasa» es una frase («Se
-   crea en Zona norte (sitio uct)», «Ya existe: no se toca», «Ya existe, dado de baja: se reactiva desde su ficha», «No entra: zona
+   crea en Zona norte (sitio uct)», «Ya existe: no se toca», «Ya existe, dado de baja: la baja no se deshace desde el panel», «No entra: zona
    vacía») con icono y texto, nunca solo color. Al abrir una
    fila se ve lo interpretado campo por campo, con la marca «por omisión» donde corresponde, los avisos y los motivos junto al campo
    que los causa. Si hay filas que no entran, la revisión abre con ese filtro. Abajo: «Volver» (conserva el origen; desactivado, con su motivo, mientras se crea), «Descargar las que
@@ -943,7 +943,7 @@ El alta masiva de F2 (11/11/2026) valida bien y explica poco. Lo que se observa 
    (iii) *Resultado:* cuántos se crearon y las credenciales, que se descargan una sola vez como hoy.
    ✅ panel, 16/11/2026 (`AltaLote.svelte`, con `lib/revision.ts`; el asistente y los detectados siguen en `Alta.svelte`; las cinco tarjetas son el botón común con su cifra, `Boton` y su propiedad `cifra`, no un botón aparte). Decidido al implementar
    (16/11/2026): el botón del primer paso se llama «Revisar las filas»; «Ya existe» dice, si la fila está en otro estado, «Ya existe, dado de baja»
-   o «Ya existe, en <estado>: se reactiva desde su ficha»; la fila con avisos suma a «Qué pasa» una marca «Con N aviso(s)»; el icono de cada frase es
+   o «Ya existe, en <estado>: se reactiva en «Configurar» del dispositivo» (si está dado de baja, «Ya existe, dado de baja: la baja no se deshace desde el panel»); la fila con avisos suma a «Qué pasa» una marca «Con N aviso(s)»; el icono de cada frase es
    propio (se sumaron `existe` y `aviso` a `Icono.svelte`); la columna «Detalle» lleva el resumen de lo que se crea y el botón que abre el detalle;
    en el paso 3, «Dar de alta otro lote» y «Ir al inventario» esperan a que se descarguen las credenciales (con su motivo escrito al lado), una línea
    dice que el archivo de credenciales es para cargarlo en los equipos o abrirlo con un editor de texto, porque una planilla puede alterar las que
@@ -1009,7 +1009,7 @@ archivo), «Descargar la plantilla», «Volver a revisar» (lleva a la tabla de 
 | No llegó la respuesta y no se sabe si se creó | La conexión se cortó o el servidor respondió un 5xx sin `codigo` tras tres intentos con la misma llave, o un 409 llegó en un reintento (la primera petición pudo crear y perder su respuesta) | «No llegó la respuesta de la creación y no se sabe si se crearon. Revisa el inventario: las filas que al validar de nuevo salgan «ya existe» se crearon, y sus credenciales no se pueden recuperar: rota la credencial de cada una desde su ficha.» | Ir al inventario |
 | Sin respuesta al validar | La conexión se cortó; validar no crea nada | «No hubo respuesta del servidor. Validar no crea nada: reintenta cuando vuelva la conexión.» | Reintentar |
 | No se creó nada porque el broker o la base no respondieron | Falló antes de abrir la transacción o se deshizo (`codigo: nada_creado`) | «No se creó ninguno: el servidor no logró hablar con el broker o con la base de datos. Reintenta en un momento.» | Reintentar |
-| El servidor no pudo confirmar | El COMMIT respondió con error y no se pudo saber si se aplicó (`codigo: lote_incierto`) | «El servidor no pudo confirmar si se crearon. Revisa el inventario: los que aparezcan quedaron creados y necesitan rotar su credencial desde su ficha; si no aparecen, avisa al administrador del servidor.» | Ir al inventario |
+| El servidor no pudo confirmar | El COMMIT respondió con error y no se pudo saber si se aplicó (`codigo: lote_incierto`) | «El servidor no pudo confirmar si se crearon. Revisa el inventario: los que aparezcan quedaron creados y necesitan rotar su credencial en «Configurar» del dispositivo (sección «Credencial y baja»); si no aparecen, avisa al administrador del servidor.» | Ir al inventario |
 | La llave ya se usó con otro contenido | El reintento llevaba una llave de otra creación (`codigo: llave_reutilizada`) | «Esta creación se cruzó con una anterior de otro contenido y no se creó nada con ella. Vuelve a revisar y crea de nuevo.» | Volver a revisar |
 | Otro error | Lo que no calza en los anteriores | «No se pudo completar. Reintenta en un momento.» y los motivos del servidor, si los hay | Reintentar |
 
@@ -1447,7 +1447,7 @@ cerrar HU-08, en el orden en que se construye:
    - **eventos**: `ocurrido_en_utc, id_fisico, tipo, detalle_json`.
    Nada de personas en el archivo (`docs/21`, minimización): quién hizo cada cambio se queda en «Actividad» (P14). Antes de construir se
    revisa que `evento.detalle` no lleve datos de personas en ningún tipo; si alguno los lleva, ese dato se omite. Las tramas se guardan
-   `RETENCION_TRAMA_DIAS` (30 por omisión): del rango salen las que existan, y el archivo lo dice. La cuarentena no se exporta (es lo
+   `RETENCION_TRAMA_DIAS` (3 650 por omisión): del rango salen las que existan, y el archivo lo dice. La cuarentena no se exporta (es lo
    rechazado, no un dato aceptado del sitio). Los instantes van como texto exacto de la base (UTC, microsegundos), igual que hoy.
 2. **Ruta y formatos.** ✅ backend, 19/11/2026 (`sitios.controller.ts`, `exportar-sitio.ts`; `celdaCsv` reversible en `exportar.ts`, también para la
    exportación por dispositivo). `GET /sitios/{id}/exportar?formato=csv|xlsx|json&desde&hasta` (por omisión `csv` y los últimos 30 días; el mismo
@@ -1963,7 +1963,7 @@ una persona (`docs/02 §4.3`). La seguridad de lo que sigue, en `docs/11 §7` (�
      trama»**. Las dos del medio salen de `estado` (cada 2 s, hasta 90 s); la última, del canal en vivo del dispositivo (F1), que el panel
      ya usa. Una falla se dice con su remedio («No encuentra la red o la clave de la red no es correcta», «El servidor no se encontró:
      revisa la dirección», «El equipo no reconoce el certificado del servidor: grábale la imagen de esta instalación», «El broker rechazó la
-     credencial: rótala desde la ficha del equipo y vuelve a cargarla»);
+     credencial: rótala en «Configurar» del equipo (sección «Credencial y baja») y vuelve a cargarla»);
    - en el alta masiva, la lista de los creados por MQTT con «Conectar y cargar» en cada uno, de a uno; marca los hechos y permite
      reintentar; los que no van por MQTT se cuentan aparte (no se cargan por USB). La clave no se muestra en ningún momento;
    - donde el navegador no tiene puerto serie, el botón no aparece: en su lugar, por qué («Cargar en el equipo por USB no está
@@ -2024,7 +2024,7 @@ antes del código; la regla del pipeline, en `docs/10 §8.4` punto 71).**
    dónde sale (la carga o la señal del enlace). Con magnitud: el botón «Agregar» usa `POST /dispositivos/{id}/canales` y la clave sale de
    la lista. Sin magnitud: el texto lo dice y, a quien administra el sistema, un enlace al catálogo para crearla (o darle un alias); a los
    demás, «pídelo a quien administra el sistema». Sin nada que ofrecer, una línea lo dice con cuántas tramas se revisaron. **De dónde
-   sale** (decidido para no guardar nada nuevo): de las tramas ya retenidas del equipo, `trama` (30 días) y `cuarentena`, las 20 más
+   sale** (decidido para no guardar nada nuevo): de las tramas ya retenidas del equipo, `trama` (mientras dure su retención) y `cuarentena`, las 20 más
    recientes, releídas con el adaptador de su formato en cada petición (`GET /dispositivos/{id}/sin-guardar`, `docs/10 §8.4` punto 72).
    Ninguna tabla ni columna nueva: lo que se muestra vence con la retención de las tramas. Primero la señal y las claves con magnitud;
    a lo más 50. **Topes** (`docs/10 §8.4` punto 72 i), cada uno con su texto: otra revisión en curso en el servidor (429
@@ -2056,7 +2056,7 @@ antes del código; la regla del pipeline, en `docs/10 §8.4` punto 71).**
    preferencia aplicada por la base.
 
 **AB. Quitar y volver a poner un canal, rellenar al agregar y avisar lo que no se guarda (RF-09, RF-27; diseñado el 27/11/2026; ✅ base,
-servidor y panel, 27/11/2026, salvo el punto 5 (a) y (b): la revisión sola al abrir la ficha y el aviso en el tablero, por construir).** **Problema:** una magnitud se podía agregar a un equipo y no quitar (un canal agregado por error quedaba para siempre, «sin
+servidor y panel, 27/11/2026, salvo el punto 5 (a) y (b): la revisión sola al abrir la ficha y el aviso en el tablero, por construir; el punto 7, rotar y dar de baja, se diseñó y construyó el 30/11/2026).** **Problema:** una magnitud se podía agregar a un equipo y no quitar (un canal agregado por error quedaba para siempre, «sin
 lecturas»); lo que la trama traía antes de declarar el canal no llegaba nunca a la gráfica, aunque la trama cruda seguía guardada; y nada
 avisaba, sin pulsar «Revisar las tramas», que un equipo trae datos que no se guardan. **Regla que lo ordena:** toda acción del panel que
 crea o cambia algo tiene su inversa en el mismo lugar, y la inversa no pierde datos.
@@ -2087,6 +2087,28 @@ crea o cambia algo tiene su inversa en el mismo lugar, y la inversa no pierde da
    el equipo sigue enviando no es un error del equipo: no va a las rechazadas y aparece en la revisión con «Volver a ofrecer» (el servidor la marca
    `retirada` en `GET /dispositivos/{id}/sin-guardar`, con el `canal_id`). ✅ servidor, 27/11/2026.
 6. **Constancia.** Retirar, volver a ofrecer, borrar y rellenar dejan cada uno su línea en «Actividad», con quién.
+7. **Rotar la credencial y dar de baja un dispositivo** (P6 Configurar; diseñado y construido el 30/11/2026). El servidor ya ofrecía las dos
+   acciones (`POST /dispositivos/{id}/credencial` y `DELETE /dispositivos/{id}`) y el panel no: la credencial perdida «se reemplaza desde la ficha»
+   y no había dónde. Van en una sección al final de P6, «Credencial y baja», y cada una pide confirmación en la misma sección (un formulario con
+   sus consecuencias escritas, «Cancelar», Escape que cierra y el foco que vuelve al botón; al abrir, el foco va a la confirmación; nunca
+   `window.confirm`). Solo una confirmación abierta a la vez, y un doble clic no envía dos veces.
+   - **«Rotar la credencial»** (acción `escribir`, la misma de «Agregar una magnitud»). Desactivado, con el motivo escrito al lado, si no hay permiso,
+     si el equipo está dado de baja o si es un nodo LoRaWAN («un nodo LoRaWAN no tiene credencial propia: lo autentica su pasarela»; la ficha trae
+     la vía), o si hay otra acción en curso. La confirmación dice: «Vas a rotar la credencial de «nombre». La credencial actual deja de valer al confirmar: el equipo no
+     podrá enviar hasta que le cargues la nueva. La nueva se muestra una sola vez. Esto no se deshace.» Al confirmar, la credencial nueva se muestra
+     UNA vez con el mismo bloque del paso 4 del alta (ficha de conexión con la clave oculta, «Mostrar la clave», «Copiar», «Descargar la ficha
+     (texto)» y «Cargar en el equipo» para MQTT; el token con «Copiar» para HTTP). Vive solo en la memoria de la página: «Ya la cargué» la quita, y
+     también se quita al salir de la pantalla y al perder la sesión. Errores: 502 y 503, «nada cambió: repite»; 429, cuánto esperar; 403, 404 y 409 con el
+     texto de siempre. Si la respuesta no llega (sin red), el aviso dice que la credencial anterior puede haber dejado de valer y que se repita la
+     rotación (así lo documenta el servidor).
+   - **«Dar de baja»** (acción `baja`: administrador del sitio y del sistema; el operador técnico no). Desactivado, con motivo, sin permiso, si ya está
+     de baja o si hay otra acción en curso. La confirmación nombra el equipo y dice: su credencial se revoca y deja de poder enviar; se cierran sus
+     condiciones abiertas; lo que envíe después queda entre las rechazadas como «dado de baja»; su historial de mediciones se conserva y se sigue
+     pudiendo consultar y exportar; **no se puede deshacer desde el panel** (no existe «volver a dar de alta»). Al confirmar, la pantalla se
+     relee (queda todo desactivado, como con cualquier equipo dado de baja) y el aviso dice cuántas credenciales se revocaron y cuántas condiciones
+     se cerraron; un 409 («ya estaba dado de baja») también relee.
+   - Ambas dejan su línea en «Actividad» (`rotacion`, `baja`), con quién. Los textos que prometían estas acciones («se reemplaza desde la ficha», «dalos
+     de baja antes de retirar la zona») apuntan ahora a «Configurar», sección «Credencial y baja». ✅ panel, 30/11/2026.
 
 **AC. Un color por magnitud (diseñado el 27/11/2026 tras una revisión de uso del panel; ✅ panel, el mismo día).** **Problema:** todas las tarjetas, líneas de tendencia y
 gráficas de una sola serie usan el mismo azul; para saber qué se mira hay que leer cada rótulo. **Decisión:**

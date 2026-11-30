@@ -445,7 +445,8 @@ export function validarLote(filas: readonly FilaEntrada[], cat: Catalogos, reser
     }
     const existente = cat.existentes.get(idFisico);
     if (existente !== undefined) {
-      const remedio = existente.estado === 'activo' ? '' : `; está en ${existente.estado}: reactivarlo desde su ficha`;
+      const remedio = existente.estado === 'activo' ? '' : existente.estado === 'baja' ? '; está en baja: la baja no se deshace desde el panel'
+        : `; está en ${existente.estado}: se reactiva en «Configurar» del dispositivo`;
       motivos.push({ campo: 'id_fisico', texto: `ya está dado de alta${remedio}` });
       informe.push(fila('existe', { id: existente.id }));
       continue;

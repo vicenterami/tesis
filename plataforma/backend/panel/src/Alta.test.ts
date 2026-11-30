@@ -107,6 +107,7 @@ describe('P7: asistente', () => {
     expect(document.querySelector('[data-credencial]')!.textContent).toBe('Cred-una-vez-123');
     expect(pedidos.find((p) => p.metodo === 'POST')!.cuerpo).toEqual({ id_fisico: 'nodo-1', nombre: 'Nodo uno', zona_id: 'z-lab', via: 'mqtt', formato: 'senml', intervalo_esperado_s: 300, canales: [{ magnitud: 'temperatura' }] });
     expect(document.querySelector('[data-credencial-una-vez]')!.textContent).toContain('La credencial no se vuelve a mostrar');
+    expect(document.querySelector('[data-credencial-una-vez]')!.textContent).toContain('se reemplaza desde «Configurar» del dispositivo (sección «Credencial y baja»)');
     await fireEvent.click(boton('Copiar la credencial'));
     await waitFor(() => expect(copiado).toEqual(['Cred-una-vez-123']));
     await fireEvent.click(boton('Ya la guardé: esperar la primera trama'));
@@ -417,7 +418,7 @@ describe('P7: alta masiva en una petición', () => {
     await waitFor(() => expect(boton('Crear 2 dispositivos')).toBeTruthy());
     await fireEvent.click(boton('Crear 2 dispositivos'));
     await waitFor(() => expect(document.querySelector('[data-creando-lote]')!.textContent).toContain('no cierres ni recargues la pestaña'));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('rota la credencial de cada una desde su ficha'), { timeout: 6000 });
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('rota la credencial de cada una en «Configurar» del dispositivo (sección «Credencial y baja»)'), { timeout: 6000 });
     expect(pedidos.filter((p) => p.ruta === '/dispositivos/lote?modo=crear')).toHaveLength(3);
     await fireEvent.click(boton('Ir al inventario'));
     expect(window.location.hash).toBe('#/inventario');
@@ -1105,6 +1106,7 @@ describe('P7: alta masiva en tres pasos (docs/19 §4, N7)', () => {
     await fireEvent.click(boton('Descargar credenciales (CSV)'));
     await fireEvent.click(boton('Ya las guardé: olvidarlas'));
     await waitFor(() => expect(document.activeElement).toBe(document.querySelector('[data-sin-credenciales]')));
+    expect(document.querySelector('[data-sin-credenciales]')!.textContent).toContain('rótala desde «Configurar» del dispositivo (sección «Credencial y baja»)');
   });
   // El lector de libros .xlsx (docs/19 §4, bloque N, punto 6): un libro real llega a la misma revisión que su CSV.
   const DATOS = join(import.meta.dirname, '../e2e/datos');

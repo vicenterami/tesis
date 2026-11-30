@@ -14,9 +14,14 @@
   import { onMount, tick } from 'svelte';
   import Aviso from './Aviso.svelte';
   import Boton from './Boton.svelte';
+  import CredencialUnaVez from './CredencialUnaVez.svelte';
   import TramaSinGuardar from './TramaSinGuardar.svelte';
-  import { ErrorApi, esCancelacion, obtener, pedir, ultimaGana } from './lib/api';
+  import { ErrorApi, alPerderSesion, esCancelacion, obtener, pedir, ultimaGana } from './lib/api';
   import { avisoDeError, type DatosAviso } from './lib/avisos';
+  import {
+    MOTIVO_LORAWAN, avisoDeBaja, avisoDeRotacion, reintentableRotar, textoBajaHecha, textoConfirmarBaja, textoConfirmarRotar,
+    type RespuestaBaja, type RespuestaRotacion,
+  } from './lib/credencial-baja';
   import {
     avisoDeCanal, hayQueRecargar, pedirBorrado, pedirRetiro, textoConfirmarBorrado, textoConfirmarRetiro, textoConserva, textoRetirada, textoRetiradoEn,
   } from './lib/canales';
@@ -42,6 +47,10 @@
   let aviso = $state<DatosAviso | null>(null);
   // Por canal: la etiqueta y las reglas que se editan, los errores del servidor y el aviso propio.
   let canales = $state<Record<string, { etiqueta: string; reglas: ReglaFormulario[]; servidor: ErrorCampo[]; guardando: boolean; aviso: DatosAviso | null }>>({});
+  let confirmando = $state<'rotar' | 'baja' | null>(null);
+  let credencialOBaja = $state<'rotar' | 'baja' | null>(null);
+  let credencialNueva = $state<RespuestaRotacion | null>(null); // en memoria hasta «Ya la cargué», salir de la pantalla o perder la sesión
+  let avisoCredencial = $state<(DatosAviso & { accion?: { etiqueta: string; alHacer: () => void } }) | null>(null);
   const carga = ultimaGana();
   // El catálogo de magnitudes, solo para «Usar el sugerido» (docs/19 §4, T, punto 8): cualquier sesión puede leerlo; si falla, el botón no aparece.
   let catalogo = $state<Magnitud[]>([]);
@@ -64,10 +73,12 @@
       error = avisoDeError(e).texto;
     }
   }
+  // La credencial nueva solo vive en memoria: se olvida al salir de la pantalla y al perder la sesión (como la del alta).
   onMount(() => {
     void cargar();
     obtener<Magnitud[]>('/magnitudes', cargaCatalogo.senal()).then((m) => (catalogo = m), () => undefined);
-    return () => { carga.cancelar(); cargaCatalogo.cancelar(); };
+    const dejar = alPerderSesion((m) => { if (m === 'sin_sesion') credencialNueva = null; });
+    return () => { carga.cancelar(); cargaCatalogo.cancelar(); dejar(); credencialNueva = null; };
   });
 
   // Una zona retirada no recibe dispositivos (migración 28); la actual se sigue mostrando aunque lo esté.
@@ -247,7 +258,7 @@
   let borrandoDe = $state<string | null>(null);
   let ocupadoCanal = $state<string | null>(null);
   let rellenarAlReofrecer = $state(false); // sin marcar por omisión, como la del alta de una magnitud
-  const motivoCanal = $derived(motivoEscribir ?? (d?.estado === 'baja' ? 'está dado de baja' : ocupadoCanal !== null || agregando || rellenando !== null ? 'hay otra acción en curso' : null));
+  const motivoCanal = $derived(motivoEscribir ?? (d?.estado === 'baja' ? 'está dado de baja' : ocupadoCanal !== null || agregando || rellenando !== null || credencialOBaja !== null ? 'hay otra acción en curso' : null));
   // Al abrir, el foco va a la confirmación (un formulario con `tabindex=-1`); al cancelar, vuelve al botón que la abrió.
   const enfocar = (sel: string): void => void tick().then(() => document.querySelector<HTMLElement>(sel)?.focus());
   function abrirRetiro(c: CanalFicha): void {
@@ -343,6 +354,75 @@
     }
   }
 
+  // ── Credencial y baja (docs/19 §4 AB, punto 7) ─────────────────────────────────────────────────────────────────────────────────
+  // Una sola confirmación abierta a la vez; `credencialOBaja` es la acción con una petición en vuelo (un doble clic no envía dos veces).
+  const enCursoOtra = $derived(ocupadoCanal !== null || agregando || rellenando !== null || credencialOBaja !== null);
+  const motivoRotar = $derived(d === null ? null
+    : !puedeEn(sesion, 'escribir', d.sitio_codigo) ? 'rotar la credencial exige el perfil de operador técnico o de administrador en este sitio'
+      : d.estado === 'baja' ? 'está dado de baja'
+        : d.via === 'lorawan' ? MOTIVO_LORAWAN
+          : enCursoOtra ? 'hay otra acción en curso' : null);
+  const motivoBaja = $derived(d === null ? null
+    : !puedeEn(sesion, 'baja', d.sitio_codigo) ? 'dar de baja exige el perfil de administrador del sitio: el operador técnico no puede'
+      : d.estado === 'baja' ? 'ya está dado de baja'
+        : enCursoOtra ? 'hay otra acción en curso' : null);
+  function abrirConfirmacion(cual: 'rotar' | 'baja'): void {
+    if ((cual === 'rotar' ? motivoRotar : motivoBaja) !== null) return;
+    confirmando = cual;
+    enfocar(`[data-confirmar-${cual === 'rotar' ? 'rotar' : 'baja'}-aviso]`);
+  }
+  function cerrarConfirmacion(cual: 'rotar' | 'baja'): void {
+    confirmando = null;
+    enfocar(cual === 'rotar' ? '[data-rotar]' : '[data-dar-de-baja]');
+  }
+  async function confirmarRotar(): Promise<void> {
+    if (d === null || credencialOBaja !== null || motivoRotar !== null) return;
+    credencialOBaja = 'rotar';
+    avisoCredencial = null;
+    try {
+      // La credencial que estuviera a la vista (una rotación anterior aún sin cargar) se conserva hasta tener la nueva: si esta rotación
+      // falla sin cambiar nada (502, 503, 429), sigue siendo la vigente y no se volvería a mostrar.
+      credencialNueva = await pedir<RespuestaRotacion>('POST', `/dispositivos/${encodeURIComponent(id)}/credencial`);
+      confirmando = null;
+      enfocar('[data-credencial-nueva]');
+    } catch (e) {
+      if (esCancelacion(e)) return;
+      confirmando = null;
+      if (e instanceof ErrorApi && e.codigo === 0) credencialNueva = null; // sin respuesta no se sabe si la que se veía sigue valiendo
+      avisoCredencial = { ...avisoDeRotacion(e), ...(reintentableRotar(e) ? { accion: { etiqueta: 'Reintentar', alHacer: () => void confirmarRotar() } } : {}) };
+      if (e instanceof ErrorApi && e.codigo === 409) await cargar();
+      enfocar('[data-aviso-credencial]');
+    } finally {
+      credencialOBaja = null;
+    }
+  }
+  const yaLaCargue = (): void => {
+    credencialNueva = null; // la credencial deja la memoria de la página
+    enfocar('[data-rotar]');
+  };
+  async function confirmarBaja(): Promise<void> {
+    if (d === null || credencialOBaja !== null || motivoBaja !== null) return;
+    credencialOBaja = 'baja';
+    avisoCredencial = null;
+    const nombre = d.nombre;
+    try {
+      const r = await pedir<RespuestaBaja>('DELETE', `/dispositivos/${encodeURIComponent(id)}`);
+      confirmando = null;
+      credencialNueva = null;
+      await cargar(); // la pantalla deshabilita todo con `estado === 'baja'`
+      avisoCredencial = { tipo: 'exito', texto: textoBajaHecha(nombre, r) };
+      enfocar('[data-aviso-credencial]');
+    } catch (e) {
+      if (esCancelacion(e)) return;
+      confirmando = null;
+      avisoCredencial = avisoDeBaja(e);
+      if (e instanceof ErrorApi && e.codigo === 409) await cargar();
+      enfocar('[data-aviso-credencial]');
+    } finally {
+      credencialOBaja = null;
+    }
+  }
+
   const recargar = (): void => {
     aviso = null;
     void cargar();
@@ -376,7 +456,7 @@
           <select id="{uid}-estado" bind:value={form.estado} aria-describedby="{uid}-estado-ayuda" data-campo="estado">
             {#each ESTADOS_CONFIGURABLES as e (e)}<option value={e}>{e === 'activo' ? 'Activo' : 'En mantenimiento'}</option>{/each}
           </select>
-          <span class="ayuda-campo" id="{uid}-estado-ayuda">En mantenimiento no genera alertas ni se espera de él (RF-22); la baja es otra acción.</span>
+          <span class="ayuda-campo" id="{uid}-estado-ayuda">En mantenimiento no genera alertas ni se espera de él (RF-22); la baja está más abajo en esta pantalla, en «Credencial y baja».</span>
         </div>
         <div class="campo">
           <label for="{uid}-intervalo">Intervalo esperado (segundos)</label>
@@ -538,5 +618,54 @@
         </section>
       {/if}
     {/each}
+
+    <section class="panel-seccion credencial-baja" aria-labelledby="{uid}-titulo-credencial" data-credencial-baja>
+      <h3 id="{uid}-titulo-credencial">Credencial y baja</h3>
+      <p class="ayuda-campo">La credencial perdida no se recupera: se reemplaza. La baja retira al equipo del servicio y conserva su historial.</p>
+      {#if avisoCredencial !== null}
+        <div tabindex="-1" data-aviso-credencial>
+          <Aviso tipo={avisoCredencial.tipo} texto={avisoCredencial.texto} accion={avisoCredencial.accion} alCerrar={() => (avisoCredencial = null)} />
+        </div>
+      {/if}
+      {#if credencialNueva !== null}
+        <div tabindex="-1" data-credencial-nueva>
+          <CredencialUnaVez id={dd.id} idFisico={dd.id_fisico} conexion={credencialNueva.conexion} formato={dd.formato} sitio={dd.sitio_codigo}>
+            {#snippet intro()}
+              <p role="status"><strong>Credencial nueva de {dd.nombre}.</strong> <strong>No se vuelve a mostrar</strong>: cárgala ahora en el equipo (por USB o copiándola).
+                La anterior ya no vale; una sesión abierta del equipo sigue hasta que reconecte.</p>
+            {/snippet}
+          </CredencialUnaVez>
+          <span class="acciones"><Boton etiqueta="Ya la cargué" variante="principal" onclick={yaLaCargue} data-ya-la-cargue /></span>
+        </div>
+      {/if}
+      <div class="acciones">
+        <Boton etiqueta="Rotar la credencial" motivoDesactivado={motivoRotar}
+          ayuda="Reemplaza la credencial del equipo; la actual deja de valer" onclick={() => abrirConfirmacion('rotar')} data-rotar />
+        <Boton etiqueta="Dar de baja" variante="peligro" motivoDesactivado={motivoBaja}
+          ayuda="Retira al equipo del servicio; su historial se conserva y no se deshace desde el panel" onclick={() => abrirConfirmacion('baja')} data-dar-de-baja />
+      </div>
+      {#if confirmando === 'rotar'}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions: Escape se escucha en el formulario, no en un control propio -->
+        <form class="confirmar-canal" tabindex="-1" aria-labelledby="{uid}-conf-rotar" onsubmit={(ev) => { ev.preventDefault(); void confirmarRotar(); }}
+          onkeydown={(ev) => { if (ev.key === 'Escape') cerrarConfirmacion('rotar'); }} novalidate data-confirmar-rotar-aviso>
+          <p id="{uid}-conf-rotar">{textoConfirmarRotar(dd.nombre)}</p>
+          <span class="acciones">
+            <Boton variante="peligro" tipo="submit" etiqueta="Rotar la credencial" etiquetaCargando="Rotando…" cargando={credencialOBaja === 'rotar'} motivoDesactivado={credencialOBaja === 'rotar' ? null : motivoRotar} data-confirmar-rotar />
+            <Boton etiqueta="Cancelar" onclick={() => cerrarConfirmacion('rotar')} data-cancelar-rotar />
+          </span>
+        </form>
+      {/if}
+      {#if confirmando === 'baja'}
+        <!-- svelte-ignore a11y_no_noninteractive_element_interactions: Escape se escucha en el formulario, no en un control propio -->
+        <form class="confirmar-canal" tabindex="-1" aria-labelledby="{uid}-conf-baja" onsubmit={(ev) => { ev.preventDefault(); void confirmarBaja(); }}
+          onkeydown={(ev) => { if (ev.key === 'Escape') cerrarConfirmacion('baja'); }} novalidate data-confirmar-baja-aviso>
+          <p id="{uid}-conf-baja">{textoConfirmarBaja(dd.nombre)}</p>
+          <span class="acciones">
+            <Boton variante="peligro" tipo="submit" etiqueta="Dar de baja" etiquetaCargando="Dando de baja…" cargando={credencialOBaja === 'baja'} motivoDesactivado={credencialOBaja === 'baja' ? null : motivoBaja} data-confirmar-baja />
+            <Boton etiqueta="Cancelar" onclick={() => cerrarConfirmacion('baja')} data-cancelar-baja />
+          </span>
+        </form>
+      {/if}
+    </section>
   </div>
 {/if}

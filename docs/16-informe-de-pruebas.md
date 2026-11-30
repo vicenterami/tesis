@@ -4,7 +4,7 @@ Cubre las **pruebas iniciales** de la Etapa 3 (`docs/04`, rúbrica 30 %): el emu
 carga (TT-29) y las pruebas de carrera, contrastadas con RNF-01, RNF-02, RNF-03 y RNF-17 (`docs/02`). Es preliminar:
 corre en un portátil, sin TLS ni proxy y con un broker sin credenciales (§1); los valores son sintéticos. Lo que no
 cubría al escribirse se agregó después: TT-32 (sensor físico) en §43, §44 y §53, y TT-30 (recuperación ante reinicio) en §11. El
-contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1130 pruebas unitarias del backend y 768 del panel.
+contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1132 pruebas unitarias del backend y 780 del panel.
 Todo lo de aquí se repite con dos comandos (§8).
 
 ## 1. Banco de pruebas desechable
@@ -6230,4 +6230,4 @@ indicador de que se abren; la gráfica grande conserva el foco visible por tecla
 panel), cada una vista fallar con la falla original. Las dos integraciones contra una base real se repitieron con las correcciones: relleno, 42 de 42 comprobaciones (la de la
 continuación exige ahora que nada se salte ni se duplique, con las tramas del corte vueltas a revisar); retirar y borrar, 76 de 76.
 
-Hoy son 1130 pruebas unitarias del backend y 768 del panel.
+Hoy son 1132 pruebas unitarias del backend y 780 del panel.

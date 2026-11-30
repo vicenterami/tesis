@@ -656,7 +656,7 @@
           {#if usb.equipos.length > 0}<CargarEnEquipo equipos={usb.equipos} otros={usb.otros} />{/if}
         </div>
       {:else}
-        <p class="vivo" tabindex="-1" bind:this={parrafoSinCredenciales} data-sin-credenciales>Las credenciales ya no están en esta página: no se pueden volver a mostrar. Si perdiste alguna, rótala desde la ficha del dispositivo.</p>
+        <p class="vivo" tabindex="-1" bind:this={parrafoSinCredenciales} data-sin-credenciales>Las credenciales ya no están en esta página: no se pueden volver a mostrar. Si perdiste alguna, rótala desde «Configurar» del dispositivo (sección «Credencial y baja»).</p>
       {/if}
       <span class="acciones">
         <Boton etiqueta="Ir al inventario" motivoDesactivado={hayCredencialesSinDescargar() ? 'descarga primero las credenciales' : null} onclick={() => (window.location.hash = '#/inventario')} data-ir-inventario />

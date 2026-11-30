@@ -50,7 +50,7 @@ export function fraseDeFila(f: FilaInforme): Frase {
   if (f.resultado === 'existe') {
     const estado = /está en (\S+?):/.exec(f.motivo ?? '')?.[1];
     if (estado === undefined) return { tono: 'alerta', icono: 'existe', texto: 'Ya existe: no se toca' };
-    return { tono: 'alerta', icono: 'existe', texto: `Ya existe, ${estado === 'baja' ? 'dado de baja' : `en ${estado}`}: se reactiva desde su ficha` };
+    return { tono: 'alerta', icono: 'existe', texto: estado === 'baja' ? 'Ya existe, dado de baja: la baja no se deshace desde el panel' : `Ya existe, en ${estado}: se reactiva en «Configurar» del dispositivo` };
   }
   const m = f.motivos ?? [];
   const primero = m[0]?.texto ?? f.motivo ?? 'fila inválida';

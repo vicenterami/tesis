@@ -10,7 +10,7 @@ const INTERPRETADA = {
 };
 const SE_CREA: FilaInforme = { ...base, n: 2, id_fisico: 'n-1', resultado: 'valida', motivo: null, interpretada: INTERPRETADA, por_defecto: ['via', 'formato'], avisos: [{ campo: 'zona', texto: 'zona «Zona norte» del sitio uct' }], motivos: [] };
 const EXISTE: FilaInforme = { ...base, n: 3, id_fisico: 'n-2', resultado: 'existe', motivo: 'ya está dado de alta', interpretada: null, por_defecto: [], avisos: [], motivos: [{ campo: 'id_fisico', texto: 'ya está dado de alta' }] };
-const EXISTE_BAJA: FilaInforme = { ...EXISTE, n: 4, motivo: 'ya está dado de alta; está en baja: reactivarlo desde su ficha' };
+const EXISTE_BAJA: FilaInforme = { ...EXISTE, n: 4, motivo: 'ya está dado de alta; está en baja: la baja no se deshace desde el panel' };
 const NO_ENTRA: FilaInforme = { ...base, n: 5, id_fisico: 'n-3', resultado: 'rechazada', motivo: 'zona vacía; canales: falta', interpretada: null, por_defecto: [], avisos: [], motivos: [{ campo: 'zona', texto: 'zona vacía' }, { campo: 'canales', texto: 'falta' }, { campo: 'fila', texto: 'otra cosa' }] };
 const TODAS = [SE_CREA, EXISTE, EXISTE_BAJA, NO_ENTRA];
 
@@ -33,7 +33,7 @@ describe('«Qué pasa»: una frase con su icono', () => {
   it('se crea (con su zona y su sitio), ya existe (y el caso dado de baja) y no entra (con su primer motivo y cuántos más)', () => {
     expect(fraseDeFila(SE_CREA)).toEqual({ tono: 'normal', icono: 'alta', texto: 'Se crea en Zona norte (sitio uct)' });
     expect(fraseDeFila(EXISTE)).toEqual({ tono: 'alerta', icono: 'existe', texto: 'Ya existe: no se toca' });
-    expect(fraseDeFila(EXISTE_BAJA).texto).toBe('Ya existe, dado de baja: se reactiva desde su ficha');
+    expect(fraseDeFila(EXISTE_BAJA).texto).toBe('Ya existe, dado de baja: la baja no se deshace desde el panel');
     expect(fraseDeFila(NO_ENTRA)).toEqual({ tono: 'sin_senal', icono: 'cerrar', texto: 'No entra: zona vacía (y 2 más)' });
     expect(fraseDeFila({ ...NO_ENTRA, motivos: [NO_ENTRA.motivos![0]!] }).texto).toBe('No entra: zona vacía');
   });

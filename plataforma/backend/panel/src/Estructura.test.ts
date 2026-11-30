@@ -63,6 +63,7 @@ describe('P15 «Zonas»', () => {
     const fila = (n: string): HTMLElement => r.container.querySelector(`[data-zona="${n}"]`) as HTMLElement;
     expect(fila('Laboratorio').textContent).toContain('2 dispositivos activos');
     expect((fila('Laboratorio').querySelector('[data-retirar-zona]') as HTMLButtonElement).disabled).toBe(true);
+    expect(fila('Laboratorio').textContent).toContain('dalos de baja (desde «Configurar» de cada uno, sección «Credencial y baja») antes de retirarla');
     expect((fila('Patio').querySelector('[data-retirar-zona]') as HTMLButtonElement).disabled).toBe(false);
     expect(fila('Bodega').textContent).toContain('retirada');
     expect(fila('Bodega').querySelector('[data-reactivar-zona]')).not.toBeNull();

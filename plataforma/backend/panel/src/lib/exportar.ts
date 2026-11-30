@@ -144,7 +144,7 @@ export function textoEstimacion(e: Estimacion, f: FormatoExportacion): string {
 }
 // La línea de la retención de las tramas (docs/19 §4, R, puntos 1 y 6): el servidor guarda las tramas `retencion_tramas_dias`; si el rango
 // empieza antes, el archivo las trae solo desde la más antigua que queda (`tramas.desde`), en la fecha del sitio. El margen: «Últimos 30 días»
-// con 30 días de retención empieza justo en el corte, y la respuesta llega unos instantes después de pedirla (la primera corrida con
+// con una retención de 30 días empieza justo en el corte, y la respuesta llega unos instantes después de pedirla (la primera corrida con
 // navegador real decía «solo desde hoy» por esos milisegundos).
 export const MARGEN_RETENCION_MS = 5 * 60_000;
 export function lineaRetencion(e: Estimacion, ahora: Date, zona: string): string {

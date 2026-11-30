@@ -144,7 +144,7 @@ describe('Cargar en el equipo (docs/19 §4, Z)', () => {
     await abrirYEscribirRed();
     await fireEvent.click(screen.getByRole('button', { name: 'Conectar y cargar nodo-0001' }));
     await waitFor(() => expect(document.querySelector('[data-falla-carga]')).toBeTruthy());
-    expect(document.querySelector('[data-falla-carga]')!.textContent).toBe('El broker rechazó la credencial: rótala desde la ficha del equipo y vuelve a cargarla.');
+    expect(document.querySelector('[data-falla-carga]')!.textContent).toBe('El broker rechazó la credencial: rótala en «Configurar» del equipo (sección «Credencial y baja») y vuelve a cargarla.');
     expect(hechos('nodo-0001')).toEqual(['cargada', 'red']);
     expect(document.querySelector('[data-texto-carga]')!.textContent).toBe('Cargado, sin conectar');
     sinSecretos();
