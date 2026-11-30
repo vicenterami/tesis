@@ -12,18 +12,20 @@
 
 | Afirmación (origen: investigación previa) | ¿Verificada? | Fuente primaria |
 |---|---|---|
-| ThingsBoard requiere **≥ 4 GB de RAM** (PostgreSQL) u 8 GB (Cassandra) | ✅ **Confirmado** | Documentación oficial de instalación de ThingsBoard |
+| La guía de ThingsBoard declara **4 GB de RAM** (PostgreSQL) u 8 GB (Cassandra) | ✅ **Confirmado** como cifra declarada; medido el 27/11/2026, funciona también en 2 GB (`docs/23 §7.3`) | Documentación oficial de instalación de ThingsBoard |
 | uPlot pesa **~50 KB** minificado | ✅ Confirmado | Repositorio oficial (leeoniya/uPlot) |
 | uPlot dibuja **166.650 puntos en 25 ms** en frío | ✅ Confirmado (la cifra exacta es 166.650, no «150.000») | Benchmark oficial de uPlot |
 | uPlot: **10 % CPU / 12,3 MB RAM** vs Chart.js 40 % / 77 MB (3.600 pts a 60 fps) | ✅ Confirmado | Benchmark oficial de uPlot |
 | Mosquitto escrito en C, consumo de pocos MB | ✅ Conocido y documentado | eclipse-mosquitto |
 | ChirpStack «en Rust/Go» | ⚠️ **Matizado**: ChirpStack v4 está escrito principalmente en **Go** | Repositorio ChirpStack |
-| ThingsBoard «6,5 GB en la capa base» | ❌ **No verificado con fuente primaria**: no se cita hasta confirmarlo. Basta el ≥ 4 GB oficial |
+| ThingsBoard «6,5 GB en la capa base» | ❌ **No verificado con fuente primaria**: no se cita hasta confirmarlo. Se cita solo el 4 GB declarado (`docs/23 §7.3`) |
 | TimescaleDB: hypertables particionan por tiempo; `time_bucket` agrega en la BD | ✅ Confirmado | Documentación oficial de TimescaleDB |
 
 **Conclusión sobre el argumento de recursos:** ThingsBoard declara **≥ 4 GB** en su documentación oficial.
 Que el stack propuesto consuma a lo más 2 GB de RAM (RNF-17) es una **meta que se valida en la Etapa 4**, con la pila completa
-y bajo carga; no es un resultado y no se cita como logro (corregido el 01/10/2026).
+y bajo carga; no es un resultado y no se cita como logro (corregido el 01/10/2026). **Medido el 27/11/2026 (`docs/23 §7.3`):**
+ThingsBoard CE funcionó también en un servidor de 2 GB, así que la memoria no distingue a las dos plataformas en las cargas medidas
+y el argumento de recursos no se usa contra el referente.
 
 ---
 
@@ -119,5 +121,5 @@ Timescale. (2026). *Hypertables and the time_bucket function — TimescaleDB doc
 https://docs.timescale.com/
 
 > Verificación reproducible por el propio autor: `docker stats` sobre el `docker-compose` del proyecto
-> permite medir el consumo real de RAM y CPU de cada contenedor, y contrastarlo con el ≥ 4 GB que
-> exige la documentación de ThingsBoard.
+> permite medir el consumo real de RAM y CPU de cada contenedor. La comparación con ThingsBoard se midió
+> aparte, en máquinas virtuales idénticas (`docs/23`).

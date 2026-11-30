@@ -83,7 +83,7 @@ implementando solo lo que **sustente el diseño** (API de consulta, que demuestr
 | Backend (contenedor, en reposo, 23/09) | ~56 MB | 512 MB |
 | **Total plataforma** | **~85 MB** | ≤ 2 GB (RNF-17) |
 
-Contra el referente: ThingsBoard exige ≥ 4 GB solo para arrancar. Dependencias del backend (23/09):
+Contra el referente: la guía de ThingsBoard declara 4 GB para pruebas (medido el 27/11/2026, funciona también en 2 GB: `docs/23 §7.3`). Dependencias del backend (23/09):
 9 de ejecución (Nest, `pg`, `mqtt`, config, swagger, rxjs, reflect-metadata) + 14 de desarrollo que **no van a
 producción**: la imagen final se construye con `--prod` y pesa 468 MB en disco, de los cuales 59 MB son
 `node_modules` y el resto es la imagen base de Node. El `node_modules` de desarrollo (247 MB) es disco del

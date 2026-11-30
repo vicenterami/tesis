@@ -68,8 +68,8 @@
 \begin{frame}{En una frase}
   \vfill
   \begin{tarjeta}[halign=left,left=14pt,right=14pt,top=12pt,bottom=12pt,borderline west={3pt}{0pt}{acento}]
-    \large El núcleo del sistema funciona de punta a punta con dispositivos reales, está medido y probado, y cabe en una
-    fracción de la memoria que pide el referente (ThingsBoard, 4~GB).
+    \large El núcleo del sistema funciona de punta a punta con dispositivos reales, está medido y probado, y aprobó
+    la carga de prueba en un servidor de 2~GB.
   \end{tarjeta}
   \medskip
   La Etapa 4 está planificada en orden y con sus horas.
@@ -278,8 +278,8 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
   \begin{itemize}
     \item \textbf{50 tramas/s es una meta de estrés}, unas 300 veces la carga del campus (50 canales cada 5 min); la operación
       real es de una trama por nodo cada 60 s o más, y con ella se calcula el disco.
-    \item El límite medido es la CPU de la base, no la memoria: 193 MiB en reposo (24/10). ThingsBoard CE pide 4 GB para una prueba
-      de concepto.
+    \item El límite medido es la CPU de la base, no la memoria: 193 MiB en reposo (24/10). ThingsBoard CE declara 4 GB para una prueba
+      de concepto y, medido, funcionó también en 2 GB: la memoria no distingue a las dos plataformas.
     \item Mil nodos de 6 canales cada minuto usan $\approx$ 12 \% de lo medido; lo que manda es el disco.
   \end{itemize}
   \fuente{docs/02 (fundamento de RNF-01); docs/16 §10 y §49; docs/14 §2.1; docs/01 (referentes)}

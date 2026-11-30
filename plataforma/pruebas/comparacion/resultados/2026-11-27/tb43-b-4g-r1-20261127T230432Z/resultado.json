@@ -1,0 +1,127 @@
+{
+ "meta": {
+  "id": "tb43-b-4g-r1-20261127T230432Z",
+  "plataforma": "tb43",
+  "fila": "b",
+  "ram_gb": 4,
+  "repeticion": 1,
+  "piloto": false,
+  "semilla": 1,
+  "s1_s": 1200,
+  "s2_s": 900,
+  "escenarios": [
+   "s1",
+   "s2"
+  ],
+  "t0_docker_ms": 1795820681922,
+  "desfase_reloj_ms": -204,
+  "ranura": 0,
+  "nucleos": "2,3",
+  "disco_instalado": "tb43-instalada",
+  "anfitrion_nucleo": "7.0.0-43-generic",
+  "qemu": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.2)"
+ },
+ "lista_ms": 1795820711115,
+ "lista_s": 29.2,
+ "escenarios": {
+  "s1": {
+   "dispositivos": 10,
+   "periodo_ms": 60000,
+   "duracion_s": 1200.0,
+   "ventana_desde_ms": 1795820760000,
+   "ventana_hasta_ms": 1795821960000,
+   "declarados": 200,
+   "enviados": 200,
+   "confirmados": 200,
+   "sin_confirmar": 0,
+   "mensajes_por_s": 0.17,
+   "puntos_esperados": 400,
+   "puntos_guardados_distintos": 400,
+   "filas_brutas": 400,
+   "repetidos": 0,
+   "ajenos": 0,
+   "faltantes": 0,
+   "faltantes_ejemplo": [],
+   "guardado_pct": 100.0,
+   "reconexiones": 0,
+   "errores_cliente": {},
+   "atraso_max_ms": 14,
+   "conectados_al_empezar": 10
+  },
+  "s2": {
+   "dispositivos": 100,
+   "periodo_ms": 2000,
+   "duracion_s": 900.0,
+   "ventana_desde_ms": 1795821984000,
+   "ventana_hasta_ms": 1795822884000,
+   "declarados": 45000,
+   "enviados": 45000,
+   "confirmados": 45000,
+   "sin_confirmar": 0,
+   "mensajes_por_s": 50.0,
+   "puntos_esperados": 90000,
+   "puntos_guardados_distintos": 90000,
+   "filas_brutas": 90000,
+   "repetidos": 0,
+   "ajenos": 0,
+   "faltantes": 0,
+   "faltantes_ejemplo": [],
+   "guardado_pct": 100.0,
+   "reconexiones": 9,
+   "errores_cliente": {
+    "connack timeout": 29
+   },
+   "atraso_max_ms": 4,
+   "conectados_al_empezar": 100
+  }
+ },
+ "memoria": {
+  "s1": {
+   "muestras": 1200,
+   "usada_mediana_mib": 3119.6,
+   "usada_max_muestreada_mib": 3139.0,
+   "mem_total_mib": 3915.9,
+   "disponible_min_mib": 776.9,
+   "psi_mem_full_s": 0.0,
+   "psi_cpu_some_s": 14.061
+  },
+  "s2": {
+   "muestras": 900,
+   "usada_mediana_mib": 3151.9,
+   "usada_max_muestreada_mib": 3167.4,
+   "mem_total_mib": 3915.9,
+   "disponible_min_mib": 748.4,
+   "psi_mem_full_s": 0.0,
+   "psi_cpu_some_s": 23.695
+  },
+  "pico_por_contenedor_mib": {
+   "tb-postgres-1": 207.7,
+   "tb-thingsboard-ce-1": 2771.4
+  },
+  "toda_la_corrida": {
+   "muestras": 2270,
+   "usada_mediana_mib": 3127.2,
+   "usada_max_muestreada_mib": 3171.4,
+   "mem_total_mib": 3915.9,
+   "disponible_min_mib": 744.5,
+   "psi_mem_full_s": 0.0,
+   "psi_cpu_some_s": 48.118
+  }
+ },
+ "contenedores": {
+  "tb-thingsboard-ce-1": {
+   "reinicios": 0,
+   "oom": false,
+   "estado": "running"
+  },
+  "tb-postgres-1": {
+   "reinicios": 0,
+   "oom": false,
+   "estado": "running"
+  }
+ },
+ "oom_nucleo": 0,
+ "oom_contenedores": 0,
+ "aprobado": true,
+ "motivos": []
+}

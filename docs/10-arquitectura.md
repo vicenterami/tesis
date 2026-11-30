@@ -1046,7 +1046,8 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
     carga» por tamaño de servidor (`docs/23`); la comparación de alerta y exportación se recorta. (Decidido el
     06/10/2026 como despliegue comparativo con el emulador propio y una cata en la Etapa 3; el método cambió el
     25/11/2026 porque ese emulador favorecía a la plataforma propia, `docs/23 §5.1`, y los pilotos de `docs/23 §9`
-    reemplazaron la cata.)
+    reemplazaron la cata.) **Medido el 27/11/2026:** las dos plataformas aprueban en 2 GB y en 4 GB; la memoria no las distingue en
+    estas cargas (`docs/23 §7.3`).
 15. **Lecciones de método (06/10):** toda migración lleva `SET LOCAL lock_timeout = '5s'`; cada barrido del supervisor
     deja una línea de resumen; las marcas que escribe el sistema sobre `dispositivo` no deben parecer una edición
     humana (decidido el 08/10: tabla `estado_dispositivo`, punto 27); «valor congelado» entra como condición candidata.

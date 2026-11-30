@@ -1,6 +1,7 @@
 # Comparación medida con los referentes (TT-40): protocolo
 
-> Versión 1, 25 de noviembre de 2026. **Estado: listo para congelar.** El protocolo se congela con un commit propio ANTES de la primera
+> Versión 1, 25 de noviembre de 2026. **Estado: congelado el 27/11/2026 (commit `9baa0c4`) y medido después, con ese protocolo; el resultado está en
+> §7.3.** El protocolo se congela con un commit propio ANTES de la primera
 > corrida válida, y desde ese commit cada cambio se anota en §10 con su fecha y su motivo (regla 4 de `docs/09 §2`). Las corridas hechas
 > antes del congelamiento son pilotos (§9): validan el banco y sus resultados no se informan.
 > Banco: `plataforma/pruebas/comparacion/` (su `LEEME.md` dice qué hace cada guion). Método general: `docs/09` §1–§3.
@@ -214,6 +215,29 @@ datos de una figura (`tabla.py` arma `tabla.md` y `figura.csv` de los datos crud
 ve, así que «usa más» no es «necesita más», y **nunca** se escribe «X veces menos». Los datos crudos de cada corrida se publican con los
 guiones. Todo resultado se reporta, también los desfavorables a la plataforma propia.
 
+### 7.3 Resultado de la medición del 27/11/2026
+Nueve corridas del plan (semilla 20261127), todas válidas y todas con resultado; ThingsBoard CE v4.3.1.8. La tabla completa y el CSV de
+la figura, tal como los escribe `tabla.py`, están en `plataforma/pruebas/comparacion/resultados/2026-11-27/`, junto con el `resultado.json`
+de cada corrida (veredicto, puntos, muertes por memoria del núcleo y de los contenedores). La tabla de abajo es una transcripción de esa.
+Fila A: configuración por omisión; fila B: la que prescribe la guía del referente (§4.3); la plataforma propia tiene una sola. OpenRemote
+no se midió en el plazo (§4.4).
+
+| Plataforma | Fila | RAM | Aprueba | Lista (s) | S1 puntos | S2 puntos | S2 MiB, mediana |
+|---|---|---|---|---|---|---|---|
+| Propia | A | 2 GB | 3 de 3 | 23,1 · 23,1 · 23,2 | 400 de 400 | 90 000 de 90 000 | 510 · 505 · 505 |
+| Propia | A | 4 GB | 1 de 1 | 23,2 | 400 de 400 | 90 000 de 90 000 | 599 |
+| ThingsBoard CE | A | 2 GB | 3 de 3 | 25,4 · 27,8 · 26,3 | 400 de 400 | 90 000 de 90 000 | 1 332 · 1 294 · 1 338 |
+| ThingsBoard CE | A | 4 GB | 1 de 1 | 24,5 | 400 de 400 | 90 000 de 90 000 | 1 433 |
+| ThingsBoard CE | B | 4 GB | 1 de 1 | 29,2 | 400 de 400 | 90 000 de 90 000 | 3 152 |
+
+**Desenlace: R3 (§8), con el hecho de R2** (la combinación se anota en §10 como desviación de «sin retoques»). ThingsBoard CE aprobó
+también en 2 GB con su configuración por omisión (3 de 3 según el criterio de §7.1: ningún punto perdido, ninguna muerte por memoria,
+ningún reinicio), por debajo de los 4 GB que su guía declara para pruebas. Con este experimento
+no corresponde afirmar que el sistema desarrollado sea más liviano que el referente: «La memoria no distingue a estas plataformas en
+estas cargas. La justificación de esta plataforma descansa en la operación por personal no técnico, el formato abierto, la licencia y el
+alcance, no en la memoria.» Los MiB de la tabla son descripción (§7.2): difieren entre las dos plataformas, pero una JVM ocupa la
+fracción de la memoria que ve, así que la cifra mayor no prueba que necesite más, y el veredicto (aprueba o no) es el mismo. El resultado vale para ThingsBoard y para estas cargas (§8).
+
 ## 8. Conclusiones escritas ANTES de medir
 
 Para cada referente medido, el informe usará la frase del desenlace que ocurra, sin retoques:
@@ -259,6 +283,7 @@ Los pilotos validan el banco y **no** se informan. Cada cambio posterior a un pi
 | 25/11/2026 | Instalación de la propia: la persona administradora acepta los términos de uso vigentes | En el piloto 2 la consulta de historial de S2 respondió 403 (`terminos_pendientes`, `docs/20 §12`): una persona real los acepta al entrar por primera vez. |
 | 27/11/2026 | Veredicto: no aprueba la corrida que no envió toda la carga declarada, con algún dispositivo sin conectar, sin muestras del sistema (tampoco en la ventana de un escenario) o sin estado final de los contenedores | Una revisión del evaluador mostró que una corrida podía aprobar con menos carga que la declarada o sin haber medido memoria ni reinicios. La prueba plantada pasó de 9 a 14 comprobaciones y exige el motivo de cada caso. |
 | 27/11/2026 | Tabla: entran solo las corridas del plan de esa medición, y la que no dejó resultado cuenta como «no completó» | Una corrida que abortaba desaparecía del «k de n». |
+| 29/11/2026 | Desenlace informado: la frase de R3 completa y literal, precedida por el hecho que describe R2 (el referente aprobó en 2 GB, bajo su mínimo declarado), en vez de una sola de las dos frases | El resultado cumple a la vez lo que describen R2 y R3 (aprueba en 2 GB bajo el mínimo declarado, y sin muertes por memoria); se eligió la conclusión más desfavorable a la plataforma propia y se conserva el hecho. Es una desviación de «sin retoques» de §8, declarada después de medir. |
 | 27/11/2026 | Corrida válida: exige las duraciones del protocolo (1200 s y 900 s), los dos escenarios, la semilla 1 y, para la fila B, 4 GB; la base solo queda «lista» si Docker respondió | Antes una corrida sin S2 o con otra semilla entraba a la tabla como válida, y el marcador de la base se imprimía aunque la instalación de Docker fallara. |
 
 ## 11. Amenazas a la validez (se declaran en el informe)
