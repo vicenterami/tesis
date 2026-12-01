@@ -5922,6 +5922,44 @@ base, con la guarda de los recorridos del panel (antes de borrar, cero eventos d
 **0** filas. Ningún registro del emisor ni archivo de datos contuvo una clave (búsqueda de las 10 claves en los CSV y de «clave»,
 «password» y «credencial» en el registro). El contenedor del emisor se quitó y las credenciales y el token se borraron con `shred`.
 
+### 104.1 Resultado de las 72 horas en el servidor de prueba (27 al 30/11/2026)
+
+**Aprueba RNF-18: 99,90 % de disponibilidad** (4 316 de 4 320 minutos; el 99 % admite 43 no disponibles) **y RNF-17: 173,9 MiB de memoria
+máxima** de la plataforma completa (límite, 2 048 MiB). Ventana pedida: del 27/11/2026 a las 21:01 UTC al 30/11/2026 a las 21:01 UTC, sobre
+el commit desplegado ese día y sin ningún despliegue durante la medición. Diez equipos de un sitio propio de la prueba, cada 60 s, por
+MQTT con TLS a través del proxy. La salida completa de `resumen.sh` está en `plataforma/pruebas/ventana/resultados/2026-11-27/resumen.md`.
+
+| Medida | Resultado |
+|---|---|
+| Disponibilidad con la regla completa | 4 316 de 4 320 minutos (99,90 %) |
+| Minutos no disponibles | 4, en 2 incidentes: las dos caídas provocadas |
+| Solo el emisor · solo `/salud` | 4 318 de 4 320 (99,95 %) cada uno |
+| Mensajes confirmados por el broker (PUBACK) en la ventana | 43 200 de 43 200 esperados (10 equipos × 4 320 minutos) |
+| Confirmados que están guardados | 43 200 mensajes distintos (86 400 lecturas, 0 en cuarentena): no falta ninguno |
+| Tiempo de respuesta de `/salud` | mediana 6 ms; p95 6 ms |
+| Frescura del último dato en la vista pública | mediana 122 s; máxima 301 s (tope de la regla: 480 s) |
+| Memoria de la plataforma (base, broker, backend y proxy) | mediana 149,0 MiB; máxima 173,9 MiB |
+| Memoria por servicio, máxima | backend 88,9 MiB · base 73,2 MiB · proxy 19,7 MiB · broker 10,8 MiB |
+| Reinicios automáticos | 0 en los cuatro servicios |
+| Crecimiento del uso de disco | 438 MiB en las 72 horas (todo el servidor, no solo la plataforma) |
+
+| Caída provocada | Minutos no disponibles | Lo que vio la sonda | Detección |
+|---|---|---|---|
+| Backend detenido a propósito (27/11, 22:08 UTC; unos 90 s según el procedimiento) | 2 | `/salud` 502; backend y proxy no sanos; el dato sin frescura | a los 27 s |
+| Broker detenido a propósito (27/11, 23:15 UTC; unos 90 s según el procedimiento) | 2 | broker no sano; equipos desconectados o sin su confirmación | a 1 s |
+
+**Cómo leerlo.** (1) Los cuatro minutos no disponibles son las dos caídas que se provocaron a propósito para probar la detección; no se
+descuentan del veredicto. Fuera de ellas no hubo ningún minuto no disponible. (2) El emisor cuenta 43 199 enviados y 43 200 confirmados
+«en el minuto»: uno cuenta por el minuto del envío y el otro por el del PUBACK, y uno cruzó el borde de la ventana; por la marca de
+tiempo del mensaje, que es la cuenta que decide, son 43 200 de 43 200. (3) Las 10 reconexiones son las de los diez equipos tras la
+caída del broker (5 en el minuto de las 23:16 y 5 en el de las 23:17; ninguna otra en las 72 horas). (4) La sonda había registrado 71 minutos antes del inicio pedido (el ensayo de una hora del instrumento en el mismo
+servidor), todos disponibles; el resumen juzga también la peor ventana de 72 horas sobre todo lo registrado y da los mismos 4 minutos.
+(5) La memoria es la de esta carga, diez equipos cada minuto: «bajo carga» lo cubren las corridas del banco (§2, §3 y §10).
+
+**Lo que este resultado no dice.** Mide la plataforma dentro del servidor: la red del campus y el acceso desde fuera no entran en la
+cifra. Es una ventana, en un servidor y con una carga; no es una disponibilidad anual. El crecimiento del disco es del servidor completo,
+que comparte otros usos, así que no sirve para proyectar el almacenamiento (eso está en `docs/14 §2.1`).
+
 ## 105. «Cargar en el equipo»: la red y la credencial por USB, sin placa (docs/19 §4, Z; 25/11/2026)
 
 **Qué se prueba.** Que el alta cargue la red Wi-Fi, el servidor y la credencial en un equipo con el firmware del proyecto por el puerto
