@@ -453,10 +453,18 @@
         </div>
         <div class="campo">
           <label for="{uid}-estado">Estado</label>
-          <select id="{uid}-estado" bind:value={form.estado} aria-describedby="{uid}-estado-ayuda" data-campo="estado">
-            {#each ESTADOS_CONFIGURABLES as e (e)}<option value={e}>{e === 'activo' ? 'Activo' : 'En mantenimiento'}</option>{/each}
-          </select>
-          <span class="ayuda-campo" id="{uid}-estado-ayuda">En mantenimiento no genera alertas ni se espera de él (RF-22); la baja está más abajo en esta pantalla, en «Credencial y baja».</span>
+          {#if dd.estado === 'baja'}
+            <!-- Dado de baja: el formulario solo sabe «activo» y «mantenimiento», y mostrar «Activo» aquí sería falso (visto en el servidor el 30/11/2026). -->
+            <select id="{uid}-estado" disabled aria-describedby="{uid}-estado-ayuda" data-campo="estado">
+              <option selected>Dado de baja</option>
+            </select>
+            <span class="ayuda-campo" id="{uid}-estado-ayuda">Dado de baja: no se configura ni se vuelve a activar desde el panel; su historial se conserva.</span>
+          {:else}
+            <select id="{uid}-estado" bind:value={form.estado} aria-describedby="{uid}-estado-ayuda" data-campo="estado">
+              {#each ESTADOS_CONFIGURABLES as e (e)}<option value={e}>{e === 'activo' ? 'Activo' : 'En mantenimiento'}</option>{/each}
+            </select>
+            <span class="ayuda-campo" id="{uid}-estado-ayuda">En mantenimiento no genera alertas ni se espera de él (RF-22); la baja está más abajo en esta pantalla, en «Credencial y baja».</span>
+          {/if}
         </div>
         <div class="campo">
           <label for="{uid}-intervalo">Intervalo esperado (segundos)</label>

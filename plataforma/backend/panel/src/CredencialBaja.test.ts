@@ -200,12 +200,18 @@ describe('Configurar: dar de baja', () => {
     expect(deshabilitado('[data-dar-de-baja]')).toBe(true);
     expect(deshabilitado('[data-rotar]')).toBe(true);
     expect(hay('[data-confirmar-baja-aviso]')).toBe(false);
+    // El campo Estado dice lo que es: antes mostraba «Activo» en un equipo dado de baja.
+    expect((q('[data-campo="estado"]') as HTMLSelectElement).disabled).toBe(true);
+    expect(texto('[data-campo="estado"]').trim()).toBe('Dado de baja');
   });
 
   it('el operador técnico no puede: botón desactivado con su motivo', async () => {
     await listo(sesion(['leer', 'escribir', 'configurar'], 'operador'));
     expect(deshabilitado('[data-dar-de-baja]')).toBe(true);
     expect(texto('[data-credencial-baja]')).toContain('el operador técnico no puede');
+    // Activo: el campo Estado ofrece sus dos valores y está habilitado.
+    expect((q('[data-campo="estado"]') as HTMLSelectElement).disabled).toBe(false);
+    expect(texto('[data-campo="estado"]')).toContain('Activo');
     expect(deshabilitado('[data-rotar]')).toBe(false); // rotar sí
     await fireEvent.click(q('[data-dar-de-baja]'));
     expect(hay('[data-confirmar-baja-aviso]')).toBe(false);

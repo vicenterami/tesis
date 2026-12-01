@@ -2106,7 +2106,8 @@ crea o cambia algo tiene su inversa en el mismo lugar, y la inversa no pierde da
      condiciones abiertas; lo que envíe después queda entre las rechazadas como «dado de baja»; su historial de mediciones se conserva y se sigue
      pudiendo consultar y exportar; **no se puede deshacer desde el panel** (no existe «volver a dar de alta»). Al confirmar, la pantalla se
      relee (queda todo desactivado, como con cualquier equipo dado de baja) y el aviso dice cuántas credenciales se revocaron y cuántas condiciones
-     se cerraron; un 409 («ya estaba dado de baja») también relee.
+     se cerraron; un 409 («ya estaba dado de baja») también relee. En un equipo dado de baja el campo «Estado» de la pantalla dice
+     «Dado de baja», desactivado (el formulario solo conoce «Activo» y «En mantenimiento», y mostraba «Activo»: corregido el 30/11/2026).
    - Ambas dejan su línea en «Actividad» (`rotacion`, `baja`), con quién. Los textos que prometían estas acciones («se reemplaza desde la ficha», «dalos
      de baja antes de retirar la zona») apuntan ahora a «Configurar», sección «Credencial y baja». ✅ panel, 30/11/2026.
 
