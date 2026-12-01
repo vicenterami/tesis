@@ -72,7 +72,7 @@ por día × 365 × 180 B; tramas crudas por año = nodos × (86 400 / intervalo)
 | 1 000 nodos (diez sectores de 100) | 60 s | 16,7 | 8,6 millones | 568 GB | 321 GB |
 | 1 000 nodos | 300 s | 3,3 | 1,7 millones | 114 GB | 64 GB |
 
-Con un disco de 40 GB (el del servidor de referencia, §3): 100 nodos cada 5 min suman ≈ 17,8 GB por año (11,4 de mediciones más 6,4 de tramas crudas), es decir ≈ 2,2 años; ≈ 2 años contando sistema, imágenes, cuarentena y registros (≤ 200 MB, §1). Es la cifra de la presentación. Conservar la trama cruda cuesta ese disco (con el plazo de 30 días eran ≈ 3,5 años): quien tenga poco disco define `RETENCION_TRAMA_DIAS` y renuncia a rellenar más atrás de ese plazo (`docs/10 §8.4` punto 73 viii).
+Con un disco de 40 GB (el del servidor de referencia, §3): 100 nodos cada 5 min suman ≈ 17,8 GB por año (11,4 de mediciones más 6,4 de tramas crudas), es decir algo más de 2 años (40 / 17,8); ≈ 2 años contando sistema, imágenes, cuarentena y registros (≤ 200 MB, §1). Es la cifra de la presentación. Conservar la trama cruda cuesta ese disco (con el plazo de 30 días eran ≈ 11,9 GB por año y ≈ 3,4 años): quien tenga poco disco define `RETENCION_TRAMA_DIAS` y renuncia a rellenar más atrás de ese plazo (`docs/10 §8.4` punto 73 viii).
 
 **Lo que dice la tabla.** (1) La CPU y la memoria sobran: mil nodos de 6 canales cada minuto son 100 lecturas/s, ≈ 12 % de las ≈ 818 medidas (4 % si se cuenta en tramas, pero cada trama de 6 lecturas pesa más que las de 2 del emulador). (2) El
 que manda es el **disco**, y lo mueve el intervalo: pasar de 60 a 300 s lo divide por cinco; por eso el intervalo se declara

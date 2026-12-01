@@ -212,8 +212,9 @@ combinación se reporta k de 3 en 2 GB (con los tres valores) y el resultado de 
 ### 7.2 Qué se publica
 Una tabla (plataforma y fila × tamaño: lista en s, aprueba k/n, puntos guardados/esperados, memoria mediana y máxima en S1 y S2) y los
 datos de una figura (`tabla.py` arma `tabla.md` y `figura.csv` de los datos crudos; la figura se dibuja de ese CSV). Los MiB son descripción: para una JVM la memoria crece hasta el porcentaje de la RAM que
-ve, así que «usa más» no es «necesita más», y **nunca** se escribe «X veces menos». Los datos crudos de cada corrida se publican con los
-guiones. Todo resultado se reporta, también los desfavorables a la plataforma propia.
+ve, así que «usa más» no es «necesita más», y **nunca** se escribe «X veces menos». De cada corrida se publica su `resultado.json`
+(veredicto, puntos, memoria y muertes por memoria) junto a la tabla y los guiones; las muestras por segundo y los registros crudos
+quedan en el equipo de medición (corregido el 30/11/2026: decía que se publicaban todos). Todo resultado se reporta, también los desfavorables a la plataforma propia.
 
 ### 7.3 Resultado de la medición del 27/11/2026
 Nueve corridas del plan (semilla 20261127), todas válidas y todas con resultado; ThingsBoard CE v4.3.1.8. La tabla completa y el CSV de
@@ -237,6 +238,26 @@ no corresponde afirmar que el sistema desarrollado sea más liviano que el refer
 estas cargas. La justificación de esta plataforma descansa en la operación por personal no técnico, el formato abierto, la licencia y el
 alcance, no en la memoria.» Los MiB de la tabla son descripción (§7.2): difieren entre las dos plataformas, pero una JVM ocupa la
 fracción de la memoria que ve, así que la cifra mayor no prueba que necesite más, y el veredicto (aprueba o no) es el mismo. El resultado vale para ThingsBoard y para estas cargas (§8).
+
+**P4 y P5, descriptivas y sin puntaje** (agregado el 30/11/2026, de los archivos que dejaron el instalador y cada corrida: `imagenes.txt`,
+`alta.txt` y `fases.csv` de la instalación del 25/11/2026, una por plataforma; `versiones.txt` y `estado-final.csv` de las nueve corridas,
+iguales entre sí dentro de cada plataforma; de cada corrida se versiona su `resultado.json`; estos otros archivos quedaron en el equipo de medición). Los tiempos de la instalación son de una sola ejecución: describen, no comparan con rigor.
+
+| Medida | Propia | ThingsBoard CE v4.3.1.8 |
+|---|---|---|
+| Contenedores en marcha (P4) | 4: proxy, backend, broker y base | 2: aplicación y base |
+| Imágenes, tamaño en disco según Docker (P4) | 2,60 GB: base 2,03 GB, backend 446 MB, proxy 93,3 MB, broker 41,8 MB | 2,98 GB: aplicación 2,33 GB, base 650 MB |
+| De «arranca Docker» a «lista» (P4; tabla de arriba) | 23,1 a 23,2 s | 24,5 a 29,2 s |
+| Llamadas a la API para dar de alta 101 dispositivos (P5) | 101, más 1 para crear el sitio: una por dispositivo, que devuelve su credencial | 202, más 1 de inicio de sesión: crear y leer la credencial |
+| Tiempo de esas altas, una ejecución (P5) | 18,5 s | 7,0 s |
+
+Lo que se lee de ahí, sin más: en disco la del referente pesa un 15 % más y en quedar lista tarda entre un 6 % y un 26 % más, diferencias
+que una sola instalación por plataforma no permite afirmar como ventaja; la propia corre en más contenedores (el proxy y el broker van
+aparte); pide la mitad de las llamadas por dispositivo, pero cada una tarda más (en esa
+llamada también se crea el cliente del dispositivo en el broker; la causa de la diferencia no se midió), de modo que dar de alta los 101
+tardó más del doble que en el referente.
+El alta por lote de la plataforma propia no se usó ni se cuenta (§5.4). **No se contó** la segunda parte de P5, los pasos de la guía
+oficial entre una instalación nueva y el primer dato visible: exige leer y citar la guía de cada plataforma y no se hizo en el plazo.
 
 ## 8. Conclusiones escritas ANTES de medir
 

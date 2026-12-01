@@ -991,8 +991,8 @@ del fabricante de la pasarela (137 afirmaciones, en un registro del autor que no
    un mensaje no confirmado se reentrega al volver; el índice único `(canal, instante)` evita duplicarlo. Esto
    habilita lotes transaccionales si la carga lo exige (se mide con el emulador, TT-28).
 5. **Trama cruda aceptada, con retención propia.** Además de la cuarentena, se guarda la trama original de
-   cada mensaje aceptado (tabla `trama`, `docs/08 §8`) con retención configurable (variable de entorno,
-   30 días por defecto; 3 650 desde el 30/11/2026, §8.4 punto 73 viii) para auditoría y re-decodificación si un adaptador tuvo un error.
+   cada mensaje aceptado (tabla `trama`, `docs/08 §8`) con retención configurable (variable de entorno;
+   3 650 días por defecto desde el 30/11/2026, 30 hasta entonces: §8.4 punto 73 viii) para auditoría y re-decodificación si un adaptador tuvo un error.
 6. **Vista pública de solo lectura por enlace, no un tercer rol.** Lo que pide el entrevistado (dashboard
    simplificado para estudiantes, sin datos crudos) se resuelve con un dashboard publicable: enlace con
    token, solo lectura, con las magnitudes, la ventana y las zonas que elige el administrador; la agregación es solo el promedio. Es el patrón de los referentes

@@ -101,6 +101,7 @@ for (const caso of casos) {
     await p.reload();
     await p.locator('[data-exportar-sitio]').waitFor({ timeout: 15000 });
     comprobar((await p.getAttribute('[data-exportar-sitio]', 'href')) === `#/exportar?sitio=${sitio}`, `${etiqueta}: la ficha ofrece «Exportar todo el sitio» con el código de su sitio`);
+    const respEstimacion = p.waitForResponse((r) => /\/exportar\/estimacion/.test(r.url()) && r.status() === 200, { timeout: 15000 });
     await p.click('[data-exportar-sitio]');
     await p.locator('[data-formulario-exportar]').waitFor({ timeout: 15000 });
     comprobar((await p.locator('[data-ir-exportar]').count()) === 1, `${etiqueta}: «Exportar datos» está en el menú de quien investiga en el sitio`);
@@ -109,7 +110,9 @@ for (const caso of casos) {
     const cuenta = `≈ ${numero(esperado.mediciones)} mediciones, ${numero(esperado.tramas)} tramas y ${numero(esperado.eventos)} eventos; unos `;
     comprobar(t.startsWith(cuenta) && t.endsWith(' en CSV.'), `${etiqueta}: la estimación de los últimos 30 días dice lo sembrado y el tamaño en CSV`, t);
     const retencion = limpio(await p.textContent('[data-retencion]'));
-    comprobar(retencion === 'Las tramas originales se guardan 30 días: este rango las trae todas.', `${etiqueta}: con la línea de la retención de las tramas`, retencion);
+    // El plazo es el que la propia API declara en la estimación (retencion_tramas_dias): la frase se compara con ESE número, no con cualquiera.
+    const dias = (await (await respEstimacion).json()).retencion_tramas_dias;
+    comprobar(Number.isInteger(dias) && retencion === `Las tramas originales se guardan ${dias} días: este rango las trae todas.`, `${etiqueta}: con la línea de la retención de las tramas (${dias} días, los de la estimación)`, retencion);
     await sinDesborde(p, `${etiqueta}, la pantalla con su estimación`);
     await foto(p, '1-exportar');
   });

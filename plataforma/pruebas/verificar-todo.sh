@@ -1610,6 +1610,12 @@ if [ "$r" = 3 ]; then omitidos="$omitidos 4c-cargar"; elif [ "$r" != 0 ]; then f
 # un nodo y personas de descarte que borra al salir, y cuenta que no quede nada. Mismas reglas de omisión.
 bash plataforma/pruebas/panel-enlace-e2e.sh; r=$?
 if [ "$r" = 3 ]; then omitidos="$omitidos 4c-enlace"; elif [ "$r" != 0 ]; then fallos=$((fallos+1)); fi
+# 30/11/2026: «Credencial y baja» en P6 (docs/19 §4, AB, punto 7): el operador técnico no puede dar de baja; rotar y dar de baja no envían
+# hasta confirmar; la credencial nueva sale oculta, se muestra y «Ya la cargué» la quita; en la base, el evento, la credencial anterior
+# inactiva y el estado `baja`; a 390 y 1 280 px, sin desborde; un sitio, equipos y personas de descarte que borra al salir, y cuenta que no
+# quede nada ni en la base ni en el broker. Mismas reglas de omisión.
+bash plataforma/pruebas/panel-credencial-e2e.sh; r=$?
+if [ "$r" = 3 ]; then omitidos="$omitidos 4c-credencial"; elif [ "$r" != 0 ]; then fallos=$((fallos+1)); fi
 
 paso "4d. Semilla de demostración: respeta la clave de quien ya eligió la suya (persona_temporal en conservar y rotar, con una persona de descarte)"
 # 13/11/2026: cada corrida de la semilla anulaba la clave propia de las personas de demostración y cortaba sus sesiones. La prueba usa una
