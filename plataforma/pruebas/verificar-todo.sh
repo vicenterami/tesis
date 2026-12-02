@@ -625,6 +625,9 @@ paso "2m. Proxy: la plantilla nginx.conf renderizada y válida (nginx -T con la 
 # 07/10: la configuración del proxy se valida sin levantar nada. Si faltan los certificados de desarrollo
 # (bash plataforma/proxy/ca-desarrollo.sh) o la imagen no se puede construir, el paso se omite y lo dice: nunca se da por
 # bueno sin haberlo revisado. 08/10: la imagen es la oficial fijada más parches de Alpine (proxy/Dockerfile; docs/11 §4).
+# 02/12/2026 (docs/16 §112): la plantilla fijaba protocolos y no cifrados, y TLS 1.2 aceptaba CBC e intercambio RSA. Se exige ssl_ciphers en
+# los dos bloques (stream y http) y que cada cifrado declarado sea ECDHE con AEAD (GCM o POLY1305).
+cifrados_aead() { local l; l=$(grep -E '^\s*ssl_ciphers ' "$1"); [ "$(grep -c . <<<"$l")" = 2 ] && [ -z "$(sed -E 's/^\s*ssl_ciphers +//; s/;.*//' <<<"$l" | tr ':' '\n' | grep -vE '^ECDHE-.*(GCM|POLY1305)')" ]; }
 BASE_PROXY=$(grep -oE '^FROM nginx:[^ ]+' plataforma/proxy/Dockerfile | cut -d' ' -f2)
 IMG_PROXY=plataforma-proxy:verificar
 CERTS_DEV="$PWD/privado/certs-desarrollo"
@@ -644,8 +647,9 @@ elif docker run --rm -v "$PWD/plataforma/proxy/nginx.conf:/plantilla/nginx.conf.
        -e PROXY_NOMBRE=prueba.example -e PROXY_SECRETO=secreto-de-prueba-solo-para-renderizar "$IMG_PROXY" nginx -T >"$VT"/nginx.txt 2>&1; then
   if [ "$(grep -c 'server_name prueba.example;' "$VT"/nginx.txt)" = 2 ] && grep -q 'ssl_reject_handshake on;' "$VT"/nginx.txt \
      && grep -q 'proxy_set_header   Host \$http_host;' "$VT"/nginx.txt && ! grep -q '\${PROXY_NOMBRE}' "$VT"/nginx.txt \
-     && grep -q 'X-Proxy-Secreto "secreto-de-prueba-solo-para-renderizar"' "$VT"/nginx.txt; then
-    echo "OK    nginx -T: plantilla renderizada y válida ($BASE_PROXY + parches): server_name en 443 y 80, saludo TLS rechazado para otros nombres, secreto del proxy en la cabecera"
+     && grep -q 'X-Proxy-Secreto "secreto-de-prueba-solo-para-renderizar"' "$VT"/nginx.txt \
+     && cifrados_aead "$VT"/nginx.txt; then
+    echo "OK    nginx -T: plantilla renderizada y válida ($BASE_PROXY + parches): server_name en 443 y 80, saludo TLS rechazado para otros nombres, secreto del proxy en la cabecera, solo cifrados ECDHE con AEAD"
   else echo "FALLA nginx -T pasó pero lo renderizado no es la plantilla con el nombre puesto (¿se montó en /etc/nginx/nginx.conf?)"; fallos=$((fallos+1)); fi
 else echo "FALLA nginx -T:"; grep -E "emerg|nginx:" "$VT"/nginx.txt | sed 's/^/  /'; fallos=$((fallos+1)); fi
 

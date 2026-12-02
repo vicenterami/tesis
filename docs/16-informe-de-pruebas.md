@@ -6428,4 +6428,55 @@ de producción es `ws`, que llega como dependencia de `mqtt`: el backend se cone
 `docker-compose.yml`), no por WebSocket, así que ese código no se ejercita; se corrige igual, el mismo día. Después: `pnpm audit --audit-level=high` sin avisos altos ni críticos (queda uno
 moderado), y `pnpm verificar` en verde (las 1151 pruebas del backend, 1 245 ejecuciones en 87 archivos, y las 780 del panel, en 55 archivos).
 
+## 112. Análisis externo de TLS con testssl.sh, en los dos puertos del proxy, y corrección de los cifrados (docs/11 §3; 02/12/2026)
+
+**Qué se prueba.** Lo que una herramienta ajena al proyecto encuentra en la capa TLS: protocolos, cifrados, certificado, cabeceras y las
+vulnerabilidades conocidas de TLS. Hasta hoy los controles de cifrado se probaban solo con comprobaciones propias (§9).
+
+**Método.** `testssl.sh` 3.2 (GPL-2.0; se usa como herramienta, no se redistribuye), desde su imagen oficial fijada por digest, sin
+privilegios y sin capacidades, contra el proxy de la pila local (la misma plantilla `nginx.conf` del servidor, con los certificados de
+desarrollo), una vez por puerto:
+
+```
+docker run --rm --network host --cap-drop ALL --security-opt no-new-privileges ghcr.io/testssl/testssl.sh@sha256:3016ddbe55c426d25a68364be6a19f7cb91cde335cb7b094df70ec67d6214ce4 --quiet --color 0 --warnings batch localhost:443
+```
+
+y lo mismo con `localhost:8883`. Cada corrida tarda unos 70 s.
+
+| Aspecto | 443 (personas y HTTP de equipos) | 8883 (MQTT de equipos) |
+|---|---|---|
+| Protocolos | SSLv2, SSLv3, TLS 1.0 y TLS 1.1 no ofrecidos; TLS 1.2 y TLS 1.3 ofrecidos | igual |
+| Vulnerabilidades conocidas | 19 pruebas: 18 sin hallazgo (entre ellas Heartbleed, CCS, Ticketbleed, ROBOT, renegociación, CRIME, BREACH, POODLE, SWEET32, FREAK, DROWN, LOGJAM, BEAST, Winshock y RC4) y LUCKY13 «potencialmente vulnerable» | 18 pruebas (BREACH es solo de HTTP): 16 sin hallazgo, Ticketbleed no aplica (no es HTTP) y LUCKY13 igual |
+| Cifrados | con secreto hacia adelante y AEAD ofrecidos; **además**, entre los 25 de TLS 1.2, 14 cifrados CBC y 14 con intercambio RSA, sin secreto hacia adelante (8 de ellos, CBC), y sin orden de preferencia del servidor | igual |
+| Certificado | RSA de 2 048 bits, SHA-256, coincide con el nombre; cadena **no confiable** para la herramienta y sin CRL ni OCSP | igual |
+| Cabeceras | HSTS de 365 días, CSP, `X-Frame-Options`, `X-Content-Type-Options` y `Permissions-Policy` presentes | no aplica |
+| Nota de la herramienta | B (93 puntos; limitada a B por la cadena de confianza) | igual |
+
+**Lectura.** (1) Lo que el diseño promete se confirma desde fuera: nada anterior a TLS 1.2 (`docs/10 §2`) y las cabeceras de `docs/11 §3`.
+(2) La cadena no confiable y la falta de CRL y OCSP son las esperables de una autoridad de certificación propia: el certificado lo firma la
+CA de la instalación, que la herramienta no conoce; los equipos sí la llevan cargada. No es un defecto, pero la herramienta lo marca como
+crítico y alto, y es lo que limita la nota a B. (3) **Hallazgo real:** la plantilla del proxy fija los protocolos y no los cifrados, así que TLS 1.2 acepta
+también cifrados CBC y de intercambio RSA; de ahí LUCKY13.
+
+**Corrección y segunda medición (el mismo día).** La plantilla declara ahora, para los dos puertos, solo cifrados de intercambio ECDHE con
+cifrado autenticado (AEAD) y el orden de preferencia del servidor. Medido con la misma orden contra un proxy desechable levantado con la
+plantilla corregida (misma imagen y certificados, en otros puertos):
+
+| | Antes | Después |
+|---|---|---|
+| Cifrados de TLS 1.2 | 25: 11 con AEAD y 14 CBC; 14 de los 25 con intercambio RSA, sin secreto hacia adelante | 3, todos ECDHE con AEAD (AES-128-GCM, AES-256-GCM, ChaCha20-Poly1305) |
+| Cifrados de TLS 1.3 | 3 | 3, sin cambio |
+| LUCKY13 | potencialmente vulnerable | no vulnerable |
+| Orden de preferencia | sin orden del servidor | del servidor |
+| Nota | B (93), por la cadena | B (93), por la cadena |
+
+Plantado: un cliente que ofrece solo `AES256-SHA` en TLS 1.2 recibe `handshake failure`; con `ECDHE-RSA-AES128-GCM-SHA256` y con TLS 1.3
+entra. El registro de conexiones MQTT del proxy anota desde hoy la versión y el cifrado de cada conexión (`"tls"` y `"cifrado"`), para
+saber con qué entra cada equipo.
+
+**Lo que NO está probado.** Que el nodo propio y la pasarela del campus negocien uno de los tres cifrados de TLS 1.2 que quedan o TLS 1.3
+(se verá en el registro al desplegar; por eso el servidor de prueba sigue con la plantilla anterior, `docs/11 §4`); el servidor de prueba
+(misma plantilla, otro certificado; solo se alcanza por la red privada); la aplicación con
+un analizador dinámico (rutas, formularios, sesión): este análisis cubre la capa TLS y las cabeceras de la respuesta a `/`.
+
 Hoy son 1151 pruebas unitarias del backend y 780 del panel.

@@ -93,9 +93,15 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 
 **TT-01 — criterios de aceptación** 🎯
 
+> **Cumplimiento al 02/12/2026.** De los 73 criterios de los 16 elementos del núcleo que los tienen se cumplen 60, 12 en parte y 1 no
+> (el de RF-29). Cada uno de esos 13 lleva su anotación fechada bajo el criterio; el resumen por elemento, con su evidencia, está en el
+> cuadro de criterios de aceptación del anexo del backlog del informe.
+
 - Un único comando levanta los cuatro servicios y todos quedan operativos.
+  *(02/12/2026: se cumple en parte: antes del comando hay que copiar y completar el archivo de variables, y el proxy es una capa aparte del Compose base, `plataforma/README.md`.)*
 - La base de datos aplica sus migraciones automáticamente en el primer arranque.
 - El entorno se levanta correctamente en una máquina distinta a la de desarrollo, sin ajustes manuales.
+  *(02/12/2026: se cumple en parte: en el servidor de prueba hubo ajustes manuales, `docs/14 §7.4`.)*
 - Ninguna credencial aparece en los archivos versionados (RNF-08); se leen de variables de entorno.
 
 **TT-02 — criterios de aceptación** 🎯
@@ -175,7 +181,9 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - La plataforma recibe el evento a través de la integración del servidor de red, sin conexión directa al nodo.
 - El payload decodificado por el servidor de red (la pasarela en la ruta B; el servidor de red externo en la ruta C, la del campus; ChirpStack propio en la ruta A, opcional) se normaliza correctamente al modelo interno (SenML).
 - RSSI, SNR, identificador del nodo y gateway quedan asociados al evento (RF-09).
+  *(02/12/2026: se cumple en parte: se guardan RSSI y SNR del mejor receptor si el nodo declara esos canales; el identificador de la pasarela receptora no se guarda, `docs/16 §106`.)*
 - Un evento recibido por dos gateways se almacena una sola vez (RF-10).
+  *(02/12/2026: se cumple en parte: probado con una trama que trae varios receptores; sin prueba con dos pasarelas reales.)*
 - Una trama LoRaWAN que repite el contador de trama (`fCnt`) de la última guardada del nodo se descarta sin ir a cuarentena, y el nodo se marca vivo (RF-10; 16/10/2026, `docs/10 §4.1`).
 - Un uplink que la pasarela entrega sin decodificar se decodifica con el perfil declarado en el alta del nodo, si lo tiene; si no, va a cuarentena diciendo qué activar (RF-04; 16/10/2026, `docs/10 §8.4` punto 47).
 - Un payload de longitud o contenido inválido se rechaza sin interrumpir la recepción de los demás (RNF-07).
@@ -234,6 +242,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - Deja registro de quién realizó el registro y cuándo (RF-23).
 - Tras el registro, el dispositivo aparece en el inventario y acepta eventos inmediatamente.
 - No requiere intervenir la configuración del servidor de red por separado.
+  *(02/12/2026: se cumple en parte: el alta crea el cliente del broker, pero la pasarela LoRaWAN se configura aparte, `docs/16 §45`.)*
 
 ## EP-08 · Supervisión de salud de enlace
 
@@ -255,6 +264,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - El *keep-alive* y el testamento (*Last Will*) de MQTT cuentan como evidencia de supervisión activa (RF-29).
   *(02/12/2026: reemplazado por una decisión de diseño; no se construyó. La caída se detecta por silencio, que vale para toda vía, y RF-29 pasó a* Could*, `docs/02` y `docs/10 §7`.)*
 - La detección funciona con independencia de la vía de llegada del dispositivo.
+  *(02/12/2026: se cumple en parte: el supervisor no distingue la vía y se probó con LoRaWAN y MQTT, `docs/16 §45` y `§53`; falta la caída de un equipo que reporta por HTTP.)*
 - Un dispositivo en mantenimiento no genera esta condición (RF-22).
 
 ## EP-09 · Seguridad y multi-tenencia
@@ -275,6 +285,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - Un sensor físico (LoRaWAN si el compañero lo entrega a tiempo; si no, el ESP32 por Wi-Fi del plan B)
   publica al menos una trama que el pipeline recibe, normaliza y guarda.
 - La medición guardada es consultable por la API con su valor, unidad y marca de tiempo reales.
+  *(02/12/2026: se cumple en parte: la corrida de 24 horas se comprobó con consultas a la base, `docs/16 §53`; la consulta por la API, solo en el banco.)*
 - Queda registrado (captura o registro) para poder mostrarse en la defensa.
 
 **TT-21 — criterios de aceptación** 🎯
