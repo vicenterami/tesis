@@ -249,7 +249,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 | ID | Elemento | Prior. | Etapa | Horas |
 |---|---|:---:|:---:|:---:|
 | **HU-14** | 🎯 **Como administrador de sitio**, quiero que la plataforma detecte que un dispositivo dejó de reportar, porque el silencio de un sensor es indistinguible de que no haya novedades | M | 3 | **7** |
-| **HU-15** | 🎯 **Como administrador de sitio**, quiero ver la calidad del enlace de cada dispositivo, para anticipar fallas antes de que ocurran — 🟡 construida y probada sin radio real el 25/11/2026 (la señal como canal declarado, «Agregar una magnitud» y «Red → Calidad del enlace»: `docs/19 §4` AA, `docs/16 §106`); se cierra al verla con las tramas reales de los nodos del campus | M | 4 | **4** |
+| **HU-15** | 🎯 **Como administrador de sitio**, quiero ver la calidad del enlace de cada dispositivo, para anticipar fallas antes de que ocurran — ✅ construida el 25/11/2026 (la señal como canal declarado, «Agregar una magnitud» y «Red → Calidad del enlace»: `docs/19 §4` AA, `docs/16 §106`) y cerrada el 02/12/2026 al verla con las tramas reales de los nodos del campus (`docs/16 §113`) | M | 4 | **4** |
 | **HU-16** | 🎯 **Como administrador de sitio**, quiero un indicador agregado de salud de mi sitio, para saber de un vistazo si algo requiere atención | M | 4 | **4** |
 | **HU-17** | **Como administrador de sitio**, quiero saber qué dispositivos tienen la batería baja, para planificar el mantenimiento | M | 4 | 3 |
 **HU-14 — criterios de aceptación** 🎯 — *elemento central de la tesis*

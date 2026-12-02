@@ -102,7 +102,7 @@
       IoT de diferentes fabricantes & \hecho{} con límite: dos entrevistas y 82 requerimientos; sin inventario ni encuesta \\
     \textbf{OE2} Implementar un prototipo que registre dispositivos, normalice sus datos y permita supervisarlos y consultarlos
       de forma centralizada: (a) mecanismos de comunicación y formatos, (b) arquitectura, modelo de datos y despliegue,
-      (c) núcleo con registro, alertas y panel & (a) y (b) \hecho; (c) \textcolor{curso}{\textbf{Parcial}}: núcleo 32 de 35 \\
+      (c) núcleo con registro, alertas y panel & (a) y (b) \hecho; (c) \textcolor{curso}{\textbf{Parcial}}: núcleo 33 de 35 \\
     \textbf{OE3} Evaluar el prototipo frente a los requerimientos, con pruebas funcionales, de rendimiento, de seguridad y de
       uso con personas & \textcolor{curso}{\textbf{Parcial}}: 34 de 35 casos con criterio aprobados; prueba de uso no realizada \\
     \bottomrule
@@ -318,14 +318,13 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
 
 \begin{frame}{Avance: núcleo y backlog}
   \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.31\textwidth}\cifra{núcleo 32 de 35}{elementos hechos; 92 \% en horas (166 de 180 h)}\end{column}
-    \begin{column}{0.31\textwidth}\cifra{46 de 80}{elementos del backlog; 58 \% en horas}\end{column}
-    \begin{column}{0.31\textwidth}\cifra{3}{parciales del núcleo (14 h)}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{núcleo 33 de 35}{elementos hechos; 94 \% en horas (170 de 180 h)}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{47 de 80}{elementos del backlog; 59 \% en horas}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{2}{parciales del núcleo (10 h)}\end{column}
   \end{columns}
   \smallskip\footnotesize
-  Tres elementos del núcleo quedan parciales porque dependen de infraestructura externa:
+  Dos elementos del núcleo quedan parciales porque dependen de infraestructura externa:
   \begin{itemize}
-    \item \textbf{HU-15 Calidad del enlace:} construida y probada sin radio real; falta verla con las tramas reales de los nodos del campus.
     \item \textbf{HU-02 Eventos LoRaWAN:} probada en terreno con la pasarela del campus; falta la ruta C (ChirpStack externo).
     \item \textbf{TT-22 Cifrado del transporte:} falta el certificado público para el broker de producción.
   \end{itemize}
@@ -340,7 +339,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{Pruebas con nodos emulados} y pérdida independiente del 1 \%: miden el supervisor, no un medio real; la carga
       se midió en corridas de hasta 15 min y sin red real.
     \item \textbf{Muerte brusca del broker con cola acumulada:} no se midió (RNF-05 se cumple con la cola casi vacía).
-    \item \textbf{Tres elementos del núcleo parciales} (HU-15, HU-02, TT-22).
+    \item \textbf{Dos elementos del núcleo parciales} (HU-02, TT-22).
   \end{itemize}
   \fuente{informe, conclusiones (Límites) y cuadro de cumplimiento}
 \end{frame}
@@ -351,7 +350,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item Aviso por correo, que pidió el caso de Geología.
     \item Muerte brusca del broker con cola acumulada y carga sostenida de horas.
     \item Inserción por lotes.
-    \item Calidad del enlace con radio real y estado de cada pasarela.
+    \item Estado de cada pasarela.
   \end{enumerate}
   \fuente{informe, conclusiones (trabajo futuro)}
 \end{frame}

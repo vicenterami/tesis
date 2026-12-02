@@ -6479,4 +6479,43 @@ saber con qué entra cada equipo.
 (misma plantilla, otro certificado; solo se alcanza por la red privada); la aplicación con
 un analizador dinámico (rutas, formularios, sesión): este análisis cubre la capa TLS y las cabeceras de la respuesta a `/`.
 
+## 113. Los dos nodos del campus en el servidor de prueba: tramas y calidad del enlace con radio real (HU-15, HU-02; 02/12/2026)
+
+**Qué se prueba.** Que la calidad del enlace (RF-27, HU-15), probada hasta hoy solo en el banco (§106), se guarda y se ve con tramas
+reales: los dos nodos LoRaWAN del campus, que llegan por la pasarela del campus al servidor de prueba (ruta B), con los canales `rssi` y
+`snr` agregados desde el panel.
+
+**Método.** Una consulta de solo lectura (`BEGIN READ ONLY`) a la base del servidor, sobre las últimas 24 horas y los últimos 14 días:
+
+```
+docker exec -i plataforma-timescaledb-1 psql -X -U plataforma -d plataforma -v ON_ERROR_STOP=1 -f - < plataforma/db/pruebas/nodos-lorawan.sql
+```
+
+Ventana de 24 horas: del 01/12/2026 17:16 al 02/12/2026 17:16 (UTC). Además, la ficha del nodo 2 vista en el panel del servidor el
+02/12/2026, con las gráficas de intensidad de señal y de relación señal/ruido del mismo periodo.
+
+| En 24 horas | Nodo 1 | Nodo 2 |
+|---|---|---|
+| Tramas guardadas | 192 (la última, el 01/12 a las 18:53 UTC) | 5 248 (una cada 16,5 s en promedio) |
+| Tramas en cuarentena | 0 | 0 |
+| Intensidad de señal, `rssi` (mín · mediana · máx) | −82 · −65 · −29 dBm | −81 · −54 · −36 dBm |
+| Relación señal/ruido, `snr` | 7,0 · 13,5 · 14,8 dB | 8,2 · 13,5 · 14,8 dB |
+| Temperatura | 0,0 · 26,0 · 31,0 °C | 18,1 · 22,2 · 46,6 °C |
+| Humedad relativa | 0,0 · 18,0 · 51,5 % | 10,0 · 48,1 · 54,1 % |
+| Tensión de la batería | 4,1 V | 4,1 V |
+| Lecturas por canal | 192 en cada uno de los cinco | 5 248 en cada uno de los cinco |
+| Condición `sin_comunicacion` abierta en la ventana | 1, sigue abierta (el nodo calló) | 1, cerrada sola al volver |
+
+Por día (hora de Chile), tramas del nodo 1 y del nodo 2: 24/11, 293 y 248; 01/12, 231 y 1 926; 02/12 hasta el corte, 0 y 3 338. Desde la
+primera trama (24/11) el servidor guarda 524 del nodo 1 y 5 512 del nodo 2.
+
+**Lectura.** Cada trama guardada trae su señal: las lecturas de `rssi` y `snr` son tantas como las tramas, en los dos nodos. Ninguna trama
+fue a cuarentena. El silencio del nodo 1 quedó como condición abierta, y el del nodo 2 se cerró solo: es la detección de RF-24 con equipos
+reales, sin intervención.
+
+**Lo que NO está probado.** Una sola pasarela, así que «el mejor receptor» coincide con el único. Entre el 25/11 y el 30/11 no hay tramas
+de ninguno de los dos y no se investigó la causa (nodos apagados o pasarela sin reenviar). El canal `bateria` de los dos nodos no tiene
+lecturas: envían tensión, no porcentaje. Cuánto tardó en abrirse cada condición de silencio no sale de esta consulta. La ruta C sigue sin
+probarse con un servidor de red real (HU-02).
+
 Hoy son 1151 pruebas unitarias del backend y 780 del panel.
