@@ -103,9 +103,15 @@ describe('lo que dice la norma de cada celda (ECMA-376 Parte 1)', () => {
     expect(l.filas[0]!.celdas.map((c) => (c?.tipo === 'numero' ? c.fecha : null))).toEqual([true, true, true, true, true, true, false, false, false, false, false, false, false, false]);
   });
   it('un formato de número enorme y hostil (muchos «[» o «"» sin cerrar) se recorre una vez: en menos de 100 ms', () => {
-    const t0 = performance.now();
-    expect([esFormatoDeFecha('['.repeat(200_000)), esFormatoDeFecha('"'.repeat(200_001)), esFormatoDeFecha(`${'[h'.repeat(100_000)}0`)]).toEqual([false, false, true]);
-    expect(performance.now() - t0).toBeLessThan(100);
+    // 02/12/2026: con una sola medida falló una vez de cinco con el equipo a batería (una pausa del proceso basta para pasar de 100 ms).
+    // Se toma la mejor de tres: una pausa no se repite tres veces y un recorrido que deja de ser lineal tarda de más en las tres.
+    let mejor = Infinity;
+    for (let i = 0; i < 3; i++) {
+      const t0 = performance.now();
+      expect([esFormatoDeFecha('['.repeat(200_000)), esFormatoDeFecha('"'.repeat(200_001)), esFormatoDeFecha(`${'[h'.repeat(100_000)}0`)]).toEqual([false, false, true]);
+      mejor = Math.min(mejor, performance.now() - t0);
+    }
+    expect(mejor).toBeLessThan(100);
   });
   it('la PRIMERA hoja visible según <sheets>, no la primera del zip ni la de rId1; una oculta delante se salta', async () => {
     const otra = { nombre: 'xl/worksheets/sheet2.xml', datos: hojaXml(fi(1, tx('A1', 'la segunda'))) };
