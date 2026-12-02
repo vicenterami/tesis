@@ -1,0 +1,9 @@
+corrida,persistencia,caso,repeticion,estado,enviadas,confirmadas,guardadas,confirmadas_sin_guardar,sin_puback_guardadas,sin_puback_sin_guardar,edad_ultimo_guardado_s,codigo_salida
+"persistencia-no-brusco-1",false,"brusco",1,"valida",1155,1155,1113,42,0,0,"sin","137"
+"persistencia-no-ordenado-1",false,"ordenado",1,"valida",1155,1155,1114,41,0,0,"sin","0"
+"persistencia-si-brusco-1",true,"brusco",1,"valida",1154,1154,1154,0,0,0,"108","137"
+"persistencia-si-brusco-2",true,"brusco",2,"valida",1154,1154,1154,0,0,0,"107","137"
+"persistencia-si-brusco-3",true,"brusco",3,"valida",1154,1154,1154,0,0,0,"108","137"
+"persistencia-si-ordenado-1",true,"ordenado",1,"valida",1154,1154,1154,0,0,0,"16","0"
+"persistencia-si-ordenado-2",true,"ordenado",2,"valida",1154,1154,1154,0,0,0,"216","0"
+"persistencia-si-ordenado-3",true,"ordenado",3,"valida",1154,1154,1154,0,0,0,"215","0"

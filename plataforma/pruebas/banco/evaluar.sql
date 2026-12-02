@@ -14,7 +14,9 @@ WITH e AS (
     FROM publicadas p
     LEFT JOIN medicion m ON m.canal_id = p.canal_id AND m.tiempo = p.tiempo
 ), desde AS (
-  SELECT min(enviado_en) AS t0 FROM banco.envio
+  -- t1 es el último envío: al detenerse el emulador TODOS los nodos callan y el supervisor abre «sin comunicación» con razón.
+  -- Esas alarmas posteriores al fin no son falsas ni verdaderas; hasta el 01/12/2026 se sumaban a las dos cuentas (docs/16 §109).
+  SELECT min(enviado_en) AS t0, max(enviado_en) AS t1 FROM banco.envio
 ), nodos AS (
   SELECT d.id, d.id_fisico, d.intervalo_esperado_s,
          EXISTS (SELECT 1 FROM banco.envio v WHERE v.id = d.id_fisico AND v.estado = 'rafaga') AS tuvo_caida
@@ -60,11 +62,16 @@ UNION ALL
 SELECT 'filas en cuarentena de emulados', count(*)::text, 'esperado 0 (las tramas son válidas)'
   FROM cuarentena q JOIN dispositivo d ON d.id = q.dispositivo_id WHERE d.id_fisico LIKE 'emu-%' AND q.recibido_en >= (SELECT t0 FROM desde)
 UNION ALL
-SELECT 'condiciones sin_comunicacion abiertas alguna vez en nodos CON caída', count(*)::text, 'esperado > 0: la caída debe detectarse (RNF-03)'
-  FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'sin_comunicacion' AND n.tuvo_caida AND k.abierta_en >= (SELECT t0 FROM desde)
+SELECT 'condiciones sin_comunicacion abiertas durante la emisión en nodos CON caída', count(*)::text, 'esperado > 0: la caída debe detectarse (RNF-03)'
+  FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'sin_comunicacion' AND n.tuvo_caida
+   AND k.abierta_en >= (SELECT t0 FROM desde) AND k.abierta_en <= (SELECT t1 FROM desde)
 UNION ALL
-SELECT 'condiciones sin_comunicacion en nodos SIN caída (falsos positivos: jitter + pérdidas)', count(*)::text, 'docs/10 §9.6: medir; el factor 2 de RF-24 es fijo'
-  FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'sin_comunicacion' AND NOT n.tuvo_caida AND k.abierta_en >= (SELECT t0 FROM desde)
+SELECT 'condiciones sin_comunicacion durante la emisión en nodos SIN caída (falsos positivos: jitter + pérdidas)', count(*)::text, 'docs/10 §9.6: medir; el factor 2 de RF-24 es fijo'
+  FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'sin_comunicacion' AND NOT n.tuvo_caida
+   AND k.abierta_en >= (SELECT t0 FROM desde) AND k.abierta_en <= (SELECT t1 FROM desde)
+UNION ALL
+SELECT 'condiciones sin_comunicacion abiertas DESPUÉS del último envío (no se clasifican)', count(*)::text, 'el emulador se detuvo: todos callan; la clasificación con caídas conocidas es semillas.sh'
+  FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'sin_comunicacion' AND k.abierta_en > (SELECT t1 FROM desde)
 UNION ALL
 SELECT 'condiciones de umbral abiertas alguna vez (nodos calientes)', count(*)::text, 'esperado > 0'
   FROM condicion k JOIN nodos n ON n.id = k.dispositivo_id WHERE k.tipo = 'umbral' AND k.abierta_en >= (SELECT t0 FROM desde)

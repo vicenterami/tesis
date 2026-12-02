@@ -100,7 +100,7 @@ export function topico(sitio: string, p: Perfil): string {
 // regla de umbral alto (30 Cel, histéresis 2) en temperatura. Reejecutable: nada se duplica.
 // factorIntervalo: cuántas veces el periodo del nodo se declara como `intervalo_esperado_s`. Por defecto 2, que es la
 // semántica decidida (docs/10 §8.4 punto 23: silencio máximo normal = periodo más las pérdidas que admite el medio);
-// 1 es el periodo redondeado hacia arriba, lo más estricto, y sirve para reproducir las alarmas falsas medidas en docs/16.
+// 1 es el periodo redondeado hacia arriba, lo más estricto, y sirve para medir las alarmas con el intervalo más estricto (docs/16 §109).
 export function semillaSQL(ps: Perfil[], sitio: string, factorIntervalo = 2): string {
   const SITIO = '00000000-0000-0000-0000-00000000ba7c';
   const ZONA = '00000000-0000-0000-0000-00000000ba7d';

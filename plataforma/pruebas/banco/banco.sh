@@ -2,7 +2,7 @@
 # Banco de pruebas DESECHABLE para TT-28 (emulador), TT-29 (carga) y las pruebas de carrera (docs/04 §rúbrica).
 # Levanta una segunda pila aparte (proyecto Compose «banco») sin tocar la de desarrollo: otros puertos, datos en RAM,
 # broker sin credenciales (ver pruebas/banco/compose.banco.yml). Desde cualquier carpeta:
-#   bash plataforma/pruebas/banco/banco.sh encender [N] [F]    levanta y siembra N emulados (100) con intervalo = periodo × F (2; con 1 se reproducen las alarmas falsas); termina con «migraciones»
+#   bash plataforma/pruebas/banco/banco.sh encender [N] [F]    levanta y siembra N emulados (100) con intervalo = periodo × F (2; con 1, el intervalo más estricto: docs/16 §109); termina con «migraciones»
 #   bash plataforma/pruebas/banco/banco.sh correr [opciones]   corre el emulador contra el banco y evalúa (ver emulador.ts)
 #   bash plataforma/pruebas/banco/banco.sh carrera [disp]      las dos pruebas de carrera: mismo instante ×20 y umbral ×5 (docs/16 §4)
 #   bash plataforma/pruebas/banco/banco.sh evaluar [csv]       vuelve a cruzar un CSV de envíos con la base
@@ -39,8 +39,10 @@ CSV="$PRIV/envios.csv"
 CERTS="$(pwd)/../privado/certs-desarrollo"
 IMG_BROKER=$(grep -oE 'eclipse-mosquitto:[^ ]+@sha256:[0-9a-f]{64}' docker-compose.yml | head -1)   # la del compose, fijada por digest
 [ -n "$IMG_BROKER" ] || { echo "FALLA no encontré la imagen fijada del broker en docker-compose.yml"; exit 1; }
-dc() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml --env-file "$ENV" "$@"; }
-dcp() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml -f proxy/compose.proxy.yml --env-file "$ENV" "$@"; }
+# BANCO_COMPOSE_EXTRA (opcional, ruta relativa a plataforma/): un archivo compose más, para variantes de una sola prueba
+# (p. ej. pruebas/banco/compose.persistencia.yml en broker-persistencia.sh). Vacío = el banco de siempre.
+dc() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} --env-file "$ENV" "$@"; }
+dcp() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} -f proxy/compose.proxy.yml --env-file "$ENV" "$@"; }
 psql_() { dc exec -T timescaledb psql -U plataforma -d plataforma -v ON_ERROR_STOP=1 "$@"; }
 # Plugin de seguridad del broker del banco: las mismas funciones que usa el operador con la pila real (pruebas/lib-dynsec.sh).
 . "$(dirname "$YO")/../lib-dynsec.sh"; DYN_DC=dc

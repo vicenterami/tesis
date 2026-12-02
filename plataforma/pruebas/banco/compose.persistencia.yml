@@ -1,0 +1,33 @@
+# Variante del banco SOLO para pruebas/banco/broker-persistencia.sh (medición del broker reiniciado con y sin persistencia).
+# Se suma al banco con BANCO_COMPOSE_EXTRA=pruebas/banco/compose.persistencia.yml; sin esa variable el banco no cambia en nada.
+#   · /mosquitto/data pasa de tmpfs a un volumen con nombre: en tmpfs, parar el contenedor borra los datos y no hay persistencia
+#     que medir. El volumen es propio de esta prueba (banco_datos-broker-prueba), nunca el de la pila ni el del servidor, y el guion
+#     lo borra al terminar.
+#   · la configuración sigue siendo UNA sola, pruebas/banco/mosquitto/mosquitto.conf (montada tal cual): el arranque la copia a /tmp
+#     y, con BANCO_PERSISTENCIA=si, cambia solo «persistence false» por «persistence true», la misma ruta de datos que la pila y el
+#     autosave_interval que el guion lee de plataforma/mosquitto/config/mosquitto.conf (BANCO_AUTOSAVE). Con BANCO_PERSISTENCIA=no es
+#     el control: el mismo volumen y el mismo arranque, con la persistencia apagada como en el banco de siempre.
+#   · el entrypoint de la imagen hace `chown -R` de /mosquitto/data (leído antes de escribir esto): por eso en esa ruta solo va el
+#     volumen propio, y la configuración del repositorio se queda en el montaje de solo lectura de siempre.
+services:
+  mosquitto:
+    volumes:
+      - type: volume
+        source: datos-broker-prueba
+        target: /mosquitto/data
+    environment:
+      BANCO_PERSISTENCIA: ${BANCO_PERSISTENCIA:-si}
+      BANCO_AUTOSAVE: ${BANCO_AUTOSAVE:?exporta BANCO_AUTOSAVE (lo hace broker-persistencia.sh)}
+    command:
+      - sh
+      - -c
+      - |
+        { [ -f /mosquitto/data/dynamic-security.json ] || mosquitto_ctrl dynsec init /mosquitto/data/dynamic-security.json backend-admin "$$MQTT_ADMIN_CLAVE"; } \
+        && chown mosquitto:mosquitto /mosquitto/data/dynamic-security.json \
+        && if [ "$$BANCO_PERSISTENCIA" = si ]; then
+             { grep -v '^persistence false' /mosquitto/config/mosquitto.conf
+               printf 'persistence true\npersistence_location /mosquitto/data/\nautosave_interval %s\n' "$$BANCO_AUTOSAVE"; } > /tmp/m.conf
+           else cp /mosquitto/config/mosquitto.conf /tmp/m.conf; fi \
+        && exec mosquitto -c /tmp/m.conf
+volumes:
+  datos-broker-prueba:

@@ -1,0 +1,9 @@
+{
+  "dispositivos": 120,
+  "duracion_s": 90,
+  "factor_intervalo": 1,
+  "barrido_s": 5,
+  "tolerancia_s": 2,
+  "semillas": "1 2 3 4 5 6 7 8 9 10",
+  "iniciado": "2026-12-01"
+}

@@ -9,10 +9,13 @@
 //
 // Opciones del tráfico (valores por defecto entre paréntesis): --dispositivos (100) --periodo s (2) --jitter s (0.3)
 // --perdida (0.01) --deriva ms/periodo (20) --caidas fracción (0.1) --semilla (1) --sitio (banco) --sin-sys.
+// --caidas-registro ruta.json (opcional): deja las caídas programadas de la corrida (nodo, último envío antes de callar, inicio y
+// fin del silencio) para medir falsos negativos con pruebas/banco/semillas.sh; sin la opción, nada cambia.
 import '../zona-utc.js';
 import { writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import mqtt, { MqttClient } from 'mqtt';
+import type { CaidaRegistrada } from './silencio.js';
 import { esperaS, lectura, marcaDelNodo, mulberry32, Opciones, pack, Perfil, perfiles, semillaSQL, topico } from './modelo.js';
 
 type Estado = 'publicada' | 'rafaga' | 'perdida_emulada';
@@ -68,6 +71,7 @@ async function correr(): Promise<void> {
   const salida = arg('salida', `${tmpdir()}/plataforma-banco-envios.csv`);
   const ps = perfiles(opciones);
   const envios: Envio[] = [];
+  const caidasRegistradas: CaidaRegistrada[] = [];
   const pendientes: Promise<unknown>[] = [];
   const inicio = Date.now();
   const fin = inicio + duracionS * 1000;
@@ -82,6 +86,8 @@ async function correr(): Promise<void> {
     let derivaAcum = 0;
     let cola: { bt: number; carga: string; magnitudes: string[] }[] = [];
     let enCaida = 0;
+    let ultimoEnvioMs: number | null = null;   // salida de la última trama publicada antes de callar (la perdida emulada no cuenta: no salió)
+    let caidaActual: CaidaRegistrada | undefined;
     while (activos && Date.now() < fin) {
       tick++;
       derivaAcum += p.derivaMsPorPeriodo;
@@ -94,12 +100,17 @@ async function correr(): Promise<void> {
         envios.push({ id: p.id, magnitud: 'temperatura', tiempoMs, enviadoEnMs, confirmadoEnMs, estado });
         envios.push({ id: p.id, magnitud: 'humedad', tiempoMs, enviadoEnMs, confirmadoEnMs, estado });
       };
-      if (p.caida && enCaida === 0 && tick % p.caida.cadaN === 0) enCaida = p.caida.duraPeriodos;
+      if (p.caida && enCaida === 0 && tick % p.caida.cadaN === 0) {
+        enCaida = p.caida.duraPeriodos;
+        caidaActual = { id: p.id, periodoS: p.periodoS, ultimoEnvioMs, inicioMs: ahora, finMs: null, truncada: false, lecturasEnCola: 0 };
+        caidasRegistradas.push(caidaActual);
+      }
       if (enCaida > 0) {
         // Sin cobertura: la lectura se guarda en el nodo con SU marca de tiempo y saldrá después, en ráfaga.
         cola.push({ bt, carga, magnitudes: ['temperatura', 'humedad'] });
         enCaida--;
         if (enCaida === 0) {
+          if (caidaActual) { caidaActual.finMs = Date.now(); caidaActual.lecturasEnCola = cola.length; caidaActual = undefined; }
           for (const item of cola) {
             const enviadoEn = Date.now();
             const tMs = Math.round(item.bt * 1000);
@@ -115,6 +126,7 @@ async function correr(): Promise<void> {
         registrar('perdida_emulada', ahora, null); // la trama no sale: pérdida en el aire
       } else {
         const enviadoEn = Date.now();
+        ultimoEnvioMs = enviadoEn;
         const pr = publicar(c, topico(opciones.sitio, p), carga).then(
           (conf) => registrar('publicada', enviadoEn, conf),
           () => registrar('publicada', enviadoEn, null),
@@ -123,6 +135,7 @@ async function correr(): Promise<void> {
       }
       await new Promise((r) => setTimeout(r, esperaS(p, rnd) * 1000));
     }
+    if (caidaActual) { caidaActual.truncada = true; caidaActual.lecturasEnCola = cola.length; }   // la corrida terminó con el nodo todavía callado
     c.end(true);
   }
 
@@ -148,6 +161,12 @@ async function correr(): Promise<void> {
   await Promise.all(nodos);
   await Promise.race([Promise.all(pendientes), new Promise((r) => setTimeout(r, 5000))]);
   sysCliente?.end(true);
+
+  const registro = arg('caidas-registro', '');
+  if (registro) {
+    writeFileSync(registro, JSON.stringify({ semilla: opciones.semilla, nodos: ps.length, inicio_ms: inicio, fin_ms: fin, duracion_s: duracionS,
+      caidas: caidasRegistradas }) + '\n');
+  }
 
   // CSV para evaluar.sql: una fila por lectura enviada
   const filas = ['id,magnitud,tiempo,enviado_en,confirmado_en,estado'];
