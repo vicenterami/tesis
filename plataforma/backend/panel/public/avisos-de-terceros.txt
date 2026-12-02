@@ -410,7 +410,7 @@ worker-timers@8.0.34 · MIT · https://github.com/chrisguttandin/worker-timers
 wrappy@1.0.2 · ISC · https://github.com/npm/wrappy
     Copyright (c) Isaac Z. Schlueter and Contributors
     copyright notice and this permission notice appear in all copies.
-ws@8.21.3 · MIT · https://github.com/websockets/ws
+ws@8.23.1 · MIT · https://github.com/websockets/ws
     Copyright (c) 2011 Einar Otto Stangvik
     Copyright (c) 2013 Arnout Kazemier and contributors
     Copyright (c) 2016 Luigi Pinca and contributors
