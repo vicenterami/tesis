@@ -1,4 +1,4 @@
-\chapter[Evaluación detallada]{Evaluación detallada de transporte y formato}
+\chapter[Evaluación detallada]{Evaluación detallada de comunicación y formato}
 \label{anx:evaluacion}
 \small
 
@@ -31,7 +31,7 @@ de red separado), \textbf{RNF-10} (solo conexiones salientes desde los nodos), \
 Y los que sustentan la diferenciación: \textbf{RF-04} (adaptadores por formato), \textbf{RF-24/27/30}
 (supervisión de salud) y \textbf{RF-34} (exportación en formato abierto).
 
-\section{Evaluación del mecanismo de transporte}
+\section{Evaluación del mecanismo de comunicación}
 \label{sec:transporte}
 
 Cinco alternativas sobre seis criterios. Los pesos derivan del problema: la plataforma debe saber
@@ -56,7 +56,7 @@ Socket TCP propio & 1 & 2 & \textbf{5} & 1 & \textbf{5} & \textbf{5} & 2,60 \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Evaluación del mecanismo de transporte (escala 1--5). Los pros y contras en palabras de
+\caption{Evaluación del mecanismo de comunicación (escala 1--5). Los pros y contras en palabras de
 cada alternativa están a continuación.}
 \label{tab:transporte}
 \end{table}
@@ -138,9 +138,9 @@ para esta plataforma todas convergen en el tópico MQTT.}
 \midrule
 Broker MQTT & Mosquitto & C, $\sim$10\,MB de RAM, TLS y autenticación; EMQX/HiveMQ apuntan a millones de conexiones: desproporcionados \\
 Persistencia & TimescaleDB & Un solo motor relacional y de series; InfluxDB obligaría a operar dos bases \\
-Backend & TypeScript + NestJS & Tipos de la trama definidos una sola vez para backend y panel; módulos 1:1 con M1--M8; OpenAPI automático \\
+Backend & TypeScript + NestJS & Tipos de la trama definidos una sola vez para backend y panel; módulos que ubican M1--M8 en el código; OpenAPI automático \\
 Rama LoRa & Servidor de red de la pasarela; ChirpStack, opcional & Rutas B y C: la pasarela o el servidor de red del campus publican en MQTT sin contenedor ni puerto extra. Ruta A: ChirpStack, autoalojable, publica en MQTT. Todas convergen a la vía principal \\
-Despliegue & Contenedores Docker & Reproducible con un comando; reinicio automático; la Etapa 4 exige demostrar en condiciones realistas \\
+Despliegue & Contenedores Docker & Reproducible con un comando; reinicio automático; operó 72~h en un servidor de prueba (sección~\ref{sec:ventana}) \\
 Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM}, coherente con la meta de RNF-17; gráficos de series de tiempo de pocos kilobytes; se confirmó en la Etapa 2 (cuadro~\ref{tab:frontend}) \\
 \bottomrule
 \end{tabular}
@@ -180,8 +180,8 @@ Rust + Axum & 1 & 3 & 3 & 1 & 4 & 5 & 5 & 2,65 \\
 \label{tab:backend}
 \end{table}
 
-Se selecciona \textbf{NestJS}: sus módulos corresponden uno a uno con los módulos M1--M8 del
-análisis (los diagramas de la Etapa 2 describirán el código real), y con TypeScript en backend e
+Se selecciona \textbf{NestJS}: su estructura de módulos permite ubicar en el código cada módulo M1--M8 del
+análisis (la correspondencia, que no es de uno a uno, está en la documentación de arquitectura), y con TypeScript en backend e
 interfaz los tipos de la trama se definen una sola vez para todo el sistema. La diferencia con
 Fastify (0,15) no es decisiva y migrar sería una desviación aceptable si la curva de NestJS
 resultara costosa. \textbf{La interfaz (frontend)} se decidió en la Etapa 2, con el diseño de vistas
@@ -190,10 +190,11 @@ navegador móvil; se evaluaron React, Vue y Svelte con una matriz análoga.
 
 \section{Evaluación de la tecnología de interfaz (frontend)}
 
-El panel es el único módulo que el usuario final ve, pero \textbf{la restricción dominante de este
-trabajo es la memoria}: el sistema debe operar en hardware modesto (RNF-17, meta que se valida en la
-Etapa~4). Por ello el
-criterio de mayor peso es el tamaño del artefacto entregado al navegador y el consumo en el
+El panel es el único módulo que el usuario final ve, pero al decidirlo, en la Etapa~2, se suponía que \textbf{la
+restricción dominante era la memoria}: el sistema debía operar en hardware modesto (RNF-17). Medido después, la
+plataforma usó a lo más 173,9~MiB en 72~h y 402~MiB de pico en desarrollo, y la memoria no la distingue del referente
+(secciones~\ref{sec:rnf} y~\ref{sec:comparacion}). Con ese supuesto, el
+criterio de mayor peso fue el tamaño del artefacto entregado al navegador y el consumo en el
 servidor que lo sirve, seguido de la coherencia con el backend (TypeScript), la disponibilidad de
 componentes de gráficos de series de tiempo, y la experiencia previa.
 
@@ -320,7 +321,7 @@ Cuarentena separada de las series, con motivo y trama cruda & RF-05, RF-07 \\
 Supervisor periódico de «sin comunicación» & RF-24, RF-25, RF-26 \\
 Credencial de un solo vistazo y ACL por dispositivo & RF-40, RNF-08 \\
 Histórico agregado con \texttt{time\_bucket} en la zona del sitio; canal de tiempo real (Etapa~3) & RF-33, RNF-04 \\
-Límites de recursos por contenedor; entorno de referencia del banco de pruebas & RNF-17, OE5 \\
+Límites de recursos por contenedor; entorno de referencia del banco de pruebas & RNF-17, OE3 \\
 \end{tabular}
 \end{tablaseg}
 \caption{Trazabilidad entre las decisiones de diseño y los requerimientos que materializan.}
@@ -348,11 +349,11 @@ Interfaz servida (estática) & $\sim$10\,MB & Svelte compilado \\
 \bottomrule
 \end{tabular}
 \caption{Presupuesto de memoria estimado. Da origen al requerimiento RNF-17: la plataforma completa
-debe consumir a lo más 2\,GB, la mitad de un servidor de 4\,GB, lo que se verifica empíricamente en la Etapa 4.}
+debe consumir a lo más 2\,GB, la mitad de un servidor de 4\,GB. Medido: a lo más 173,9~MiB en 72~h en el servidor de prueba y 402~MiB de pico en desarrollo (sección~\ref{sec:rnf}).}
 \end{table}
 
-Esta estimación es preliminar y se somete a medición real en el banco de comparación de la Etapa 4:
-es una hipótesis de diseño, no una afirmación cerrada. El riesgo de que TimescaleDB crezca bajo
+Esta estimación fue una hipótesis de diseño: la medición la confirmó con holgura (sección~\ref{sec:rnf}) y la comparación
+mostró que la memoria no distingue a esta plataforma de ThingsBoard CE (sección~\ref{sec:comparacion}). El riesgo de que TimescaleDB crezca bajo
 carga se controla con políticas de retención y agregados (la compresión quedó fuera con la edición Apache~2.0).
 
 \section{Costos de alojamiento (estimación inicial, superada por el cuadro~\ref{tab:alojamiento})}

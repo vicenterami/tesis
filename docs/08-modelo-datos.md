@@ -1,6 +1,6 @@
 # Modelo de datos (Etapa 2 — Diseño)
 
-> **Sustenta:** OE3 · criterio «diseña según estándares de calidad» (55 %) de la Etapa 2.
+> **Sustenta:** OE2 (producto b) · criterio «diseña según estándares de calidad» (55 %) de la Etapa 2.
 > **Notación:** entidad-relación (Chen/crow's foot). El diagrama se renderiza con Mermaid.
 > Versión: borrador 1 — 8 de septiembre de 2026.
 
@@ -49,7 +49,7 @@ uniformidad es la que resuelve la causa C1 (formatos dispares).
 | 27 | **receta_decodificacion** | Cómo leer la `data` en base64 de un nodo LoRaWAN cuando su pasarela la entrega sin decodificar: código, nombre y largo exacto de la trama | Solo dato, sin expresiones; **escritura única**: no se edita ni se borra (corregir es crear la `-v2` y «reemplazar por»). La crea, junto con sus campos, `fn_crear_receta`; `dispositivo.decodificador` es clave foránea hacia ella (migración 27) |
 | 28 | **receta_campo** | Un campo de una receta: magnitud, desplazamiento, tipo de entero (8, 16 o 32 bits, con o sin signo, *big* o *little-endian*) y valor = (crudo + `sumar_antes`) × `multiplicar_por` ÷ `dividir_por` | Copia `largo_bytes` de su receta por clave foránea compuesta, y un `CHECK` asegura que cabe en la trama; de 1 a 32 por receta, cada magnitud a lo más una vez; enteros `int4` (migración 27) |
 
-28 entidades (OE3 pide ≥ 8). Cinco son hypertables, particionadas por tiempo: `medicion` (la serie de tiempo),
+28 entidades (OE2, producto b, pide ≥ 8). Cinco son hypertables, particionadas por tiempo: `medicion` (la serie de tiempo),
 desde la migración 09 `trama` y `cuarentena`, desde la 13 `metrica_broker` y desde la 22 `acceso` (para borrar lo vencido por
 fragmentos enteros con `drop_chunks`). El resto son tablas relacionales normales de PostgreSQL.
 

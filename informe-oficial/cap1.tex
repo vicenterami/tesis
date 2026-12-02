@@ -1,133 +1,172 @@
 \chapter[Introducción]{Introducción}
 \label{cap:intro}
 
+
 \section{Problema}
 \label{sec:problema}
 
-% PROVISORIO (01/10/2026): Milesight se cita como ejemplo verificado. Cuando el profesor guía confirme que
-% los equipos adquiridos por la Facultad son Milesight, «Un fabricante de este tipo de equipos, Milesight,»
-% pasa a «El fabricante de los equipos adquiridos por la Facultad, Milesight,» (por confirmar con el profesor guía).
-La Facultad de Ingeniería de la Universidad Católica de Temuco está incorporando dispositivos IoT a su
-campus. Un fabricante de este tipo de equipos, Milesight, entrega su propia plataforma, Milesight IoT
-Cloud, que acepta solo productos de su marca y no ofrece una API para llevar los datos a otros sistemas
-\parencite{milesightfaq}. Con dos marcas hay dos plataformas, y la información queda repartida, sujeta
-a los límites de cada plan y difícil de reunir para investigación.
+La Facultad de Ingeniería de la Universidad Católica de Temuco usa sensores en investigación y docencia. Un
+proyecto de Ingeniería Civil Geológica planifica estaciones de medición de gases en terreno, y la red LoRaWAN del
+campus, que opera un compañero de carrera para su propia investigación, es hoy un piloto.
 
 \begin{quote}
-\textbf{Problema central:} la organización que ya posee dispositivos IoT no logra convertir sus datos
-en información utilizable, porque carece de un sistema integrado que los registre, reciba y unifique
-sus datos, vigile su estado y los presente en un solo lugar.
+\textbf{Problema central:} la Facultad enfrenta limitaciones para integrar, administrar y aprovechar los datos de
+dispositivos IoT de diferentes fabricantes, porque los fabricantes fijan mecanismos de comunicación, formatos de
+datos y plataformas de gestión propios. Esto dificulta reunir la información en un solo lugar, supervisar los
+dispositivos y reutilizar los datos en investigación, y crea dependencia del proveedor.
 \end{quote}
 
-El análisis identifica cinco causas: \textbf{C1 formatos}, cada fabricante emite sus datos en un
-formato distinto; \textbf{C2 hardware}, la plataforma viene atada al equipo; \textbf{C3 nube}, costo
-por dispositivo y datos fuera de la institución; \textbf{C4 técnicos}, no hay personal dedicado a
-operar una plataforma; y \textbf{C5 visibilidad}, el silencio de un dispositivo es indistinguible de
-la ausencia de novedades. La figura~\ref{fig:arbol} muestra el árbol completo.
+\textbf{Lo observado.} En los dos casos levantados por entrevista (5 y 25 de octubre): (i) los datos quedan donde
+los deja cada fabricante u operador: el piloto combina nodos y pasarela de fabricantes distintos y su operador los
+lleva a un servidor propio, mientras la nube de Milesight, fabricante de esa pasarela, acepta solo productos de su
+marca, por sus pasarelas y sin API hacia otros sistemas \parencite{milesightfaq}, por lo que esos nodos no podrían
+registrarse en ella; (ii) el investigador de Geología planifica equipos científicos de otros fabricantes y advierte
+que las plataformas de los sensores sirven para una visualización rápida, pero que su análisis exige exportar los
+datos crudos; y (iii) el alta y la supervisión son manuales: el operador considera «inviable» ingresar 50 nodos uno
+por uno y, en su sistema, al perder el enlace la pasarela, «el flujo simplemente se detenía en silencio». El
+cuadro~\ref{tab:magnitud} dimensiona lo conocido. No se hizo un inventario de la Facultad ni una encuesta: lo que el
+cuadro no cubre se declara como límite del estudio.
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tablaseg}
+\begin{tabular}{@{}L{2.8cm}L{10.7cm}@{}}
+\toprule
+\textbf{Dimensión} & \textbf{Lo que se sabe} \\
+\midrule
+Dispositivos & Piloto LoRaWAN: 2 nodos y 1 pasarela [R]. Geología: 5 a 10 planificados, 1 o 2 en el campus [A]. Total de la Facultad: no levantado \\
+Fabricantes y destinos & Piloto: nodos y pasarela de dos fabricantes; datos en el servidor del operador [R]. Geología: equipos de grado científico, no de un fabricante de plataformas IoT [A] \\
+Volumen & Piloto: 10 bytes por nodo cada 60\,s [R], unas 2\,880 tramas diarias (cálculo). Geología: no declarado \\
+Tiempo de reunir datos & No medido. La nube del fabricante de la pasarela descarga a lo más 3 meses por vez \parencite{milesightfaq} \\
+Fallas no notadas & Piloto: ningún aviso [R]. Geología: pide aviso por correo para no viajar en vano a terreno [A] \\
+Investigaciones limitadas & Ninguna registrada: piloto y planificación [A, R] \\
+Costo & Plan gratuito de esa nube: 10 dispositivos y 2 paneles \parencite{milesightcloud}. Planes de pago: no consultados \\
+\bottomrule
+\end{tabular}
+\end{tablaseg}
+\caption{Magnitud del problema. Fuentes: [A] entrevista al investigador de Geología; [R] entrevista al operador
+de la red.}
+\label{tab:magnitud}
+\end{table}
+
+\textbf{Causas.} La figura~\ref{fig:arbol} ordena cinco, con su evidencia: \textbf{C1 formatos}, los nodos del
+piloto envían 10 bytes binarios que se leen con la descripción que entregó su operador [R], y la fragmentación de
+protocolos y formatos es un desafío central reconocido del IoT \parencite{alfuqaha2015}; \textbf{C2 hardware} y
+\textbf{C3 nube}, las reglas, topes y planes de pago de la nube del fabricante (cuadro~\ref{tab:magnitud});
+\textbf{C4 técnicos}, la falta de personal dedicado, indicada por el propietario a través del profesor guía y aún no
+contrastada con la dirección de informática; y \textbf{C5 visibilidad}, el silencio de un dispositivo no genera
+aviso [R].
 
 \input{figuras/arbol}
 
-\textbf{Evidencia.} La literatura identifica la fragmentación de protocolos y formatos como uno de los
-desafíos centrales del Internet de las Cosas \parencite{alfuqaha2015} y documenta que la falta de
-interoperabilidad y la dependencia de proveedor impiden su adopción a gran escala \parencite{noura2019},
-lo que sustenta C1, C2 y C3. La evidencia directa de la Facultad ---necesidades, incidentes y uso
-previsto de los datos--- se levanta por entrevista: dos, el 5 y el 25 de octubre (sección~\ref{sec:retro}).
+\textbf{A quién afecta.} A investigadores y tesistas, que necesitan series completas y exportables; a quien opera
+la red, que debe saber qué nodo o pasarela calló; a la docencia, que pide una vista de lectura para estudiantes
+[A]; y a la institución, cuyos datos quedarían en planes de terceros. Están en juego el tiempo y la continuidad de
+las mediciones: la falta de interoperabilidad restringe la reutilización de datos de sensores
+\parencite[preprint]{bajaj2017ontologias} y, con la dependencia del proveedor, frena la adopción del IoT \parencite{noura2019}.
 
-\textbf{Organización destinataria y alcance.} La Universidad Católica de Temuco es la dueña del
-problema; el caso de validación es el Campus Dr.\ Luis Rivas del Canto, sede de la Facultad de
-Ingeniería. El trabajo abarca el sistema integrado, desde que un dispositivo IoT se registra hasta que
-sus datos se muestran en el dashboard, incluido el diseño de la red por la que esos datos viajan desde
-el sitio hasta el servidor. Los dispositivos y su radio son el trabajo coordinado de un compañero de carrera; quedan fuera la fabricación de dispositivos y la analítica predictiva.
+\textbf{Alcance.} La Universidad Católica de Temuco es la dueña del problema, y el Campus Dr.\ Luis Rivas del
+Canto, el caso de validación. El trabajo abarca el sistema desde que un dispositivo se registra hasta que sus datos
+se muestran en el panel, incluido el diseño de la red hasta el servidor; los dispositivos y su radio son el trabajo
+coordinado de un compañero de carrera, y quedan fuera su fabricación y la analítica predictiva.
 
 \section{Estado del arte}
 \label{sec:estado-arte}
 
-Hoy existen sistemas integrados de código abierto para registrar, gestionar y monitorear dispositivos
-IoT, como OpenRemote, Magistrala y ThingsBoard, este último abierto hasta su versión~4.3.
-Existen además soluciones atadas a su propio hardware o a su servicio, como Milesight IoT Cloud o la
-chilena Energetika, y plataformas comerciales en la nube, como Ubidots y TagoIO.
+\textbf{Literatura científica.} Tres líneas sostienen este trabajo. La primera compara plataformas IoT: analiza sus
+brechas frente a las expectativas de distintos usuarios \parencite{mineraud2016gap}, compara las abiertas más usadas
+\parencite{dominguez2022arquitecturas} y constata que elegir una para un caso concreto es un desafío, que se aborda
+con requisitos funcionales \parencite[preprint]{farhat2022plataformas} y evaluándola antes de adoptarla
+\parencite{garcia2022evaluacion}. La segunda estudia despliegues de campus: en una red LoRaWAN universitaria operada
+a largo plazo, los paquetes se pierden también en la red troncal, no solo en el aire \parencite{yasmin2020campus},
+lo que justifica supervisar la recepción de extremo a extremo. La tercera trata del almacenamiento y de la
+evaluación: las bases de series de tiempo nacieron para superar los límites de las de propósito general
+\parencite{jensen2017tsms}, aunque en un estudio para redes de sensores en el borde PostgreSQL fue el más rápido en
+inserción \parencite{grzesik2020tsdb}.
 
-OpenRemote, bajo licencia AGPL~3.0 \parencite{openremotelicencia}, es el más completo de los abiertos:
-paneles, reglas, alarmas, notificaciones por correo y al celular, llamadas a sistemas externos y mapa,
-e integra redes LoRaWAN a través de ChirpStack; su instalación central exige además un servidor de
-identidad, Keycloak \parencite{openremotedocs}. Magistrala libera su núcleo bajo Apache~2.0
-\parencite{magistralalicencia}, pero deja los paneles, las alarmas, el motor de reglas y los reportes
-fuera de su edición comunitaria \parencite{magistraladocs}. ThingsBoard distribuye
-desde su versión~4.4 su código bajo la \emph{Business Source License}, que permite el uso gratuito
-con condiciones ---para una institución educativa, hasta 1\,000 dispositivos--- \parencite{thingsboardbusl};
-la versión~4.3 sigue en Apache~2.0 \parencite{thingsboardlicencia43}. Su guía de instalación pide
-4\,GB de memoria para pruebas y 8\,GB para una producción pequeña \parencite{thingsboardinstalacion}; en la medición propia funcionó también con 2\,GB.
+\textbf{Plataformas existentes.} OpenRemote, bajo AGPL~3.0 \parencite{openremotelicencia}, es, entre las abiertas revisadas, la de más funciones
+declaradas: paneles, reglas, alarmas, notificaciones, mapa e integración LoRaWAN; su instalación central exige un
+servidor de identidad, Keycloak \parencite{openremotedocs}. Magistrala libera su núcleo bajo Apache~2.0
+\parencite{magistralalicencia}, pero deja paneles, alarmas, reglas y reportes fuera de su edición comunitaria
+\parencite{magistraladocs}. ThingsBoard pasó en su versión~4.4 a la \emph{Business Source License}
+\parencite{thingsboardbusl}; la~4.3 sigue en Apache~2.0 \parencite{thingsboardlicencia43}. Fuera del código abierto
+hay soluciones atadas a su hardware o a su servicio, como Milesight IoT Cloud o la chilena Energetika
+\parencite{energetikaiotify}, y nubes como Ubidots y TagoIO, que aceptan equipos de otros fabricantes
+\parencite{ubidotsdispositivos,tagodecodificador}, pero guardan los datos en Estados Unidos o Europa
+\parencite{ubidotsseguridad,tagoapi}.
 
-Milesight IoT Cloud acepta solo productos Milesight conectados a través de sus propias pasarelas, no
-ofrece una API hacia otras plataformas y permite descargar los datos en CSV de a tres meses
-\parencite{milesightfaq}; su plan gratuito admite 10 dispositivos y 2 paneles \parencite{milesightcloud}.
-Energetika ofrece en Chile una plataforma propia, desarrollada y operada por la empresa, que trabaja
-con los sensores que el cliente ya tiene \parencite{energetikaiotify}.
+\textbf{¿Por qué no adaptar ThingsBoard u OpenRemote?} Adaptar una daría de inmediato funciones que este
+prototipo no tiene: motor de reglas programables, mapas, aplicaciones móviles y alta automática de dispositivos, con
+certificados X.509 en OpenRemote \parencite{openremotedocs} o con una clave y un secreto grabados en el firmware en
+ThingsBoard \parencite{thingsboard2026provisioning}. La memoria no es la razón: medido en máquinas idénticas de
+2~vCPU y 2~GB, ThingsBoard CE funcionó con su configuración por omisión sin perder datos, por debajo de los 4~GB que
+su guía declara para pruebas \parencite{thingsboardinstalacion}, igual que este sistema (sección~\ref{sec:comparacion}).
+Se optó por desarrollar según cuatro criterios del caso. \emph{Operación}: sin personal técnico dedicado (C4),
+avisar que un sensor calló debe venir dado; en OpenRemote, por ejemplo, es una regla por escribir
+\parencite{openremotedocs}. \emph{Formato abierto}: ninguna declara SenML en su documentación
+(cuadro~\ref{tab:referentes-datos}, anexo~\ref{anx:evaluacion}), y la exportación completa es un requisito del caso.
+\emph{Licencia}: el uso gratuito de ThingsBoard~4.4 por una institución educativa, hasta 1\,000 dispositivos,
+depende de una clave del licenciante \parencite{thingsboardbusl}. \emph{Alcance}: adaptar cualquiera exigiría
+igualmente decodificadores, supervisión y configuración del campus sobre un código cuyas versiones y licencia
+cambian fuera del control de la Facultad. No se afirma que desarrollar cueste menos que adaptar: no se encontró
+evidencia arbitrada sobre ese costo.
 
-Ubidots y TagoIO aceptan equipos que no están en su catálogo \parencite{ubidotsdispositivos,tagodecodificador},
-pero alojan los datos en servidores del proveedor, en Estados Unidos o Europa
-\parencite{ubidotsseguridad,tagoapi}, con planes gratuitos de 3 y 5 dispositivos; el de Ubidots, solo
-para uso no comercial y con un mes de retención \parencite{ubidotsstem,tagoprecios}.
-
-Cada grupo resuelve una parte del problema y deja otra: las soluciones del fabricante atan los datos
-a su hardware; las nubes comerciales limitan los dispositivos y guardan los datos fuera de la
-institución; y las abiertas, que se instalan en un servidor propio, exigen componentes adicionales,
-reservan funciones a su edición de pago o condicionan su uso. Este trabajo se ubica en el grupo de
-código abierto, como prototipo: no compite en amplitud de funciones con OpenRemote o ThingsBoard. Busca otra cosa: que el personal no técnico de una facultad registre y vigile sus dispositivos y deje sus datos listos para investigación, exportables en formato abierto, con independencia del fabricante y en la propia institución. El cuadro~\ref{tab:referentes-datos} (anexo~\ref{anx:evaluacion}) compara con datos citados cuatro referentes y este sistema en siete criterios.
+\textbf{Brecha.} Cada grupo resuelve una parte y deja otra. Este prototipo no compite en amplitud con OpenRemote o
+ThingsBoard: busca que personal no técnico registre y vigile dispositivos de diferentes fabricantes en un servidor
+modesto, con los datos en la propia institución y exportables en formato abierto.
 
 \section{Objetivos}
 \label{sec:objetivos}
 \subsection{Objetivo general}
 \begin{itemize}
-\item Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo en tiempo
-real de dispositivos IoT, con un dashboard que centralice sus datos, estado y alertas, para facilitar
-su aprovechamiento en actividades de investigación de la Facultad de Ingeniería de la Universidad
-Católica de Temuco.
+\item Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo de dispositivos IoT de
+diferentes fabricantes, que permita centralizar y normalizar sus datos, facilitando su acceso y aprovechamiento en
+actividades de investigación de la Facultad de Ingeniería de la Universidad Católica de Temuco.
 \end{itemize}
 
 \subsection{Objetivos específicos}
 \begin{itemize}
-\item \textbf{OE1} — Caracterizar las necesidades de la Facultad mediante revisión de literatura,
-análisis de la oferta y al menos dos entrevistas documentadas, para obtener un catálogo de
-requerimientos validado y trazable a las causas del problema, al 30 de octubre de 2026.
-\item \textbf{OE2} — Evaluar y seleccionar el transporte y el formato de los datos, mediante
-matrices de criterios ponderados, para obtener la especificación de la recepción, al 2 de octubre
-de 2026.
-\item \textbf{OE3} — Diseñar la arquitectura, el modelo de datos y el despliegue del sistema, con
-al menos tres alternativas de alojamiento comparadas por costo, para obtener los diagramas y una
-recomendación justificada, al 2 de octubre de 2026.
-\item \textbf{OE4} — Implementar el sistema de forma incremental: primero un \textbf{núcleo
-mínimo} (recepción, unificación de los datos, supervisión y consulta) con un dispositivo real de
-extremo a extremo, al 30 de octubre de 2026, y luego el registro de dispositivos, las alertas y el
-dashboard, al 4 de diciembre de 2026.
-\item \textbf{OE5} — Validar el sistema en un servidor de recursos modestos, mediante pruebas
-funcionales, de carga, de recuperación y de uso con personal no técnico de la Facultad, contra los
-umbrales de los requerimientos no funcionales: al menos 15 casos con el 90\,\% aprobados, 50 tramas
-por segundo sin pérdida, latencia de a lo más 2\,s en el percentil~95, caída detectada en dos
-intervalos de reporte, recuperación sin perder mensajes confirmados, disponibilidad del 99\,\% en
-72 horas y memoria de a lo más 2\,GB, la mitad del servidor recomendado, al 4 de diciembre de 2026.
+\item \textbf{OE1} — Caracterizar las necesidades y limitaciones de la Facultad en la gestión y el uso de datos de
+dispositivos IoT de diferentes fabricantes.
+\item \textbf{OE2} — Implementar un prototipo que registre dispositivos IoT de diferentes fabricantes, normalice
+sus datos y permita supervisarlos y consultarlos de forma centralizada.
+\item \textbf{OE3} — Evaluar el prototipo frente a los requerimientos identificados, mediante pruebas
+funcionales, de rendimiento, de seguridad y de uso con personas.
 \end{itemize}
 
-El cuadro~\ref{tab:trazabilidad} resume el producto verificable de cada objetivo y su trazabilidad;
-los hitos y metas numéricas están en el repositorio y en el capítulo~\ref{cap:metodologia}.
+\textbf{Tiempo real.} Significa aquí que una medición queda disponible para consulta a lo más 2\,s después de que
+su trama llega al backend, en el percentil~95 (RNF-02), sin contar la red ni el intervalo de reporte
+de cada sensor, que fija su dueño: 60\,s en el piloto; al proyecto de Geología le bastan actualizaciones cada un
+par de horas. La meta de 50 tramas/s (RNF-01) es de estrés: unas 300 veces la carga supuesta para el campus (50
+canales cada 5 minutos).
 
-\begin{table}[H]
-\centering\footnotesize
+\textbf{Orden del levantamiento.} La selección del contrato de recepción y la arquitectura, productos del OE2, se
+cerraron el 2 de octubre, antes de las entrevistas. Estas confirmaron la necesidad de recibir por formato y por LoRaWAN y
+corrigieron seis decisiones: exportación también en XLSX y adelantada; canal en vivo por SSE y no por WebSocket, por
+ser un flujo poco frecuente; vista para estudiantes por enlace público y no como tercer rol; unidades propias en el
+catálogo (radón en Bq/m³); alta masiva por archivo, y bandeja de dispositivos detectados. El
+cuadro~\ref{tab:trazabilidad} fija cómo se comprueba cada objetivo.
+
+\begin{table}[tbp]
+\centering\footnotesize\renewcommand{\arraystretch}{1.05}
 \begin{tablaseg}
-\begin{tabular}{@{}L{2.9cm}L{3.5cm}L{1.9cm}L{1.3cm}L{2.2cm}C{0.9cm}@{}}
+\begin{tabular}{@{}L{2.2cm}L{9.8cm}L{1.5cm}@{}}
 \toprule
-\textbf{Objetivo} & \textbf{Producto verificable} & \textbf{Causas} & \textbf{Efectos} & \textbf{Fase PPDIOO} & \textbf{Etapa} \\
+\textbf{Objetivo} & \textbf{Producto, indicador y meta} & \textbf{Evidencia} \\
 \midrule
-OE1 Caracterizar & Catálogo de requerimientos con fuente por ítem (anexo~\ref{anx:requerimientos}); registros de entrevista & C4 (diagnostica C1--C5) & E1, E3 & Prepare & 1, 3 \\
-OE2 Contrato de recepción & Especificación del contrato: tópico, SenML, adaptadores, cuarentena (cap.~\ref{cap:especificacion}) & \textbf{C1} & E2, E5 & Plan, Design & 2 \\
-OE3 Arquitectura y despliegue & Vistas C4, ER y UML; recomendación de alojamiento con costo (cap.~\ref{cap:diseno}) & C2, C3, C5 & E1, E4, E5 & Design, Plan & 2 \\
-OE4 Implementar & Prototipo en repositorio: núcleo mínimo y luego segundo nivel & C1, C2, C4 & E1--E3 & Implement & 3, 4 \\
-OE5 Validar & Informe de validación contra los umbrales & C5 & E4 & Operate, Optimize & 4 \\
+OE1 · diagnostica C1--C5 · 30/10 & Catálogo con fuente y causa; $\geq$ 2 entrevistas; magnitud (cuadro~\ref{tab:magnitud}) con sus límites declarados & Anexo~\ref{anx:requerimientos}; cap.~\ref{cap:especificacion} \\
+OE2 · C1--C5 · E1--E5 & \emph{(a) Selección} (C1 · E1, E3, E5; 2/10): $\geq$ 5 mecanismos de comunicación y $\geq$ 4 formatos evaluados con matrices ponderadas & Cap.~\ref{cap:especificacion}; anexo~\ref{anx:evaluacion} \\
+ & \emph{(b) Diseño} (C2, C3, C5 · E2, E4, E5; 2/10): $\geq$ 5 diagramas; modelo de $\geq$ 8 entidades; $\geq$ 3 alojamientos comparados por costo & Cap.~\ref{cap:diseno}; anexo~\ref{anx:evaluacion} \\
+ & \emph{(c) Prototipo} (C1, C2, C4 · E1--E3): núcleo mínimo con un dispositivo real de extremo a extremo (30/10); registro, alertas y panel con sus criterios de aceptación (4/12) & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:seguimiento} \\
+OE3 · C5 · E4 · 4/12 & \emph{Funcionamiento}: $\geq$ 15 casos, $\geq$ 90\,\% aprobados; $\geq$ 50 tramas/s sin pérdida (RNF-01); tiempo real (RNF-02); callado detectado en $\leq$ 2 intervalos (RNF-03); sin perder mensajes confirmados (RNF-05, RNF-06); cada control de seguridad probado con lo que debe rechazar & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:pruebas} \\
+ & \emph{Servidor modesto}: memoria $\leq$ 2\,GB (RNF-17); disponibilidad $\geq$ 99\,\% en 72\,h (RNF-18) & Cap.~\ref{cap:pruebas} \\
+ & \emph{Efecto en el problema}: personal no técnico completa las tareas del caso sin ayuda (prueba de uso); $\geq$ 2 fabricantes recibidos y exportados juntos (E1, E5); cualquier rango en CSV, XLSX o JSON de una vez (E2, E3); silencio avisado (E4) & Cap.~\ref{cap:pruebas} \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Matriz de trazabilidad: producto verificable de cada objetivo, causas y efectos que ataca,
-fase y etapa. Las cinco causas y los cinco efectos quedan cubiertos por al menos un objetivo.}
+\caption{Matriz de trazabilidad y validación: causas, efectos y fecha (2026). Fases PPDIOO: OE1
+\emph{Prepare}; OE2 \emph{Plan}, \emph{Design} e \emph{Implement}; OE3 \emph{Operate} y \emph{Optimize}. La última
+fila compara con el cuadro~\ref{tab:magnitud}.}
 \label{tab:trazabilidad}
 \end{table}
 
@@ -139,8 +178,6 @@ confirma con la universidad, y con ella una posible licencia comercial adicional
 
 \section{Estructura del documento}
 
-Antecedentes técnicos (cap.~\ref{cap:antecedentes}); requerimientos y evaluaciones
-(cap.~\ref{cap:especificacion}); diseño desde varias vistas
-(cap.~\ref{cap:diseno}); implementación y pruebas, nuevo en esta etapa (cap.~\ref{cap:pruebas}); metodología,
-seguimiento y retroalimentación incorporada (cap.~\ref{cap:metodologia}); anexos con el catálogo, el backlog, el seguimiento, el detalle de las pruebas, las
-evaluaciones, figuras complementarias y el camino descartado.
+Antecedentes (cap.~\ref{cap:antecedentes}); requerimientos (cap.~\ref{cap:especificacion}); diseño
+(cap.~\ref{cap:diseno}); implementación y pruebas (cap.~\ref{cap:pruebas}); metodología (cap.~\ref{cap:metodologia});
+conclusiones (cap.~\ref{cap:conclusiones}); anexos.

@@ -21,7 +21,7 @@ del 2 de septiembre; HU-26 a HU-31, TT-42 a TT-48 y la épica EP-15 se agregaron
 \textbf{TT-05} & \textbf{(N)}~Diagrama de arquitectura de componentes, con los ocho módulos y sus dependencias & M & 2 & 5 \\
 \textbf{TT-06} & \textbf{(N)}~Diagrama de topología de red con segmentación de dispositivos IoT (RNF-09) y sentido de las conexiones (RNF-10) & M & 2 & 6 \\
 \textbf{TT-07} & \textbf{(N)}~Modelo de datos entidad-relación con al menos ocho entidades & M & 2 & 6 \\
-\textbf{TT-08} & Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para los tres transportes & M & 2 & 4 \\
+\textbf{TT-08} & Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para las tres vías & M & 2 & 4 \\
 \textbf{TT-09} & Diagrama de secuencia del aprovisionamiento de un dispositivo nuevo & M & 2 & 3 \\
 \textbf{TT-10} & Registro de decisiones de diseño con su justificación & M & 2 & 2 \\
 \end{longtable}
@@ -41,7 +41,7 @@ del 2 de septiembre; HU-26 a HU-31, TT-42 a TT-48 y la épica EP-15 se agregaron
 \filaencab \encab{ID} & \encab{Elemento} & \encab{Pr.} & \encab{Etapa} & \encab{Horas} \\ \midrule \endhead
 \textbf{HU-01} & \textbf{(N)}~\textbf{Como integrador}, quiero publicar una trama SenML por MQTT o HTTP, para reportar desde un sensor sin infraestructura intermedia & M & 2 & 6 \\
 \textbf{HU-02} & \textbf{(N)}~\textbf{Como integrador}, quiero que mis eventos LoRaWAN lleguen a la plataforma, para aprovechar los nodos de radio ya instalados & M & 3 & 6 \\
-\textbf{HU-03} & \textbf{(N)}~\textbf{Como integrador}, quiero publicar eventos en MQTT, para integrar dispositivos que ya usan ese transporte & M & 3 & 4 \\
+\textbf{HU-03} & \textbf{(N)}~\textbf{Como integrador}, quiero publicar eventos en MQTT, para integrar dispositivos que ya usan ese protocolo & M & 3 & 4 \\
 \textbf{TT-16} & \textbf{(N)}~Validador de esquema SenML y analizador de tramas & M & 2 & 3 \\
 \textbf{HU-04} & \textbf{Como integrador}, quiero un adaptador para un formato no SenML, para demostrar la extensibilidad de la capa de recepción & S & 4 & 7 \\
 \end{longtable}
@@ -67,7 +67,7 @@ del 2 de septiembre; HU-26 a HU-31, TT-42 a TT-48 y la épica EP-15 se agregaron
 \section{EP-07 --- Inventario y aprovisionamiento}
 \begin{longtable}{@{}C{1.3cm}L{6.1cm}C{0.9cm}C{1.2cm}C{1.0cm}@{}}
 \filaencab \encab{ID} & \encab{Elemento} & \encab{Pr.} & \encab{Etapa} & \encab{Horas} \\ \midrule \endhead
-\textbf{HU-10} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero ver el inventario de mis dispositivos con su estado y el transporte por el que llegan & M & 3 & 5 \\
+\textbf{HU-10} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero ver el inventario de mis dispositivos con su estado y la vía por la que llegan & M & 3 & 5 \\
 \textbf{HU-11} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero registrar un dispositivo nuevo desde la plataforma, para no tener que operar la consola del servidor de red & M & 3 & 5 \\
 \textbf{HU-12} & \textbf{Como administrador de sitio}, quiero agrupar dispositivos por sitio y zona lógica, para reconocer mi instalación física & M & 4 & 3 \\
 \textbf{HU-13} & \textbf{Como administrador de sitio}, quiero marcar un dispositivo en mantenimiento, para que no genere alertas mientras lo intervengo & C & 4 & 2 \\
@@ -101,7 +101,7 @@ del 2 de septiembre; HU-26 a HU-31, TT-42 a TT-48 y la épica EP-15 se agregaron
 \begin{longtable}{@{}C{1.3cm}L{6.1cm}C{0.9cm}C{1.2cm}C{1.0cm}@{}}
 \filaencab \encab{ID} & \encab{Elemento} & \encab{Pr.} & \encab{Etapa} & \encab{Horas} \\ \midrule \endhead
 \textbf{HU-19} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero un panel de salud del sitio con semáforo por dispositivo & M & 3 & 9 \\
-\textbf{HU-20} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero la vista de inventario filtrable por sitio, zona, estado y transporte & M & 3 & 7 \\
+\textbf{HU-20} & \textbf{(N)}~\textbf{Como administrador de sitio}, quiero la vista de inventario filtrable por sitio, zona, estado y vía & M & 3 & 7 \\
 \textbf{HU-21} & \textbf{(N)}~\textbf{Como usuario de consulta}, quiero el detalle de un dispositivo con sus condiciones abiertas, historial y serie de mediciones & M & 3 & 7 \\
 \textbf{HU-22} & \textbf{Como administrador de sitio}, quiero un asistente guiado para registrar un dispositivo nuevo & M & 4 & 4 \\
 \textbf{HU-23} & \textbf{Como administrador de sitio}, quiero ver mi flota agrupada por tecnología de red, para entender por dónde llega cada cosa & S & 4 & 3 \\

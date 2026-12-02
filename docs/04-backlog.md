@@ -62,21 +62,21 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 
 | Épica | Nombre | Módulos | Objetivo | Etapa | Horas |
 |---|---|---|---|:---:|:---:|
-| **EP-01** | Infraestructura y entorno de desarrollo | — | OE4 | 2 | 14 |
-| **EP-02** | Diseño de arquitectura, red y datos | — | OE3 | 2 | 26 |
-| **EP-03** | Especificación del contrato de trama y adaptadores | M2 | OE2 | 2 | 16 |
-| **EP-04** | Recepción multiprotocolo | M1 | OE4 | 2 · 3 | 26 |
-| **EP-05** | Normalización y máquina de estados | M2 | OE4 | 3 | 19 |
-| **EP-06** | Persistencia y consulta | M5 | OE4 | 2 · 4 | 17 |
-| **EP-07** | Inventario y aprovisionamiento | M3 | OE4 | 3 · 4 | 15 |
-| **EP-08** | Supervisión de salud de enlace | M4 | OE4 | 3 · 4 | 18 |
-| **EP-09** | Seguridad y multi-tenencia | M7 | OE4 | 3 · 4 | 34 |
-| **EP-10** | Interfaz de administración | M8 | OE4 | 3 · 4 | 60 |
-| **EP-11** | Alertas y notificación | M6 | OE4 | 4 | 10 |
-| **EP-12** | Modelo de despliegue y análisis de costos | — | OE3 | 2 · 3 · 4 | 16 |
-| **EP-13** | Validación y pruebas | — | OE5 | 3 · 4 | 26 |
+| **EP-01** | Infraestructura y entorno de desarrollo | — | OE2 (c) | 2 | 14 |
+| **EP-02** | Diseño de arquitectura, red y datos | — | OE2 (b) | 2 | 26 |
+| **EP-03** | Especificación del contrato de trama y adaptadores | M2 | OE2 (a) | 2 | 16 |
+| **EP-04** | Recepción multiprotocolo | M1 | OE2 (c) | 2 · 3 | 26 |
+| **EP-05** | Normalización y máquina de estados | M2 | OE2 (c) | 3 | 19 |
+| **EP-06** | Persistencia y consulta | M5 | OE2 (c) | 2 · 4 | 17 |
+| **EP-07** | Inventario y aprovisionamiento | M3 | OE2 (c) | 3 · 4 | 15 |
+| **EP-08** | Supervisión de salud de enlace | M4 | OE2 (c) | 3 · 4 | 18 |
+| **EP-09** | Seguridad y multi-tenencia | M7 | OE2 (c) | 3 · 4 | 34 |
+| **EP-10** | Interfaz de administración | M8 | OE2 (c) | 3 · 4 | 60 |
+| **EP-11** | Alertas y notificación | M6 | OE2 (c) | 4 | 10 |
+| **EP-12** | Modelo de despliegue y análisis de costos | — | OE2 (b) | 2 · 3 · 4 | 16 |
+| **EP-13** | Validación y pruebas | — | OE3 | 3 · 4 | 26 |
 | **EP-14** | Documentación y entregables académicos | — | todos | 1–4 | 34 |
-| **EP-15** | Operación y confiabilidad (agregada el 08/11/2026) | — | OE5 | 4 | 28 |
+| **EP-15** | Operación y confiabilidad (agregada el 08/11/2026) | — | OE3 | 4 | 28 |
 
 ---
 
@@ -100,7 +100,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 
 **TT-02 — criterios de aceptación** 🎯
 
-- Existe un módulo por cada módulo del análisis (M1 a M8), con dependencias declaradas explícitamente.
+- Cada módulo del análisis (M1 a M8) tiene su ubicación en el código, con dependencias declaradas explícitamente (`docs/10 §7.0`).
 - El proyecto compila sin errores de tipos y arranca respondiendo a una petición de verificación de estado.
 - La estructura de carpetas es la que se documentará como arquitectura en la Etapa 2 (RNF-12).
 
@@ -111,7 +111,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 | **TT-05** | 🎯 Diagrama de arquitectura de componentes, con los ocho módulos y sus dependencias | M | 2 | 5 |
 | **TT-06** | 🎯 Diagrama de topología de red con segmentación de dispositivos IoT (RNF-09) y sentido de las conexiones (RNF-10) | M | 2 | 6 |
 | **TT-07** | 🎯 Modelo de datos entidad-relación con al menos ocho entidades | M | 2 | 6 |
-| **TT-08** | Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para los tres transportes | M | 2 | 4 |
+| **TT-08** | Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para las tres vías | M | 2 | 4 |
 | **TT-09** | Diagrama de secuencia del aprovisionamiento de un dispositivo nuevo | M | 2 | 3 |
 | **TT-10** | Registro de decisiones de diseño con su justificación | M | 2 | 2 |
 
@@ -154,7 +154,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 |---|---|:---:|:---:|:---:|
 | **HU-01** | 🎯 **Como integrador**, quiero publicar una trama SenML por MQTT o HTTP, para reportar desde un sensor sin infraestructura intermedia | M | 2 | **6** |
 | **HU-02** | 🎯 **Como integrador**, quiero que mis eventos LoRaWAN lleguen a la plataforma, para aprovechar los nodos de radio ya instalados | M | 3 | **6** |
-| **HU-03** | 🎯 **Como integrador**, quiero publicar eventos en MQTT, para integrar dispositivos que ya usan ese transporte | M | 3 | **4** |
+| **HU-03** | 🎯 **Como integrador**, quiero publicar eventos en MQTT, para integrar dispositivos que ya usan ese protocolo | M | 3 | **4** |
 | **TT-16** | 🎯 Validador de esquema SenML y analizador de tramas | M | 2 | 3 |
 | **HU-04** | **Como integrador**, quiero un adaptador para un formato no SenML, para demostrar la extensibilidad de la capa de recepción | S | 4 | 7 |
 
@@ -163,7 +163,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - Un `POST` con una trama SenML válida (RFC 8428) responde `202` y persiste la medición.
 - Una trama que no valida contra el esquema SenML responde `422`, **no** persiste la medición, y va a cuarentena con su motivo (RF-05, RF-07).
 - Un mensaje sin credencial válida responde `401` (RF-40).
-- La confirmación de recepción usa el mecanismo del transporte: QoS acordado en MQTT, código de respuesta en HTTP (RF-06).
+- La confirmación de recepción usa el mecanismo de cada vía: QoS acordado en MQTT, código de respuesta en HTTP (RF-06).
 - Los metadatos del transporte recibidos se almacenan asociados al evento (RF-09).
 - La operación es idempotente: reenviar el mismo evento no lo duplica (RF-10).
 
@@ -219,7 +219,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 
 | ID | Elemento | Prior. | Etapa | Horas |
 |---|---|:---:|:---:|:---:|
-| **HU-10** | 🎯 **Como administrador de sitio**, quiero ver el inventario de mis dispositivos con su estado y el transporte por el que llegan | M | 3 | **5** |
+| **HU-10** | 🎯 **Como administrador de sitio**, quiero ver el inventario de mis dispositivos con su estado y la vía por la que llegan | M | 3 | **5** |
 | **HU-11** | 🎯 **Como administrador de sitio**, quiero registrar un dispositivo nuevo desde la plataforma, para no tener que operar la consola del servidor de red | M | 3 | **5** |
 | **HU-12** | **Como administrador de sitio**, quiero agrupar dispositivos por sitio y zona lógica, para reconocer mi instalación física | M | 4 | 3 |
 | **HU-13** | **Como administrador de sitio**, quiero marcar un dispositivo en mantenimiento, para que no genere alertas mientras lo intervengo | C | 4 | 2 |
@@ -247,7 +247,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - El intervalo esperado es configurable por dispositivo, no global.
 - Al reaparecer el dispositivo, la condición se cierra y se registra la duración de la interrupción (RF-25).
 - El *keep-alive* y el testamento (*Last Will*) de MQTT cuentan como evidencia de supervisión activa (RF-29).
-- La detección funciona con independencia del transporte de llegada del dispositivo.
+- La detección funciona con independencia de la vía de llegada del dispositivo.
 - Un dispositivo en mantenimiento no genera esta condición (RF-22).
 
 ## EP-09 · Seguridad y multi-tenencia
@@ -281,7 +281,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 | ID | Elemento | Prior. | Etapa | Horas |
 |---|---|:---:|:---:|:---:|
 | **HU-19** | 🎯 **Como administrador de sitio**, quiero un panel de salud del sitio con semáforo por dispositivo | M | 3 | **9** |
-| **HU-20** | 🎯 **Como administrador de sitio**, quiero la vista de inventario filtrable por sitio, zona, estado y transporte | M | 3 | **7** |
+| **HU-20** | 🎯 **Como administrador de sitio**, quiero la vista de inventario filtrable por sitio, zona, estado y vía | M | 3 | **7** |
 | **HU-21** | 🎯 **Como usuario de consulta**, quiero el detalle de un dispositivo con sus condiciones abiertas, historial y serie de mediciones | M | 3 | **7** |
 | **HU-22** | **Como administrador de sitio**, quiero un asistente guiado para registrar un dispositivo nuevo | M | 4 | 4 |
 | **HU-23** | **Como administrador de sitio**, quiero ver mi flota agrupada por tecnología de red, para entender por dónde llega cada cosa | S | 4 | 3 |
@@ -348,7 +348,7 @@ credencial; diseño y pruebas en `docs/19 §4`, Z, y `docs/16 §105`; entra en e
 > hardware: permite ejecutar las pruebas de carga y de recuperación sin sensores físicos. El sensor real
 > (TT-32) demuestra el caso de uso; el emulador demuestra el comportamiento bajo carga.
 >
-> **Plan B de R1 (decidido el 23/09/2026).** El objetivo OE4 promete «un sensor real de extremo a
+> **Plan B de R1 (decidido el 23/09/2026).** El objetivo OE4 de entonces (hoy producto c de OE2) promete «un sensor real de extremo a
 > extremo» al 30 de octubre; TT-32 no exige que ese sensor sea LoRaWAN. La arquitectura ya trata un
 > nodo Wi-Fi directo como entrada de primera clase (`docs/10` §1, nodo N2): tras el filtro de análisis,
 > una trama LoRaWAN y una Wi-Fi son indistinguibles. **Fecha gatillo: 8 de octubre.** Si para entonces
@@ -564,8 +564,8 @@ El orden de ejecución no sigue el número de las épicas, sino tres reglas:
    ausencia no invalida la demostración.
 
 **Regla de decisión ante retraso:** se sacrifica amplitud antes que profundidad. Es preferible una
-cadena completa con dos transportes y supervisión funcionando de extremo a extremo, que cuatro
-transportes a medio terminar. Un recorrido completo demuestra la hipótesis; cuatro recorridos parciales
+cadena completa con dos vías de entrada y supervisión funcionando de extremo a extremo, que cuatro
+vías a medio terminar. Un recorrido completo demuestra la hipótesis; cuatro recorridos parciales
 no demuestran ninguna.
 
 ---
@@ -621,7 +621,7 @@ independiente → medición en `docs/16` → verificador en verde. Las horas de 
 | **B1 · Identidad, legal y auditoría** | ✅ Sesión y roles (HU-18) y pantalla de entrada (P10, `docs/19 §4`), **08/11/2026**; ✅ aislamiento entre sitios (TT-21 🎯), probado el **08/11/2026** con la matriz del paso 4b del guardián; ✅ clave temporal configurable de 1 a 72 h, 2 por defecto (`docs/20 §4`), **08/11/2026**; ✅ **11/11/2026**: «quién lo registró» (`evento.usuario_id`, HU-11), los **cinco perfiles** en código y en pantalla (HU-26; `docs/20 §2`, §5 y §6; `docs/10 §8.4` punto 64), términos con versión y aceptación al primer ingreso, privacidad generada desde el inventario de `docs/21` y «Acerca de» con versión y commit (con sesión), aviso AGPL y avisos de terceros (HU-27; `docs/20 §12`), soporte con formulario en la base y contacto configurable (HU-31), baja de la cuenta por anonimización (HU-28; `docs/20 §11`) y la actividad del sitio (P14). Falta: auditoría de operaciones (`docs/10 §8.4` punto 43), la baja por anonimización de otra cuenta por el administrador del sistema (`docs/20 §11`) y leer el soporte desde el panel (P12) | ≈ 30 | 0 |
 | **B2 · Panel y experiencia** | ✅ **11/11/2026**: umbrales con histéresis y retardo (P6, HU-06), notificaciones en pantalla y del navegador (HU-24), asistente de alta, alta masiva y bandeja de detectados (HU-22; `docs/19 §4`, F) y preferencias (P13, HU-29; la zona propia se aplica desde el 20/11/2026); ✅ salud del sitio (HU-16 🎯), **15/11/2026**: indicador en el tablero, su cálculo probado en los bordes y sus conteos comprobados contra la base (`docs/16 §72`); ✅ historial por rango (HU-07 🎯), **16/11/2026**: el formulario «A medida» de la ficha, probado en dos navegadores reales a 1 280 y a 390 px (`docs/16 §75`). Falta lo demás de esta fila. Componentes con etiqueta y ayuda accesible, extendidos a tablas y formularios (TT-43); paginación keyset en las listas por tiempo y con total en las chicas (TT-42; `docs/10 §8.4` punto 58); renderizado optimista solo en acciones rápidas y reversibles (`docs/19 §6`); preferencias por usuario: °C o °F, mm, m o km, zona horaria y vistas guardadas, con la base siempre en la unidad estándar (HU-29); umbrales con histéresis y notificaciones en pantalla (HU-06, HU-24, HU-25; RF-14); asistente de alta (HU-22), **alta masiva por archivo** y bandeja de detectados (decididas el 25/10/2026; controles en `docs/11 §4`); tablero y gráficas rediseñados (zoom, rango, varias series, agregados, responsivas) después de una comparativa de referentes y de WCAG 2.2 con fuente (TT-44; `docs/19 §4`, P1); salud del sitio, calidad del enlace e historial por rango (HU-16 🎯, HU-15 🎯, HU-07 🎯); todo probado en teléfono, con evidencia | ≈ 60 | 1 (HU-07, HU-15 y HU-16, en la 0) |
 | **B3 · Datos y consultas** | Barrido de supervisión sin N+1 (un `INSERT … SELECT` y los eventos por `UNNEST`) y guardia de «consultas por petición» (`docs/10 §8.4` punto 59); asincronía medida (`Promise.all` en lecturas independientes, cancelación con `AbortController`, `AsyncLocalStorage` para el identificador de petición); agregados por tarea a 7 y 30 días; exportación XLSX (HU-08 🎯); catálogo editable (TT-12 🎯); contrato de trama (TT-27 🎯); ruta C de punta a punta (HU-02 🎯) | ≈ 25 | 2 |
-| **B4 · Operación y confiabilidad** | ✅ Parches de seguridad de las cuatro imágenes, **09/11/2026** (`docs/16 §12`); ✅ backend en ES modules (TT-47; `docs/10 §8.4` punto 63), **11/11/2026** (`docs/16 §60`). Falta: monitorización propia (TT-45; `docs/10 §8.4` puntos 60 y 61) y pantalla «Estado del sistema» con los límites configurables (HU-30; `docs/19 §4`, P12); respaldos cifrados, con guion versionado, simulacro mensual, guardia de 26 h y papelera de dispositivos (TT-46); e2e en el CI donde quepan (TT-48); CSP definitiva y sistema de archivos de solo lectura (`docs/11 §4`); carga y recuperación repetidas en el servidor (TT-29, TT-30; OE5) | ≈ 40 | 1 (monitorización y respaldos); 2 (el resto) |
+| **B4 · Operación y confiabilidad** | ✅ Parches de seguridad de las cuatro imágenes, **09/11/2026** (`docs/16 §12`); ✅ backend en ES modules (TT-47; `docs/10 §8.4` punto 63), **11/11/2026** (`docs/16 §60`). Falta: monitorización propia (TT-45; `docs/10 §8.4` puntos 60 y 61) y pantalla «Estado del sistema» con los límites configurables (HU-30; `docs/19 §4`, P12); respaldos cifrados, con guion versionado, simulacro mensual, guardia de 26 h y papelera de dispositivos (TT-46); e2e en el CI donde quepan (TT-48); CSP definitiva y sistema de archivos de solo lectura (`docs/11 §4`); carga y recuperación repetidas en el servidor (TT-29, TT-30; OE3) | ≈ 40 | 1 (monitorización y respaldos); 2 (el resto) |
 | **B5 · Cierre** | Informe final de 30 páginas como máximo, con todo lo no hecho declarado (TT-37), láminas, revisión de entrega en tres frentes (seguridad, concordancia, privacidad) y entrega el 04/12 | ≈ 15 | Cierre |
 
 **Iteraciones, cada una entregable por sí sola.** **0:** B1 completo y lo que el panel necesita para mostrar datos con sentido (HU-07,
@@ -721,4 +721,4 @@ ejecuta contra la holgura verificada al cierre de cada etapa.
 | 2. Segundo nivel | Exportación en formato abierto | HU-08 | ✅ E4 (CSV y JSON por dispositivo el 12/10; el sitio entero, XLSX y la pantalla el 19/11) |
 | 2. Segundo nivel | Validación formal | TT-27, TT-28, TT-29 | ✅ E4 (TT-28 y TT-29 hechas en la E3; TT-27, la matriz del contrato y el perfil estricto de SenML, el 15/11/2026: `docs/16 §73` y §74) |
 
-El criterio de demostración del informe (cap. 5 §5.2) y OE4 (`docs/01`) siguen este orden.
+El criterio de demostración del informe (cap. 5 §5.2) y el producto (c) de OE2 (`docs/01`) siguen este orden.

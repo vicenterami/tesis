@@ -38,7 +38,7 @@ estado de cada dispositivo y panel de control. Caso de validación: Campus Dr. L
 | Estado de la Etapa 2 (corte del 23/09): avance, backlog, prioridades | [`docs/12-estado-etapa2.md`](docs/12-estado-etapa2.md) |
 | **Estado de la Etapa 3: avance medido, tareas y lo que falta** | [`docs/18-estado-etapa3.md`](docs/18-estado-etapa3.md) |
 | Reglas de tiempo y zonas horarias (UTC, IANA por sitio) | [`docs/13-tiempo-y-zonas-horarias.md`](docs/13-tiempo-y-zonas-horarias.md) |
-| Despliegue, costos y retención (OE3) | [`docs/14-despliegue-y-costos.md`](docs/14-despliegue-y-costos.md) |
+| Despliegue, costos y retención (OE2, producto b) | [`docs/14-despliegue-y-costos.md`](docs/14-despliegue-y-costos.md) |
 | Guion de demostración (10 minutos, de punta a punta) | [`docs/15-guion-demostracion.md`](docs/15-guion-demostracion.md) |
 | Informe de pruebas: carga, caídas, TLS, dependencias e imágenes | [`docs/16-informe-de-pruebas.md`](docs/16-informe-de-pruebas.md) |
 | Equipo de prueba para el sensor físico (TT-32) | [`docs/17-equipo-de-prueba.md`](docs/17-equipo-de-prueba.md) |

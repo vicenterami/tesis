@@ -1,54 +1,51 @@
 \chapter[Metodología y planificación]{Metodología y planificación}
 \label{cap:metodologia}
 
-\section{Marco metodológico}
+% La frase que empieza «En la Etapa~3,» la compara el verificador (paso 2w2) con las filas del backlog: no cambiar su forma.
+\providecommand{\pendiente}[1]{\textcolor{ambar}{\textbf{[Pendiente: #1]}}}
 
-Se adopta \textbf{PPDIOO} (Cisco) como ciclo de vida de ingeniería, por tres razones: es el marco propio
-del dominio de redes, corresponde a la especialidad del profesor guía, y sus fases coinciden con las
-cuatro etapas de evaluación (Prepare y Plan, Etapa 1; Design, Etapa 2; Implement, Etapa 3; Operate y Optimize, Etapa 4).
+\section{PPDIOO para la red y un proceso incremental para el software}
 
-Se descarta Scrum como marco de equipo —el proyecto es unipersonal— pero \textbf{se conservan sus
-artefactos}: backlog con épicas, historias, criterios de aceptación y estimaciones; PPDIOO define las fases y el backlog mide el avance. Los estándares siguen al SWEBOK v4 \parencite{swebok} en requerimientos, arquitectura y diseño,
-pruebas y gestión de configuración: todo se versiona en git y la retroalimentación se registra en bitácora con trazabilidad indicación $\rightarrow$ cambio $\rightarrow$ evidencia. El
-calendario oficial (cuadro~\ref{tab:calendario}, anexo~\ref{anx:seguimiento}) fija cuatro entregas, con $\sim$240 horas de presupuesto.
+\textbf{PPDIOO} (Cisco) ordena el ciclo de vida de una infraestructura de red: preparar, planificar, diseñar,
+implementar, operar y optimizar. Rige lo que es red ---pasarela LoRaWAN, puertos, cifrado, el servidor que se opera--- y sus fases se reparten en las cuatro etapas del curso. PPDIOO no dice cómo construir
+software: para eso, dentro de implementar y operar, se usó un \textbf{desarrollo incremental}, en el que la definición
+de requisitos, el diseño, la implementación y las pruebas se solapan de forma iterativa y no secuencial
+\parencite[p.~10-6]{swebok}. Cada incremento es un bloque que se diseña por escrito, se revisa, se construye, se prueba
+y se cierra con su evidencia; los bloques forman iteraciones entregables por sí solas.
 
-\section{Backlog y verificación de viabilidad}
+\textbf{Por qué no Scrum completo.} Scrum trabaja en \emph{sprints} de a lo más 30 días, con un \emph{Scrum master},
+un dueño del producto que decide el backlog y reuniones diarias \parencite[p.~11-11]{swebok}: roles y reuniones para
+coordinar un equipo. Aquí trabaja una persona, los plazos los fija el curso y quienes representan las necesidades no
+deciden el backlog a diario. Sí se aplican prácticas ágiles, que la misma guía distingue de los valores y principios
+\parencite[p.~10-7]{swebok}: backlog priorizado con MoSCoW y estimado en horas ideales, criterios de aceptación en el
+núcleo, demostraciones al profesor guía (28 de octubre, 5 y 24 de noviembre) y una revisión al cerrar cada bloque. Dos
+reglas sostienen la calidad: \textbf{manda el diseño escrito} ---si al construir aparece algo mejor, se cambian primero
+el documento y el diagrama, y después el código--- y un \textbf{verificador de concordancia} falla si el informe, la
+documentación y el sistema difieren.
+
+\section{Backlog y medición del avance}
 \label{sec:backlog}
-
-El backlog contiene \textbf{80 elementos} —32 historias de usuario y 48 tareas técnicas en 15 épicas, 14 sumados en noviembre—
-estimados en horas ideales y reformulados tras el pivote del 2 de septiembre (anexo~\ref{anx:contactid}) hacia el contrato SenML y
-el pipeline (núcleo mínimo: 180 h; anexo~\ref{anx:backlog}).
-
-\begin{quote}
-\textbf{Criterio de demostración, en dos niveles.} El \textbf{núcleo mínimo}, acotado tras la retroalimentación de la Etapa 1, demuestra la tesis si el prototipo recibe
-tramas por MQTT, las normaliza al modelo interno, detecta que un dispositivo dejó de reportar y
-permite consultar sus mediciones por la API. El \textbf{segundo nivel} —vía HTTP, alertas por umbral, panel y exportación en formato abierto— se ejecutó con la holgura que deja el núcleo. Al cierre, el núcleo está construido y verificado, y el segundo nivel construido salvo XLSX (capítulo~\ref{cap:pruebas}).
-\end{quote}
-
-La verificación numérica mostró que \textbf{el backlog de entonces (287 h) excedía
-el presupuesto (240 h) y el núcleo de entonces (168 h) cabía con holgura} (30\,\% del presupuesto). Por eso
-\textbf{el compromiso es el núcleo} y el resto es alcance condicional: comprometer lo que no se ejecutará bajaría el porcentaje de avance que mide el curso. La distribución temporal también se corrigió, trasladando horas de la Etapa 3 a la Etapa 4 para cumplir el 50\,\% de avance que el curso exige al 30 de octubre, y la validación con un sensor físico (TT-32) se adelantó al núcleo de esa etapa; se cumplió el 24 de octubre (capítulo~\ref{cap:pruebas}).
-
-\section{Seguimiento del backlog en la Etapa 3}
 \label{sec:seguimiento}
 
-En la Etapa~3, 14 de 17 elementos están hechos (73 de 88~h) y 3 parciales (15~h). En el núcleo, 32 de 35 (166 de 180~h, 92\,\%) y 3 parciales (14~h); en el backlog entero, 46 de 80 elementos (58\,\%), al 25 de noviembre. El detalle por elemento, junto al cierre de la Etapa~2, está en los cuadros~\ref{tab:seguimiento3} y~\ref{tab:seguimiento} (anexo~\ref{anx:seguimiento}).
+El backlog tiene \textbf{80 elementos} (32 historias y 48 tareas técnicas en 15 épicas; anexo~\ref{anx:backlog}),
+reformulados tras el pivote del 2 de septiembre (anexo~\ref{anx:contactid}). Como su total de la Etapa~1 (287~h)
+excedía el presupuesto ($\sim$240~h; cuadro~\ref{tab:calendario}), \textbf{el compromiso es el núcleo mínimo}: recibir
+tramas por MQTT, normalizarlas, detectar que un dispositivo dejó de reportar y consultar sus mediciones.
 
-\section{Retroalimentación y cambios derivados}
+El avance es la suma de las \textbf{horas estimadas} de los elementos hechos sobre las del conjunto: no son horas
+trabajadas, y un parcial cuenta cero. Un elemento se marca hecho cuando su evidencia queda registrada; en el núcleo, además,
+cuando cumple sus criterios de aceptación. En la Etapa~3, 14 de 17 elementos están hechos (73 de 88~h) y 3 parciales
+(15~h). En el núcleo, 32 de 35 (166 de 180~h, 92\,\%) y 3 parciales (14~h); en el backlog entero, 46 de 80 elementos
+(58\,\%), al 25 de noviembre (cuadros~\ref{tab:seguimiento3} y~\ref{tab:seguimiento}). Por eso el porcentaje puede bajar
+sin deshacer nada: al entregar la Etapa~3 el núcleo iba en 75\,\%, y el 16 de noviembre, al sumarle la vista pública
+(12~h), pasó de 86 a 80\,\%. \pendiente{criterios de aceptación aprobados, por historia del núcleo}.
+
+\section{Retroalimentación, riesgos y entorno de prueba}
 \label{sec:retro}
-
-Las observaciones del profesor guía sobre la Etapa~1 (21 de septiembre) y las de la reunión del 29 de septiembre, seis
-cada una, se tradujeron en cambios concretos, registrados uno a uno en los cuadros~\ref{tab:retro} y~\ref{tab:retro2}
-(anexo~\ref{anx:seguimiento}). La entrevista del 5 de octubre con un Académico/Investigador en Ingeniería Civil Geológica valida los adaptadores por formato, el historial, la detección de silencio
-y los roles; pide exportar «la data cruda (en .CSV o .XLSX)», algo «absolutamente crítico y no negociable», lo que
-adelantó la exportación (HU-08) a esta etapa; y relativiza el tiempo real: para saber que un equipo «tiene batería y
-está transmitiendo» le sirven «actualizaciones cada un par de horas». La del 25 de octubre, con el operador de la red LoRaWAN del campus, llama «inviable» dar de alta 50 nodos uno por uno:
-la alta masiva entra a la Etapa~4. Las observaciones sobre la Etapa~2 se pidieron en la presentación de avances del 28 de octubre; al cierre no habían llegado por escrito. El 5 de noviembre, en la presentación conjunta con los tesistas de los profesores Mario Villanueva y Luis Alberto Caro, la única pregunta —cómo dar de alta una flota completa y si cada usuario configurará sus dispositivos— tiene respuesta en la Etapa~4: sesión con usuarios y roles por sitio, hecha el 8 de noviembre, y alta masiva por archivo, en la iteración~1 del plan.
-
-\section{Riesgos y entorno de prueba}
 \label{sec:despliegue-prueba}
 
-El registro de riesgos (cuadro~\ref{tab:riesgos}, anexo~\ref{anx:seguimiento}) tiene seis: cuatro cerrados (fechas; protocolo, resuelto con el pivote; hardware: el nodo propio publicó 24~h; partes interesadas: dos entrevistas, sección~\ref{sec:retro}), uno confirmado y controlado (alcance excesivo, con el criterio de demostración en dos niveles) y uno en tratamiento: la recepción LoRaWAN en terreno, probada en la red local de la pasarela; el servidor de prueba está disponible desde el 3 de noviembre, a la espera de sus tramas. La
-\textbf{desviación de RNF-15} declarada en la Etapa~2 (compresión de TimescaleDB bajo la \emph{Timescale License}, que no es de código abierto \parencite{timescalelicencia}) se resolvió el 06/10 con la edición Apache~2.0, que no comprime.
-
-\textbf{Despliegue de prueba en la institución} (anexo~\ref{anx:despliegue}). El 3 de noviembre la universidad ofreció dos entornos. Un namespace de Kubernetes admite la pila, pero no permite entrada desde fuera ni almacenamiento persistente: queda para desarrollo. En un equipo compartido de la red del campus, usado con permiso de su responsable y con reglas escritas, corre la pila completa, con el 8883 como único puerto hacia afuera, verificada el 4 de noviembre. Falta la entrada desde Internet, ya pedida; mientras sea compartido solo recibe datos de prueba.
+Las observaciones del profesor guía de las Etapas~1 a~3 y dónde se respondió cada una están en los
+cuadros~\ref{tab:retro}, \ref{tab:retro2} y~\ref{tab:retro3} (anexo~\ref{anx:seguimiento}); las seis decisiones que corrigieron las
+entrevistas (sección~\ref{sec:objetivos}), con su fecha y su motivo, en la bitácora y la documentación del repositorio.
+De los seis riesgos (cuadro~\ref{tab:riesgos}), cuatro están cerrados, uno controlado y uno en tratamiento: la recepción LoRaWAN en el servidor (cuadro~\ref{tab:rutas}). Desde el 3 de noviembre
+la pila corre en un equipo compartido del campus, con permiso de su responsable (anexo~\ref{anx:despliegue}).

@@ -1,7 +1,7 @@
 # Informe oficial (el entregable)
 
 Basado en la plantilla oficial del curso (clase `memoir`, bibliografía APA) con la estructura de la
-Figura 3.1 de la guía de Cardiff, adaptada a la Etapa 3. Cuerpo 30 páginas (límite blando); el
+Figura 3.1 de la guía de Cardiff, adaptada al informe final. Cuerpo 30 páginas (límite blando); el
 detalle completo va en los anexos y en `docs/` del repositorio.
 
 ```bash
@@ -12,13 +12,13 @@ latexmk -pdf -outdir=build main.tex     # SIEMPRE desde esta carpeta, nunca desd
 | Archivo | Contenido |
 |---|---|
 | `resumen.tex` | Resumen ejecutivo |
-| `cap1.tex` | Introducción: problema, objetivos (uno general, cinco específicos), trazabilidad |
+| `cap1.tex` | Introducción: problema, objetivos (uno general, tres específicos), trazabilidad |
 | `cap2.tex` | Antecedentes: pila de protocolos, LoRa/LoRaWAN, MQTT, persistencia y seguridad del transporte |
 | `cap3.tex` | Especificación: catálogo de requerimientos, contrato SenML, evaluación de alternativas |
 | `cap-diseno.tex` | Diseño de la plataforma: vistas C4, modelo de datos, red y seguridad, comportamiento, despliegue |
-| `cap-pruebas.tex` | Implementación y pruebas iniciales: estado por módulo, método, resultados por requisito, validación preliminar |
+| `cap-pruebas.tex` | Implementación y pruebas: qué quedó construido, requisitos no funcionales, ventana de 72 horas y comparación con un referente |
 | `cap4.tex` | Metodología: backlog, viabilidad, seguimiento, retroalimentación y riesgos |
-| `conclusion.tex` | Conclusiones de la etapa |
+| `conclusion.tex` | Conclusiones |
 | `glosario.tex` | Glosario de términos y API |
 | `anexos/a-requerimientos.tex` | Catálogo completo: 82 requerimientos (62 RF + 20 RNF; 11 agregados el 08/11/2026 y 1 el 16/11/2026) |
 | `anexos/b-backlog.tex` | Backlog completo: 80 elementos (32 historias y 48 tareas) en 15 épicas |

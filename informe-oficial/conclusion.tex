@@ -1,17 +1,61 @@
-\chapter{Conclusiones de la etapa}
+\chapter{Conclusiones}
+\label{cap:conclusiones}
 
-\textbf{Sobre la implementación.} El 92\,\% del núcleo está hecho, medido en horas, y funciona de extremo a
-extremo: registro por API con credencial propia, recepción por MQTT con TLS y por LoRaWAN, pipeline de
-seis filtros con cuarentena, supervisión del silencio, alertas por umbral, consulta, exportación y panel en vivo
-(capítulo~\ref{cap:pruebas}).
+% La forma «N\,\% del núcleo» la compara el verificador (paso 2w2) con las filas del backlog. Antes de entregar: ningún
+% \pendiente{} puede quedar en el texto.
+\providecommand{\pendiente}[1]{\textcolor{ambar}{\textbf{[Pendiente: #1]}}}
 
-\textbf{Sobre las pruebas.} En el banco se cumplen los requisitos de carga, latencia y detección: 59,7 tramas por
-segundo sin pérdida frente a las 50 exigidas, un p95 de 3~ms frente a 2~s y toda caída detectada con 3 alarmas falsas.
-La recuperación, la memoria y la ruta C quedan parciales hasta el servidor y el terreno; las pruebas corrigieron el diseño, no solo lo confirmaron.
+\textbf{Respuesta al objetivo general.} Se desarrolló un prototipo que registra dispositivos de diferentes fabricantes,
+recibe sus datos por MQTT, HTTPS y LoRaWAN, los normaliza a un modelo único, supervisa su silencio y los reúne y exporta
+desde un solo lugar. Quedó validado en un banco de pruebas, con un nodo propio y dos de la red LoRaWAN del campus
+(cuadro~\ref{tab:rutas}) y durante 72~h en un servidor de prueba. Eso demuestra la
+viabilidad técnica de centralizar y normalizar los datos; que facilite su aprovechamiento a quien investiga depende de la
+prueba de uso, que no se hizo (Límites): \pendiente{resultado de la prueba de uso}.
 
-\textbf{Sobre la concordancia y el consumo.} Figuras y modelo de datos salen de la documentación y del esquema real, o se contrastan con ellos; un verificador de 63 pasos falla si informe, documentación o sistema difieren. Lo construido consume 174~MiB con carga sostenida y 324~MiB en pico (402~MiB con dos inicios de sesión a la vez); RNF-17 (2~GB)
-se valida en la Etapa~4.
+\begin{table}[!htb]
+\centering\footnotesize\renewcommand{\arraystretch}{1.05}
+\begin{tablaseg}
+\begin{tabular}{@{}L{0.8cm}L{9.9cm}L{2.8cm}@{}}
+\toprule
+\textbf{OE} & \textbf{Resultado y evidencia} & \textbf{Estado} \\
+\midrule
+OE1 & 82 requerimientos con fuente; dos entrevistas, seis decisiones corregidas; magnitud (cuadro~\ref{tab:magnitud}) con los dos casos, sin inventario ni encuesta & Cumplido con límite \\
+OE2 & (a) Cinco mecanismos y cuatro formatos comparados. (b) Siete diagramas en tres notaciones, 28 entidades, cinco alojamientos (cap.~\ref{cap:diseno}). (c) Nodo real de extremo a extremo; MQTT, HTTPS y LoRaWAN (cuadro~\ref{tab:rutas}); 32 de 35 elementos, 92\,\% del núcleo en horas; criterios: \pendiente{aprobados} & (a) y (b) cumplidos; (c) parcial \\
+OE3 & 34 de 35 casos con criterio aprobados (97\,\%, anexo~\ref{anx:pruebas}); RNF-01 a RNF-03 en banco; RNF-05 (muerte brusca del broker, solo con la cola casi vacía); RNF-17 y RNF-18 cumplen en el servidor (secciones~\ref{sec:rnf} y~\ref{sec:ventana}); controles probados con lo que deben rechazar, sin análisis externo; prueba de uso: no realizada & Parcial \\
+\bottomrule
+\end{tabular}
+\end{tablaseg}
+\caption{Cumplimiento por objetivo específico, frente a los indicadores del cuadro~\ref{tab:trazabilidad}.}
+\label{tab:cumplimiento}
+\end{table}
 
-\textbf{Sobre la retroalimentación y lo que sigue.} Las observaciones de la Etapa~1 y del 29 de septiembre están
-incorporadas; la entrevista del 5 de octubre adelantó la exportación y la del 25, la alta masiva (sección~\ref{sec:retro}); las de la Etapa~2, al recibirlas. El sensor físico y la red LoRaWAN del campus ya entraron de extremo a extremo, y la pila opera en un equipo de la institución (anexo~\ref{anx:despliegue}); la Etapa~4
-suma sesión y roles y valida el sistema en un servidor de recursos modestos.
+\textbf{Hallazgos.} (1)~\emph{El primer límite es la CPU de la base de datos.} Hasta 409 tramas/s no se perdió nada; el
+pipeline llegó a unas 490, y con tráfico HTTPS sumado la base usó el 95\,\% de su núcleo (sección~\ref{sec:rnf}). Frente a las 0,17 tramas/s del campus el margen es
+amplio; el riesgo son las ráfagas. (2)~\emph{Confirmado no es guardado.} En saturación el broker descartó 10\,169 tramas
+ya confirmadas y, reiniciado sin persistencia, perdió 84 lecturas; ante caídas de la recepción o de la base, ninguna
+(cuadro~\ref{tab:recuperacion}). QoS~1 cubre un salto: el tramo abierto es la cola del broker. (3)~\emph{El instrumento
+también se equivoca.} Las 108 falsas alarmas informadas con un periodo no se reproducen (hay 2 en diez corridas: el
+evaluador sumaba las abiertas tras el fin de la emisión), y las 3 con dos periodos no se pudieron reproducir; con pérdida
+independiente del 1\,\%, la prueba mide el supervisor, no un medio real. (4)~\emph{La memoria no distingue al sistema.} Usó a lo más 173,9~MiB en las 72~h del
+servidor (402 de pico en desarrollo), frente a 2~GB, pero ThingsBoard CE también aprobó en 2~GB y dio de alta 101 equipos más rápido
+(sección~\ref{sec:comparacion}). (5)~\emph{Revisar el diseño encontró lo que las pruebas no
+buscaban.} Con la credencial de un solo equipo se tomaba la sesión del servicio de recepción en el broker: el atacante
+recibía 8 de 8 mensajes, de todos los sitios. Una línea de configuración lo cerró; sin ella fallan 10 de las 24
+comprobaciones de su prueba de regresión (cuadro~\ref{tab:seguridad}).
+
+\textbf{Límites.} El problema se caracterizó con dos entrevistas y los casos observados, no con un inventario de la
+Facultad: la encuesta prevista no se envió. De la última fila del cuadro~\ref{tab:trazabilidad} se
+cumplieron la exportación de cualquier rango (§89), el aviso de silencio en el panel (§45) y la recepción de tres fabricantes;
+la prueba de uso con personas no se hizo, así que queda sin medir que personal no técnico complete las tareas sin ayuda. La carga se
+midió en corridas de hasta 15~min y sin red real; la disponibilidad, durante 72~h en un servidor compartido.
+
+\textbf{Reflexión personal.} \pendiente{reflexión personal del autor}
+% Preguntas guía (las responde el autor, con su voz; no se responden aquí):
+% 1. ¿Qué harías distinto si empezaras hoy? (por ejemplo, medir el problema y entrevistar antes de diseñar).
+% 2. ¿Qué te sorprendió del proceso, y qué costó más o menos de lo esperado?
+% 3. ¿Qué te llevas del método (diseño escrito primero, verificar plantando la falla) y a quién le sirve esto mañana?
+
+\textbf{Trabajo futuro, por prioridad.} (1)~Aprovisionamiento por reclamo para equipos de terceros (la carga por USB
+sirve solo al firmware del proyecto); (2)~aviso por correo, que pidió el caso de Geología y no está construido;
+(3)~muerte brusca del broker con cola acumulada y carga sostenida de horas; (4)~inserción por lotes; (5)~calidad del enlace con
+radio real y estado de cada pasarela.

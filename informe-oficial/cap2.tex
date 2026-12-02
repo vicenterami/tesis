@@ -5,25 +5,28 @@
 
 Al enumerar «WiFi», «MQTT» y «SenML» parece tratarse de alternativas; operan en niveles distintos.
 La capa \textbf{física} define cómo viajan los bits (WiFi, LoRa, cable); \textbf{TCP/IP}, direcciones
-y entrega entre máquinas; el \textbf{mecanismo de mensajería}, cómo viaja cada mensaje (MQTT, HTTP);
+y entrega entre máquinas; el \textbf{protocolo de mensajería}, cómo viaja cada mensaje (MQTT, HTTP);
 y el \textbf{formato}, qué dice el mensaje (SenML, JSON). La figura~\ref{fig:pila} resume la escalera.
 La independencia entre niveles es lo que hace posible la propuesta: \textbf{la misma trama llega por
-WiFi, por cable o por la rama de radio, y la plataforma la interpreta de forma idéntica}. HTTP no es
-una alternativa a TCP/IP sino un protocolo sobre él, igual que MQTT; el peso de sus cabeceras —cientos de bytes por decenas útiles— es del mecanismo de mensajería, no de la red.
+WiFi, por cable o por la rama de radio, y el sistema la interpreta de forma idéntica}. HTTP y MQTT no
+son alternativas a TCP/IP, sino protocolos sobre él; el peso de las cabeceras de HTTP ---cientos de bytes por
+decenas útiles--- es del protocolo de mensajería, no de la red.
 
 \input{figuras/pila}
 
 \section{Mensajería MQTT}
 
-MQTT \parencite{mqttoasis} —nombre propio desde su estandarización en OASIS; nació en IBM como
-\emph{MQ Telemetry Transport} y hoy no se desarrolla como sigla— aplica el patrón publicar/suscribir
-a través de un intermediario, el \emph{broker} (figura~\ref{fig:mqtt}): los dispositivos publican en \emph{tópicos} y
-los consumidores suscritos reciben los mensajes en el momento, sin consultar. Cuatro propiedades son
+MQTT \parencite{mqttoasis}, estandarizado en OASIS, aplica el patrón publicar/suscribir a través de un
+intermediario, el \emph{broker} (figura~\ref{fig:mqtt}): los dispositivos publican en \emph{tópicos} y
+los consumidores suscritos reciben los mensajes en el momento, sin consultar. Tres propiedades son
 determinantes para este trabajo: \textbf{el dispositivo inicia la conexión saliente} y la mantiene, por
 lo que no se abren puertos hacia los sensores y el esquema funciona tras NAT (RNF-10); la
 \textbf{calidad de servicio} (\emph{Quality of Service}, QoS) tiene tres niveles integrados (a lo más
-una vez, al menos una vez, exactamente una vez), sin lógica de reintento propia; el \textbf{testamento} (\emph{Last Will}) hace
-que el broker publique un mensaje predefinido si el cliente se cae sin despedirse o calla más de 1,5 veces su \emph{keep-alive}; avisa antes que el silencio, pero solo por clientes MQTT propios (no por nodos LoRaWAN ni equipos HTTP), y por eso complementará la detección por silencio (RNF-03); y sus \textbf{cabeceras de 2 bytes} evitan esa sobrecarga. Se emplea \textbf{Mosquitto} como broker (sección~\ref{sec:infra}).
+una vez, al menos una vez, exactamente una vez), sin lógica de reintento propia; y sus \textbf{cabeceras de
+2 bytes} evitan la sobrecarga de HTTP. El \textbf{testamento} (\emph{Last Will}), un mensaje que el broker
+publica si un cliente se cae sin despedirse, avisaría solo por clientes MQTT propios, no por nodos LoRaWAN ni
+equipos HTTP; por eso la caída se detecta por silencio (RNF-03), que vale para toda vía. El broker es
+\textbf{Mosquitto} (sección~\ref{sec:infra}).
 
 \input{figuras/mqtt}
 
@@ -45,9 +48,9 @@ base y una lista de mediciones con nombre, unidad estándar y valor:
 \end{minipage}
 \end{center}
 
-La identidad la dan el tópico y la credencial del broker, y se cruza con el registro de dispositivos de la
-plataforma. Sobre WiFi y cable el tamaño ($\sim$100--200 bytes) es irrelevante y la legibilidad
-facilita la depuración; la compactación binaria solo se justifica en la rama de radio.
+La identidad la dan el tópico y la credencial del broker, y se cruza con el registro de dispositivos.
+Sobre WiFi y cable el tamaño ($\sim$100--200 bytes) es irrelevante y la legibilidad facilita la
+depuración; la compactación binaria solo se justifica en la rama de radio.
 
 \section{La rama de radio: LoRa, LoRaWAN y el servidor de red}
 \label{sec:rama-radio}
@@ -55,25 +58,24 @@ facilita la depuración; la compactación binaria solo se justifica en la rama d
 \textbf{LoRa} es la modulación de radio de largo alcance y bajo consumo; \textbf{LoRaWAN}, el protocolo
 de red sobre ella: registro de nodos, cifrado AES-128 de extremo a extremo y entrega al servidor
 \parencite{ts001}, en Chile sobre la banda libre de 915--928\,MHz \parencite{lorachile} con el plan AU915
-\parencite{rp002}. El
-\emph{gateway} reenvía la radio sin poder descifrarla; el \textbf{servidor de red} descifra, elimina
-duplicados, administra los nodos y \textbf{publica las mediciones en MQTT}: la rama de radio converge a
-la vía principal sin desarrollo adicional (figura~\ref{fig:lorawan}). Ese servidor puede correr dentro
-de la propia pasarela —la Milesight UG65 trae uno y publica por MQTT con TLS \parencite{milesightug65}—
-o aparte, en un \textbf{ChirpStack}, que en este trabajo es opcional (sección~\ref{sec:frontera}).
-Esta rama corresponde al trabajo coordinado del compañero.
+\parencite{rp002}. El \emph{gateway} reenvía la radio sin poder descifrarla; el \textbf{servidor de red}
+descifra, elimina duplicados, administra los nodos y \textbf{publica las mediciones en MQTT}: la rama de
+radio converge a la vía principal sin desarrollo adicional (figura~\ref{fig:lorawan}). Ese servidor puede
+correr dentro de la propia pasarela ---la Milesight UG65 trae uno y publica por MQTT con TLS
+\parencite{milesightug65}--- o aparte, en un \textbf{ChirpStack}, que en este trabajo es opcional
+(sección~\ref{sec:frontera}).
 
 \input{figuras/lorawan}
 
-\section{Persistencia y seguridad del transporte}
+\section{Persistencia y cifrado del canal}
 \label{sec:persistencia}
 
-Cincuenta sensores reportando cada cinco minutos generan del orden de cinco millones de registros
-anuales. Se emplea \textbf{TimescaleDB}, extensión de PostgreSQL que conserva el modelo relacional y el
-SQL estándar y añade particionado automático por tiempo, agregación por intervalos y políticas de
-retención; frente a InfluxDB evita operar dos motores (sección~\ref{sec:infra}).
+Las mediciones son series de tiempo: se escriben una vez, se consultan por intervalo y se agregan. Se emplea
+\textbf{TimescaleDB}, extensión de PostgreSQL que conserva el modelo relacional y el SQL estándar y añade
+particionado automático por tiempo, agregación por intervalos y políticas de retención; frente a InfluxDB evita
+operar dos motores (sección~\ref{sec:infra}; el volumen anual estimado está en el anexo~\ref{anx:evaluacion}).
 
-\textbf{TLS} es el cifrado del canal —el mismo del candado de HTTPS—: establece un túnel cifrado antes
+\textbf{TLS} cifra el canal ---es el mismo del candado de HTTPS---: establece un túnel cifrado antes
 de intercambiar datos y se configura en Mosquitto y en la API sin desarrollo propio. La
 \textbf{identidad} de cada dispositivo combina su identificador (quién dice ser) con una
 \textbf{credencial} emitida al darlo de alta (lo demuestra). En la rama de radio, LoRaWAN aporta

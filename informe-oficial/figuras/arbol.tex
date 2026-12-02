@@ -2,12 +2,12 @@
 \centering
 \resizebox{\linewidth}{!}{%
 \begin{tikzpicture}[font=\scriptsize,
-  cuadro/.style={caja, text width=2.15cm, minimum height=1.75cm, align=center}]
+  cuadro/.style={caja, text width=2.15cm, minimum height=1.3cm, align=center}]
 
 % ---- EFECTOS ----
-\node[cuadro] (e1) {\textbf{E1}\\ Inversión\\ inmovilizada};
-\node[cuadro, right=3mm of e1] (e2) {\textbf{E2}\\ Datos\\ perdidos};
-\node[cuadro, right=3mm of e2] (e3) {\textbf{E3}\\ Decisiones\\ sin dato};
+\node[cuadro] (e1) {\textbf{E1}\\ Tiempo en\\ reunir datos};
+\node[cuadro, right=3mm of e1] (e2) {\textbf{E2}\\ Historial\\ incompleto};
+\node[cuadro, right=3mm of e2] (e3) {\textbf{E3}\\ Datos poco\\ reutilizables};
 \node[cuadro, right=3mm of e3] (e4) {\textbf{E4}\\ Fallas vistas\\ tarde};
 \node[cuadro, right=3mm of e4] (e5) {\textbf{E5}\\ Dependencia\\ del proveedor};
 \begin{scope}[on background layer]
@@ -16,14 +16,14 @@
 \node[etiqueta, left=2mm of gefectos] {EFECTOS};
 
 % ---- PROBLEMA CENTRAL ----
-\node[cajaacento, below=11mm of gefectos, text width=11.6cm, minimum height=1.15cm,
+\node[cajaacento, below=7mm of gefectos, text width=11.6cm, minimum height=1.15cm,
       fill=verdeacento!6, font=\scriptsize, align=center] (prob)
-  {\textbf{Quien ya posee dispositivos IoT no logra convertir sus datos en información utilizable:}\\
-   falta un sistema integrado que los registre, unifique sus datos, vigile su estado y los presente en un solo lugar.};
+  {\textbf{Limitaciones para integrar, administrar y aprovechar los datos de dispositivos IoT de diferentes fabricantes:}\\
+   comunicación, formato y plataforma propios de cada fabricante; alta y supervisión manuales.};
 \node[etiqueta, left=2mm of prob] {PROBLEMA\\CENTRAL};
 
-% ---- CAUSAS (con apodo memorizable) ----
-\node[cuadro, below=11mm of prob, xshift=-4.65cm] (c1) {\textbf{C1}\\ Formatos\\ dispares};
+% ---- CAUSAS (sin cambios: C1 a C5 se citan en otros capítulos) ----
+\node[cuadro, below=7mm of prob, xshift=-4.65cm] (c1) {\textbf{C1}\\ Formatos\\ dispares};
 \node[cuadro, right=3mm of c1] (c2) {\textbf{C2}\\ Hardware\\ atado};
 \node[cuadro, right=3mm of c2] (c3) {\textbf{C3}\\ Costo y\\ nube ajena};
 \node[cuadro, right=3mm of c3] (c4) {\textbf{C4}\\ Sin personal\\ técnico};
@@ -37,8 +37,6 @@
 \draw[flechagruesa] (prob.south |- gcausas.north) -- node[nota, right=1mm] {provocan} (prob.south);
 \draw[flechagruesa] (prob.north |- gefectos.south) -- node[nota, right=1mm] {produce} (prob.north);
 \end{tikzpicture}}
-\caption{Árbol de problemas. Las cinco causas —C1 formatos dispares, C2 hardware atado, C3 costo y
-nube ajena, C4 sin personal técnico, C5 sin visibilidad— provocan el problema central, que produce
-los cinco efectos.}
+\caption{Árbol de problemas: cinco causas provocan el problema central, que produce cinco efectos.}
 \label{fig:arbol}
 \end{figure}

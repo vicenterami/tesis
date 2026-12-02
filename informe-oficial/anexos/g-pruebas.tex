@@ -4,17 +4,19 @@
 \setlength{\tabcolsep}{4pt}
 
 Cada fila resume una sección de la documentación de pruebas del repositorio (\texttt{docs/16}; la columna «§» da su
-número), con su resultado y el comando que la repite. Los guiones viven en \texttt{plataforma/pruebas/}; las 1132 pruebas unitarias del backend y las 780 del panel corren con \texttt{pnpm verificar} y el verificador de concordancia con \texttt{verificar-todo.sh}.
+número), con su resultado y el comando que la repite. Una fila marcada «(medición)» mide sin un criterio de aprobación previo; las demás
+fijan su criterio, y se cuentan como casos del OE3: 35, de los que 34 lo cumplen al cierre; el que no, §11, es el broker del banco
+sin persistencia, que §110 midió con la configuración de producción. Los guiones viven en \texttt{plataforma/pruebas/}; las 1151 pruebas unitarias del backend y las 780 del panel corren con \texttt{pnpm verificar} y el verificador de concordancia con \texttt{verificar-todo.sh}.
 
 \begin{longtable}{@{}L{0.8cm}L{3.2cm}L{4.2cm}L{3.8cm}@{}}
-\caption{Pruebas de la Etapa 3: qué se probó, qué resultó y cómo se repite.}\label{tab:pruebas-detalle}\\
+\caption{Pruebas de las Etapas 3 y 4: qué se probó, qué resultó y cómo se repite.}\label{tab:pruebas-detalle}\\
 \filaencab \encab{§} & \encab{Prueba (fecha)} & \encab{Resultado} & \encab{Se repite con} \\ \midrule \endfirsthead
 \filaencab \encab{§} & \encab{Prueba (fecha)} & \encab{Resultado} & \encab{Se repite con} \\ \midrule \endhead
 \multicolumn{4}{r}{\footnotesize\itshape continúa en la página siguiente} \\ \endfoot
 \endlastfoot
 1--8 & Carga con el emulador (120 nodos, 90~s) y carreras (07/10) & 59,7 tramas/s sin pérdida, p95 de 3~ms; la misma lectura 20 veces deja una fila y una trama; cinco sobre el umbral, una condición & {\footnotesize \texttt{banco.sh correr}, \texttt{banco.sh carrera}} \\
 9 & TLS de punta a punta con el proxy (07/10) & HTTPS llega al backend y MQTT sobre TLS hasta la base; sin la CA o sin TLS, rechazado & {\footnotesize \texttt{banco.sh proxy}} \\
-10 & Capacidad, picos y saturación (08/10) & Sin pérdida hasta 409 tramas/s; el límite es la CPU de la base; más arriba, descartes que solo delata el contador del broker & {\footnotesize \texttt{capacidad.sh}} \\
+10 & Capacidad, picos y saturación (08/10) (medición) & Sin pérdida hasta 409 tramas/s; el límite es la CPU de la base; más arriba, descartes que solo delata el contador del broker & {\footnotesize \texttt{capacidad.sh}} \\
 11 & Caídas con carga en curso (08/10) & Backend detenido 20~s y base congelada 15~s: 0 lecturas perdidas; broker sin persistencia: 84 & {\footnotesize \texttt{caidas.sh}} \\
 12 & Dependencias e imágenes (08/10) & De 16 avisos a 2, sin corrección publicada y solo de desarrollo; imágenes sin vulnerabilidades corregibles fuera de residuos documentados & {\footnotesize \texttt{pnpm audit}, \texttt{escanear-imagenes.sh}} \\
 13 & Migración de vía, pasarela y sitio (08/10) & Base existente, base nueva y repetición: sin pérdida ni duplicados & a mano, en bases desechables \\
@@ -26,12 +28,12 @@ número), con su resultado y el comando que la repite. Los guiones viven en \tex
 20--21 & Alta, baja y rotación por API (12--13/10) & Todo o nada con el broker; credencial mostrada una vez; la anterior deja de valer & {\footnotesize \texttt{banco.sh alta}} \\
 22 & Cola del broker vigilada (13/10) & Con el backend detenido, el tope rige y la alarma abre y se cierra sola & {\footnotesize \texttt{banco.sh cola}} \\
 24 & Mínimo privilegio de la aplicación en la base (13/10) & No puede borrar, vaciar ni cambiar el esquema, y el sistema funciona igual & {\footnotesize \texttt{base-rol-app.sh}} \\
-25 & Costo del canal en vivo (14/10) & 50 flujos abiertos: entre 5 y 8~MiB más de memoria & a mano \\
-26 & Bloqueo de fila en la baja y la rotación (15/10) & La recepción podía esperar hasta 5~s (medido con un tope de 1~s: 1\,019~ms); con el bloqueo más débil, 18 a 22~ms & {\footnotesize \texttt{medir-bloqueo-fila.sh}} \\
+25 & Costo del canal en vivo (14/10) (medición) & 50 flujos abiertos: entre 5 y 8~MiB más de memoria & a mano \\
+26 & Bloqueo de fila en la baja y la rotación (15/10) (medición) & La recepción podía esperar hasta 5~s (medido con un tope de 1~s: 1\,019~ms); con el bloqueo más débil, 18 a 22~ms & {\footnotesize \texttt{medir-bloqueo-fila.sh}} \\
 27--34\newline y 36 & LoRaWAN: formato declarado, adaptadores, pasarelas por API, rutas B y C (15/10); perfil de decodificación y contador de trama (16/10) & JSON de la documentación oficial de ChirpStack v4 (ruta C) y de la pasarela Milesight (ruta B), y la forma de la captura de la pasarela del campus, con identificadores sintéticos: 47 de 47 comprobaciones hoy (43 de 43 al 16/10); las fallas plantadas se detectan & {\footnotesize \texttt{banco.sh lorawan}, \texttt{lorawan.spec.ts}} \\
 41 & Recepción por HTTP (16/10) & 202, 401 igual para todo motivo, 413, 415, 422 y 429; bloqueo a los 5 fallos; la vía MQTT sin cambios; las fallas plantadas se detectan & {\footnotesize \texttt{banco.sh http}, pruebas de \texttt{recepcion/http}} \\
 42 & Topes y revisión del día anterior (17/10) & Tope por emisor (HTTP y MQTT en el banco; la vía de pasarela, el contador de trama 0 y el ausente, en unitarias): 601 lecturas contra 600 → 422, cuarentena y condición; 62 tramas malformadas → 60 guardadas y 2 contadas; en HTTP, caché de verificaciones, bloqueo por par y por dirección, secreto del proxy & {\footnotesize \texttt{banco.sh tope}, \texttt{banco.sh http}} \\
-43 & Nodo propio, fase 1 (18--19/10) & Los tres sensores responden con hardware real: BME280 (0x76), DS18B20 (12 bits), suelo 2205 mV al aire y $\approx$ 1170 mV en agua; cristal 40 MHz & {\footnotesize \texttt{pio run -e diagnostico -t upload}} \\
+43 & Nodo propio, fase 1 (18--19/10) (medición) & Los tres sensores responden con hardware real: BME280 (0x76), DS18B20 (12 bits), suelo 2205 mV al aire y $\approx$ 1170 mV en agua; cristal 40 MHz & {\footnotesize \texttt{pio run -e diagnostico -t upload}} \\
 44 & Nodo propio, fase 2 (19/10) & El firmware \texttt{nodo} compila y su contrato pasa en el banco sin la placa: alta con seis canales, pack SenML con QoS 1 → seis mediciones, porcentaje del suelo en la ficha, sin \texttt{bt} → hora de recepción, sensor omitido → cinco & {\footnotesize \texttt{banco.sh nodo}} \\
 45 & Prueba de campo LoRaWAN (20/10) & Pasarela Milesight real con TLS y credencial por API; dos nodos de punta a punta (813 mediciones en 3 h); cuarentena ante tópico mal formado; reloj de la pasarela visible; \texttt{sin\_comunicacion} abierta y cerrada sola & {\footnotesize en terreno} \\
 46 & Tolerancia de desvío de la marca de pasarela (22/10) & 14 unitarias nuevas; banco LoRaWAN 46 de 46 con el reloj cuatro días atrás y su corrección & \texttt{banco.sh lorawan} \\
@@ -43,4 +45,12 @@ número), con su resultado y el comando que la repite. Los guiones viven en \tex
 52 & Segundo incremento del panel (22/10) & 26 pruebas nuevas del panel y 2 del backend; navegador 29 de 29 en Firefox y en Chromium (9 fallaban con el panel anterior); costo medido de cada resolución por rango & \texttt{banco.sh navegador} \\
 53 & Corrida de 24~h del nodo propio (23--24/10) & 1\,440 de 1\,440 tramas por Wi-Fi con TLS; 0 huecos de comunicación, 0 alarmas de silencio, 0 reinicios; 210 tramas a cuarentena por una falla del sensor de aire, que el nodo ahora omite cuando el sensor no responde (visto en la placa) y el panel marca como canal callado & \texttt{corrida-larga.sh} \\
 54 & Panel: canal callado y el inventario en un teléfono (24/10) & 5 pruebas nuevas del panel (4 plantadas); el inventario se desplazaba hasta 117~px a 320~px de ancho, y tras la corrección 0 en 20 casos; navegador 35 de 35 en Firefox y en Chromium & \texttt{banco.sh navegador} \\
+58 & Sesión de personas, usuarios y roles por sitio (08/11) & Guion de sesión 111 de 111: cookie de sesión; tras 5 claves malas, la sexta, aun correcta, se bloquea; otro sitio responde 404, igual que un recurso inexistente & {\footnotesize \texttt{sesion-smoke.sh}} \\
+63 & Cinco perfiles, cuenta propia, términos y actividad (11/11) & Guion de sesión 371 de 371: cada ruta nueva con cada perfil, términos pendientes y su 403, baja con motivo & {\footnotesize \texttt{sesion-smoke.sh}} \\
+77--78 & Respaldo y restauración; respaldo cifrado con la clave fuera del servidor (16--17/11) & Restaurado con huella idéntica (22 tablas, 5 hipertablas) en 4~s; cifrado con \texttt{age}: sin la clave privada el simulacro se niega; 1\,520\,010 filas respaldadas en 5~s & {\footnotesize verificador, paso 4e} \\
+89 & Exportación de un sitio en CSV, XLSX y JSON (19/11) & Ida y vuelta contra la base: 0 diferencias en los tres formatos; nada del otro sitio; navegador 76 de 76 & {\footnotesize \texttt{exportar-sitio\allowbreak.spec.ts}, \texttt{panel-exportar-e2e.sh}} \\
+102 & Sesión persistente del broker (25/11) & Con la credencial de un equipo se tomaba la sesión del servicio de recepción (8 de 8 mensajes); cerrado con una línea de configuración; la regresión pasa 24 de 24 y, sin la línea, fallan 10 & {\footnotesize \texttt{broker-sesion.sh}} \\
+104 & Ventana de 72~h en el servidor de prueba (27--30/11) & 4\,316 de 4\,320 minutos disponibles (99,90\,\%; los 4 restantes, dos caídas provocadas); 43\,200 de 43\,200 confirmados guardados; memoria máxima 173,9~MiB; 0 reinicios & {\footnotesize \texttt{ventana/resumen.sh}} \\
+109 & Alarmas de silencio con caídas registradas, diez semillas (01/12) & Dos periodos: 36 correctas, 0 falsas y 0 omisiones en 12 caídas exigibles; un periodo: 86, 2 y 0 en 41; corrige las cifras de §3 & {\footnotesize \texttt{semillas.sh}} \\
+110 & Broker reiniciado con persistencia: cierre y muerte brusca (01/12) & Con el backend al día (cola casi vacía): 1\,154 enviadas, confirmadas y guardadas en 6 de 6 corridas; sin persistencia, 41 y 42 confirmadas sin guardar & {\footnotesize \texttt{broker-\allowbreak persistencia.sh}} \\
 \end{longtable}

@@ -1,4 +1,4 @@
-%% Presentación de avances de la Etapa 3 al profesor guía (28/10/2026).
+%% Presentación del informe final (Etapa 4) al profesor guía (04/12/2026).
 %% Compilar desde esta carpeta: latexmk -pdf -outdir=build presentacion.tex
 %% El único aviso esperado es «Overfull \vbox (15.6pt)» en la portada: lo da el tema metropolis incluso en un documento mínimo
 %% (comprobado el 26/10/2026) y no se ve; cualquier otro Overfull se corrige.
@@ -56,10 +56,10 @@
 \newcommand{\cifra}[2]{\begin{tarjeta}{\large\bfseries\color{marino}#1}\\[1pt]{\scriptsize\color{gris}#2}\end{tarjeta}}
 
 \title{Sistema integrado para el registro, gestión y monitoreo de dispositivos IoT}
-\subtitle{Etapa 3: mejoras, pruebas adicionales y validación preliminar}
+\subtitle{Informe final · Etapa 4}
 \author{Vicente Ricardo Ramírez Oñate}
 \institute{INFO-1197 · Universidad Católica de Temuco · Profesor guía: Mario Villanueva}
-\date{5 de noviembre de 2026}
+\date{4 de diciembre de 2026}
 
 \begin{document}
 
@@ -68,49 +68,46 @@
 \begin{frame}{En una frase}
   \vfill
   \begin{tarjeta}[halign=left,left=14pt,right=14pt,top=12pt,bottom=12pt,borderline west={3pt}{0pt}{acento}]
-    \large El núcleo del sistema funciona de punta a punta con dispositivos reales, está medido y probado, y aprobó
-    la carga de prueba en un servidor de 2~GB.
+    \large El núcleo del sistema funciona de punta a punta con dispositivos reales, está medido y probado, y cumplió
+    las 72~h de disponibilidad en un servidor de la institución.
   \end{tarjeta}
   \medskip
-  La Etapa 4 está planificada en orden y con sus horas.
+  Queda sin hacer la prueba de uso con personas: es un límite declarado.
   \vfill
 \end{frame}
 
 \begin{frame}{El problema y el objetivo general}
+  \small
   \begin{block}{Problema}
-    La Facultad de Ingeniería no puede consultar fácilmente, en un solo lugar, los datos de sensores de distinto origen:
-    cada fabricante entrega su propia plataforma y la información queda repartida.
+    La Facultad enfrenta limitaciones para integrar, administrar y aprovechar los datos de dispositivos IoT de
+    diferentes fabricantes, porque los fabricantes fijan mecanismos de comunicación, formatos de datos y plataformas de gestión
+    propios. Esto dificulta reunir la información en un solo lugar, supervisar los dispositivos y reutilizar los datos en
+    investigación, y crea dependencia del proveedor.
   \end{block}
-  \footnotesize
-  Cinco causas: formatos distintos, plataforma atada al equipo, costo y datos en la nube del fabricante, sin personal
-  dedicado, y el silencio de un dispositivo que no se distingue de la falta de novedades.
-  \normalsize
   \begin{block}{Objetivo general}
-    Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo en tiempo real de dispositivos IoT,
-    con un \emph{dashboard} que centralice sus datos, estado y alertas, para su aprovechamiento en la investigación de la
-    Facultad.
+    Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo de dispositivos IoT de
+    diferentes fabricantes, que permita centralizar y normalizar sus datos, facilitando su acceso y aprovechamiento en
+    actividades de investigación de la Facultad de Ingeniería de la Universidad Católica de Temuco.
   \end{block}
   \fuente{informe, capítulo 1 (problema central y objetivo general)}
 \end{frame}
 
 \begin{frame}{Objetivos específicos}
   \footnotesize
-  \begin{tabular}{@{}L{0.53\linewidth}L{0.12\linewidth}L{0.28\linewidth}@{}}
+  \begin{tabular}{@{}L{0.62\linewidth}L{0.34\linewidth}@{}}
     \toprule
-    \textbf{Objetivo} & \textbf{Plazo} & \textbf{Estado} \\
+    \textbf{Objetivo} & \textbf{Estado} \\
     \midrule
-    \textbf{OE1} Caracterizar las necesidades de la Facultad: literatura, oferta y entrevistas & 30/10 & \hecho: dos
-      entrevistas (05/10 y 25/10) \\
-    \textbf{OE2} Evaluar y seleccionar el transporte y el formato de los datos & 02/10 & \hecho: MQTT y SenML \\
-    \textbf{OE3} Diseñar la arquitectura, el modelo de datos y el despliegue & 02/10 & \hecho: cinco alojamientos
-      comparados \\
-    \textbf{OE4} Implementar: núcleo mínimo con un dispositivo real (30/10); registro, alertas y \emph{dashboard} (04/12)
-      & 30/10 y\newline 04/12 & \encurso: núcleo 25 de 34 tareas \\
-    \textbf{OE5} Validar en un servidor modesto contra los umbrales de los requerimientos & 04/12 & Etapa 4; mediciones
-      preliminares hechas \\
+    \textbf{OE1} Caracterizar las necesidades y limitaciones de la Facultad en la gestión y el uso de datos de dispositivos
+      IoT de diferentes fabricantes & \hecho{} con límite: dos entrevistas y 82 requerimientos; sin inventario ni encuesta \\
+    \textbf{OE2} Implementar un prototipo que registre dispositivos, normalice sus datos y permita supervisarlos y consultarlos
+      de forma centralizada: (a) mecanismos de comunicación y formatos, (b) arquitectura, modelo de datos y despliegue,
+      (c) núcleo con registro, alertas y panel & (a) y (b) \hecho; (c) \textcolor{curso}{\textbf{Parcial}}: núcleo 32 de 35 \\
+    \textbf{OE3} Evaluar el prototipo frente a los requerimientos, con pruebas funcionales, de rendimiento, de seguridad y de
+      uso con personas & \textcolor{curso}{\textbf{Parcial}}: 34 de 35 casos con criterio aprobados; prueba de uso no realizada \\
     \bottomrule
   \end{tabular}
-  \fuente{informe, capítulo 1 (objetivos); docs/18 §1}
+  \fuente{informe, cuadro de cumplimiento (conclusiones) y capítulo 1}
 \end{frame}
 
 \begin{frame}{Arquitectura: el recorrido de una trama}
@@ -140,8 +137,8 @@
         1. MQTT/TLS (8883): nodo directo & ESP32, 24 h \\
         1. MQTT/TLS (8883): pasarela LoRaWAN, ruta B & UG65 del campus, 20/10 \\
         2. HTTPS (443): equipo directo & 04/11 con TLS; banco 180/180 \\
-        2. \textit{Prevista:} pasarela por HTTPS (443) & Etapa 4 \\
-        3. \textit{Diseñada:} WebSocket/TLS (443), Basics Station, ruta A & Etapa 4 (it. 2) \\
+        2. \textit{Prevista:} pasarela por HTTPS (443) & No probada \\
+        3. \textit{Diseñada:} WebSocket/TLS (443), Basics Station, ruta A & No probada \\
         \bottomrule
       \end{tabular}
     \end{column}
@@ -176,7 +173,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       \end{itemize}
     \end{column}
     \begin{column}{0.33\textwidth}
-      \cifra{1132}{pruebas automáticas del backend}
+      \cifra{1151}{pruebas automáticas del backend}
       \cifra{780}{pruebas del panel}
       \cifra{63}{pasos del guardián}
     \end{column}
@@ -245,22 +242,24 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       placa; watchdog de 120 s probado (dos cuelgues provocados, dos reinicios a los 120,0 s).
     \item \textbf{Plataforma:} vio esos dos cuelgues sola, sin saber nada del firmware: funciona con dispositivos que no
       controlamos.
-    \item \textbf{Panel:} «canal callado»: el equipo reporta, pero una magnitud no llega.
-    \item \textbf{Etapa 4 (iteración 2):} canal callado y valor congelado para \emph{cualquier} dispositivo, con lo declarado en el alta.
   \end{itemize}
   \fuente{docs/16 §53 y §54; docs/17}
 \end{frame}
 
-\begin{frame}{Servidor de prueba operando en la red del campus (desde el 03/11)}
-  \footnotesize
+\begin{frame}{Servidor de la institución: 72 h operando (27--30/11)}
+  \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.31\textwidth}\cifra{99,90 \%}{minutos disponibles: 4\,316 de 4\,320 (RNF-18 pide 99 \%)}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{43\,200 de 43\,200}{mensajes confirmados que están guardados}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{173,9 MiB}{máximo de la plataforma completa (meta: 2 GB)}\end{column}
+  \end{columns}
+  \smallskip\scriptsize
   \begin{itemize}
-    \item Equipo compartido con permiso; administración solo por red privada cifrada; un puerto hacia afuera (8883, TLS 1.2+).
-    \item Verificado el 04/11: MQTT con TLS y HTTPS con token guardan; sin credencial, con credencial incorrecta, sin TLS y sin
-      token, rechazado; TLS 1.1 fuera; 1883/3000/5432 cerrados.
-    \item Respaldo diario con restauración probada; la pila se recupera sola al reiniciar sus contenedores ($\approx$ 1 min); el reinicio del equipo, por probar.
-    \item Lo que falta: dirección de entrada desde Internet (pedida) y sesión de usuarios (bloque 1 de la Etapa 4).
+    \item Un emisor publica como diez equipos cada 60 s por TLS a través del proxy; una sonda revisa cada minuto la salud, los
+      contenedores y la frescura del último dato.
+    \item Los 4 minutos no disponibles son las dos caídas provocadas a propósito (backend y broker); no se descontaron.
+    \item Es una ventana dentro del servidor, no una disponibilidad anual. Pendiente: reinicio del equipo y latido externo.
   \end{itemize}
-  \fuente{docs/14 §7.4; bitácora del 03--04/11}
+  \fuente{informe, sección de la ventana de 72 h (cap.~de pruebas) y anexo de despliegue}
 \end{frame}
 
 \begin{frame}[standout]
@@ -269,20 +268,34 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
 
 \begin{frame}{Rendimiento y consumo, medidos}
   \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.24\textwidth}\cifra{409/s}{pico de 30 s sin pérdida (RNF-01 pide 50/s; medido 59,7)}\end{column}
-    \begin{column}{0.24\textwidth}\cifra{402 MiB}{pico de la pila, dos inicios de sesión (carga: 324; meta: 2 GB)}\end{column}
+    \begin{column}{0.24\textwidth}\cifra{59,7/s}{durante 90 s sin pérdida; p95 de 3 ms (RNF-01 pide 50/s)}\end{column}
+    \begin{column}{0.24\textwidth}\cifra{409/s}{sin pérdida (pico de 30 s); el límite es la CPU de la base}\end{column}
+    \begin{column}{0.24\textwidth}\cifra{402 MiB}{pico en desarrollo, dos inicios de sesión (meta: 2 GB)}\end{column}
     \begin{column}{0.24\textwidth}\cifra{180 B}{por lectura en disco}\end{column}
-    \begin{column}{0.24\textwidth}\cifra{0 de 180}{perdidas o duplicadas en cada entrada}\end{column}
   \end{columns}
   \footnotesize
   \begin{itemize}
     \item \textbf{50 tramas/s es una meta de estrés}, unas 300 veces la carga del campus (50 canales cada 5 min); la operación
       real es de una trama por nodo cada 60 s o más, y con ella se calcula el disco.
-    \item El límite medido es la CPU de la base, no la memoria: 193 MiB en reposo (24/10). ThingsBoard CE declara 4 GB para una prueba
-      de concepto y, medido, funcionó también en 2 GB: la memoria no distingue a las dos plataformas.
+    \item El límite medido es la CPU de la base, no la memoria (402 MiB de pico frente a 2 GB). Con 800 nodos el pipeline procesó unas 490 tramas/s.
     \item Mil nodos de 6 canales cada minuto usan $\approx$ 12 \% de lo medido; lo que manda es el disco.
   \end{itemize}
-  \fuente{docs/02 (fundamento de RNF-01); docs/16 §10 y §49; docs/14 §2.1; docs/01 (referentes)}
+  \fuente{informe, cap. de pruebas (carga y memoria) y anexo de despliegue; docs/16 §10; docs/14 §2.1}
+\end{frame}
+
+\begin{frame}{Comparación, alarmas de silencio y persistencia del broker}
+  \footnotesize
+  \begin{itemize}
+    \item \textbf{ThingsBoard CE:} los dos sistemas aprueban en 2~GB y la memoria no los distingue; el alta de 101 equipos tardó
+      18,5~s aquí frente a 7,0~s (una ejecución). La justificación del desarrollo propio es la operación sin personal técnico,
+      el formato abierto, la licencia y el alcance.
+    \item \textbf{Alarmas de silencio} con caídas registradas y dos periodos: 36 correctas, 0 falsas y 0 omisiones en las 12 caídas
+      exigibles. Corrección: las 108 falsas alarmas informadas antes con un periodo no se reproducen (2 en diez corridas).
+      Con pérdida independiente del 1 \%, la prueba mide el supervisor, no un medio real.
+    \item \textbf{Broker con persistencia} (cierre y muerte brusca, backend al día): 0 confirmados perdidos en 6 corridas; sin
+      persistencia se perdieron 41 y 42.
+  \end{itemize}
+  \fuente{informe, cap. de pruebas (comparación, RNF-03 y recuperación); docs/16 §109 y §110; docs/23 §7.3}
 \end{frame}
 
 \begin{frame}{Costo de operación}
@@ -294,8 +307,8 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \begin{column}{0.64\textwidth}
       \begin{itemize}
         \item El costo no es fijo: \textbf{180 B $\times$ nodos $\times$ canales $\times$ lecturas al año}.
-        \item La palanca es el intervalo, que se declara en el alta: 1\,000 nodos de 6 canales ocupan 568 GB al año a 60 s
-          y 114 GB a 5 min.
+        \item La palanca es el intervalo, que se declara en el alta: 1\,000 nodos de 6 canales ocupan al año 568 GB de mediciones
+          más 321 GB de tramas crudas a 60 s, y 114 más 64 GB a 5 min.
         \item Precios del 10/09/2026.
       \end{itemize}
     \end{column}
@@ -303,54 +316,44 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
   \fuente{docs/14 §2.1, §3 y §5}
 \end{frame}
 
-\begin{frame}{Avance de la Etapa 3 frente a la pauta}
-  \small
-  \begin{tabular}{@{}L{0.34\linewidth}L{0.6\linewidth}@{}}
-    \toprule
-    \textbf{Criterio (peso)} & \textbf{Estado} \\
-    \midrule
-    50 \% de implementación (10 \%) & \hecho: backlog completo 38 de 66 (57 \%); núcleo 25 de 34 (75 \%) y 4 parciales \\
-    Pruebas iniciales (30 \%) & \avanzado: carga, carreras, TLS, capacidad, caídas, campo y 24 h; matriz del contrato hecha (15/11); falta el broker de producción \\
-    Validación preliminar (10 \%) & \hecho: sensor real 24 h y red LoRaWAN real del campus (20/10); la del servidor, Etapa 4 \\
-    Mejoras (15 \%) & \avanzado: decisiones del 6--8/10, proxy TLS, dependencias sin altas ni críticas \\
-    Documentación (15 \%) & \hecho: informe y láminas con revisión final el 04/11 \\
-    Retroalimentación (20 \%) & \encurso: entrevistas incorporadas; la de la Etapa 2, al recibirla \\
-    \bottomrule
-  \end{tabular}
-  \fuente{docs/18 §1}
-\end{frame}
-
-\begin{frame}{Plan de la Etapa 4}
+\begin{frame}{Avance: núcleo y backlog}
   \begin{columns}[T,onlytextwidth]
-    \begin{column}{0.62\textwidth}
-      \footnotesize
-      \begin{enumerate}
-        \item Seguridad, usuarios y roles (iteración 0).
-        \item Panel para operar una flota, con alta masiva por archivo y bandeja de detectados (iteración 2).
-        \item Salud de los datos: canal callado y valor congelado (iteraciones 1 y 2).
-        \item Lo pedido en la entrevista del 05/10 (iteración 2).
-        \item LoRaWAN completo: ruta C con ChirpStack externo, de punta a punta (iteración 0).
-        \item Despliegue: servidor de prueba (iteración 0); Kubernetes, namespace ya medido, y consumo en pesos (iteración 2).
-        \item Informe final (iteración 0); comparación completa con los referentes (iteración 2).
-      \end{enumerate}
-    \end{column}
-    \begin{column}{0.33\textwidth}
-      \cifra{$\approx$ 224 h}{de plan}
-      \cifra{$\approx$ 75 h}{de presupuesto}
-      \scriptsize Primero la iteración 0, el mínimo ($\approx$ 70 h, cabe en las 75); el resto por iteraciones, todo probado; lo que no alcance queda diseñado y declarado.
-    \end{column}
+    \begin{column}{0.31\textwidth}\cifra{núcleo 32 de 35}{elementos hechos; 92 \% en horas (166 de 180 h)}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{46 de 80}{elementos del backlog; 58 \% en horas}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{3}{parciales del núcleo (14 h)}\end{column}
   \end{columns}
-  \fuente{docs/04 §8}
+  \smallskip\footnotesize
+  Tres elementos del núcleo quedan parciales porque dependen de infraestructura externa:
+  \begin{itemize}
+    \item \textbf{HU-15 Calidad del enlace:} construida y probada sin radio real; falta verla con las tramas reales de los nodos del campus.
+    \item \textbf{HU-02 Eventos LoRaWAN:} probada en terreno con la pasarela del campus; falta la ruta C (ChirpStack externo).
+    \item \textbf{TT-22 Cifrado del transporte:} falta el certificado público para el broker de producción.
+  \end{itemize}
+  \fuente{informe, cap. de metodología (medición del avance); docs/18 §1 y §5}
 \end{frame}
 
-\begin{frame}{Lo que necesito de usted}
+\begin{frame}{Límites}
+  \begin{itemize}
+    \item \textbf{Sin prueba de uso con personas:} queda sin medir que personal no técnico complete las tareas sin ayuda;
+      tampoco hubo encuesta.
+    \item \textbf{Magnitud del problema:} caracterizada con dos casos, sin inventario de la Facultad.
+    \item \textbf{Pruebas con nodos emulados} y pérdida independiente del 1 \%: miden el supervisor, no un medio real; la carga
+      se midió en corridas de hasta 15 min y sin red real.
+    \item \textbf{Muerte brusca del broker con cola acumulada:} no se midió (RNF-05 se cumple con la cola casi vacía).
+    \item \textbf{Tres elementos del núcleo parciales} (HU-15, HU-02, TT-22).
+  \end{itemize}
+  \fuente{informe, conclusiones (Límites) y cuadro de cumplimiento}
+\end{frame}
+
+\begin{frame}{Trabajo futuro, por prioridad}
   \begin{enumerate}
-    \item Su retroalimentación sobre la Etapa 2 (pesa 20 \% en esta etapa).
-    \item ¿Hay un ChirpStack institucional en el campus (ruta C), o la red sigue con la pasarela UG65 (ruta B)?
-    \item La institución ya entregó un namespace de Kubernetes y un equipo compartido en la red del campus; falta una dirección
-      de entrada desde Internet y cupo de volúmenes. ¿Nos ayuda a gestionarlo?
-    \item ¿Le parece bien el orden de la Etapa 4, o algo debe subir?
+    \item Aprovisionamiento por reclamo para equipos de terceros.
+    \item Aviso por correo, que pidió el caso de Geología.
+    \item Muerte brusca del broker con cola acumulada y carga sostenida de horas.
+    \item Inserción por lotes.
+    \item Calidad del enlace con radio real y estado de cada pasarela.
   \end{enumerate}
+  \fuente{informe, conclusiones (trabajo futuro)}
 \end{frame}
 
 \appendix

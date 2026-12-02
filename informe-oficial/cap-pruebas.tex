@@ -1,69 +1,162 @@
-\chapter{Implementación y pruebas iniciales}
+\chapter{Implementación y pruebas}
 \label{cap:pruebas}
 
-\section{Qué está implementado}
+% Dos frases las compara el verificador: «el núcleo mínimo está hecho en un N %» (paso 2w2) y «N de N del banco LoRaWAN»
+% (paso 2w3). No cambiar su forma sin cambiar el verificador. Antes de entregar: ningún \pendiente{} puede quedar en el texto.
+\providecommand{\pendiente}[1]{\textcolor{ambar}{\textbf{[Pendiente: #1]}}}
 
-El cuadro~\ref{tab:implementado} resume cada módulo; en horas, el núcleo mínimo (OE4) está hecho en un 92\,\% (sección~\ref{sec:seguimiento}).
+\section{Qué quedó construido}
+
+Con «§» se cita la sección del registro de pruebas (\texttt{docs/16}), con las cifras completas y el comando que lo repite
+(anexo~\ref{anx:pruebas}). Medido en horas estimadas, el núcleo mínimo está hecho en un 92\,\% (sección~\ref{sec:seguimiento}).
+La calidad del enlace de radio está construida, pero probada sin radio real (§106); no están construidos el aviso de batería
+baja ni el aviso por correo u otro canal saliente (cuadros~\ref{tab:implementado} y~\ref{tab:rutas}).
 
 \begin{table}[tb]
-\centering\footnotesize
+\centering\footnotesize\renewcommand{\arraystretch}{1.0}
 \begin{tablaseg}
-\begin{tabular}{@{}L{2.5cm}L{6.7cm}L{3.8cm}@{}}
+\begin{tabular}{@{}L{2.3cm}L{9.2cm}L{1.6cm}@{}}
 \toprule
-\textbf{Módulo} & \textbf{Implementado y probado} & \textbf{Falta} \\
+\textbf{Capacidad} & \textbf{Qué hace y cómo se comprobó} & \textbf{§} \\
 \midrule
-M1 Recepción & MQTT con TLS y HTTP, credencial propia; LoRaWAN por pasarela (ruta B, en terreno) y ChirpStack (ruta C) & Ruta C en terreno \\
-M2 Normalización & Seis filtros con cuarentena; formato del alta; tope por emisor; matriz del contrato y perfil de SenML & Nombres con \texttt{bn} (alias) \\
-M3 Registro & Alta, baja y rotación por API, todo o nada; pasarelas & Pantalla (Etapa~4) \\
-M4 Supervisión & Silencio según el intervalo esperado de cada uno & Batería; enlace; \emph{Last Will} \\
-M5 Series & TimescaleDB, 31 migraciones, API, CSV y JSON, canal en vivo, rango a medida (en navegador) & XLSX \\
-M6 Alertas & Umbral con histéresis; alarma de la cola del broker & Notificación \\
-M7 Seguridad & Claves con hash, ACL por rol, mínimo privilegio, sin \texttt{NET\_RAW}; sesión y roles por sitio & Pantalla de sesión; auditoría \\
-M8 Panel & Semáforo; inventario filtrable; ficha; salud del sitio; canal callado & Calidad del enlace \\
+Recepción & MQTT con TLS, HTTPS con token y LoRaWAN por pasarela, con credencial por equipo; la misma serie por las tres entradas, sin pérdidas ni duplicados; JSON oficial de cada fabricante: 47 de 47 del banco LoRaWAN & 9, 31, 41, 49 \\
+Normalización & Seis filtros con cuarentena y su motivo; contrato nativo como perfil de SenML; catálogo de magnitudes y recetas de decodificación editable & 73, 74, 95--100 \\
+Registro & Alta individual y masiva (CSV o XLSX) con vista previa por fila y todo o nada, que crea las zonas que faltan; credencial cargada por USB en un equipo con el firmware del proyecto, sin mostrarla (sin placa); rotar la credencial y dar de baja, con confirmación & 20, 21, 71, 91, 101, 105 \\
+Magnitudes de un equipo & Agregar, rellenar desde las tramas retenidas, retirar y borrar sin perder la historia (42 de 42 y 76 de 76 en una base real) & 106--108 \\
+Supervisión y alertas & Silencio contra el intervalo esperado de cada equipo; plazo para la primera trama; umbral con histéresis; alarma si el broker descarta & 4, 6, 22, 85 \\
+Exportación & Un sitio en CSV, XLSX o JSON, de ida y vuelta contra la base: 0 diferencias & 89 \\
+Sesión y permisos & Cinco perfiles por sitio; otro sitio responde igual que un recurso inexistente; vista pública por enlace revocable, solo con promedios & 58, 63, 79, 80 \\
+Panel & Sitios y zonas, semáforo, inventario, ficha en vivo y calidad del enlace, en navegadores reales y a ancho de teléfono & 39, 54, 75, 101 \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption[Estado de la implementación por módulo]{Estado de la implementación por módulo al 28 de octubre de 2026.}
+\caption{Capacidades construidas y su evidencia (§: sección de \texttt{docs/16}).}
 \label{tab:implementado}
 \end{table}
 
-\section{Método de prueba}
-
-Se prueba en tres niveles, todos repetibles con un comando (anexo~\ref{anx:pruebas}). Las 1132 pruebas unitarias del backend y las 780 del panel corren sin base ni broker, con tipos estrictos y análisis estático. \textbf{Banco
-desechable}: una segunda pila con base, broker con su plugin de seguridad, backend y proxy reales, datos en memoria y un
-emulador de nodos que imita relojes rotos, pérdidas y deriva; sobre él corren casos fijos de carga, carreras,
-caídas, TLS, alta por API, LoRaWAN y cola del broker. \textbf{Verificador de concordancia}: 63 pasos que comparan informe, documentación, base y API. Cada comprobación nueva se ejecuta primero contra el error \emph{plantado}: una prueba vale solo si falla ante la falla.
-
-\section{Resultados frente a los requerimientos}
-
-El cuadro~\ref{tab:resultados} reúne los resultados preliminares.
-
 \begin{table}[tb]
-\centering\footnotesize
+\centering\footnotesize\renewcommand{\arraystretch}{1.0}
 \begin{tablaseg}
-\begin{tabular}{@{}L{2.1cm}L{4.1cm}L{5.2cm}L{1.6cm}@{}}
+\begin{tabular}{@{}L{3.8cm}L{1.3cm}L{4.2cm}L{4.2cm}@{}}
 \toprule
-\textbf{Requisito} & \textbf{Prueba} & \textbf{Resultado} & \textbf{Estado} \\
+\textbf{Entrada} & \textbf{Banco} & \textbf{En terreno} & \textbf{Servidor de prueba} \\
 \midrule
-RNF-01 y 02 & 120 nodos emulados, 90~s & 59,7 tramas/s, 0 perdidas; p95 de 3~ms & Cumple \\
-Capacidad & Picos de 400 y 800 nodos & Sin pérdida hasta 409 tramas/s & Medida \\
-RNF-03 & Caídas emuladas & Todas; 3 alarmas falsas (eran 108) & Cumple \\
-RNF-05 y 06 & Backend caído 20~s; base, 15~s & 0 perdidas; reconexión sola & Parcial \\
-RF-10 & La misma lectura ×20 a la vez & Una fila por canal y una trama cruda & Cumple \\
-RF-12 & Cinco sobre el umbral a la vez & Una condición, sin errores & Cumple \\
-RF-05 y RF-07 & Malformadas, sin alta, otro sitio & Cuarentena con motivo; ninguna señal de vida falsa & Cumple \\
-RF-40, RF-42 & Credencial ajena; sin CA; sin TLS & Rechazadas; claves con hash (RNF-08) & Cumple \\
-RF-02 & JSON oficial de los fabricantes; pasarela del campus & 47 de 47 del banco LoRaWAN; pasarela real en terreno & Cumple \\
-RNF-17 & Carga sostenida y pico & 174~MiB (sin proxy) y 324~MiB (pico, con proxy); al iniciar sesión, el backend llega a 321~MiB (docs/16 §59) & Preliminar \\
+MQTT con TLS; HTTPS con token & §9, §41 & MQTT: nodo propio, 24~h, 1\,440 de 1\,440 tramas (§53) & Las dos, guardadas (4/11; anexo~\ref{anx:despliegue}); MQTT, 72~h (§104) \\
+LoRaWAN, pasarela con servidor de red propio (ruta B) & §31 & Dos nodos, 813 mediciones en 3~h (20/10; §45) & 24/11, con TLS y su credencial: tramas recibidas; sin conteo registrado \\
+LoRaWAN por ChirpStack externo (ruta C) & §31 & No & No \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption[Resultados preliminares frente a los requerimientos]{Resultados preliminares. «Parcial»: falta el broker de producción (RNF-05); RNF-02, medido sin red real, se repite en el servidor.}
-\label{tab:resultados}
+\caption{Entradas de datos y dónde está validada cada una. En terreno, la pasarela publicó a un equipo de su misma red
+local; el servidor de prueba es otro entorno.}
+\label{tab:rutas}
 \end{table}
 
-\textbf{Mejoras derivadas de las pruebas.} Las pruebas cambiaron el diseño, no solo lo confirmaron. Las 108 alarmas falsas de silencio bajaron a 3 al declarar el intervalo esperado como el silencio normal (dos periodos), sin tocar RNF-03. Bajo duplicados simultáneos se duplicaba la trama cruda y una condición abortaba el pipeline: ahora se procesa un mensaje a la vez y se confirma al broker después de guardar. El broker descartaba sin aviso: hoy tiene topes de cola y una alarma sobre su contador. Dar de baja un dispositivo frenaba hasta 5~s la recepción de todos; hoy, 20~ms. En terreno, el reloj de la pasarela venía cuatro días atrasado: una tolerancia de diez minutos y la condición «reloj desviado» separan ese caso de una lectura inválida. La corrida de 24~h cambió el firmware (omite el sensor que no responde; vigilante de 120~s) y el panel (marca el «canal callado» cuando una magnitud deja de llegar).
+\section{Requisitos no funcionales}
+\label{sec:rnf}
 
-\section{Validación preliminar y limitaciones}
+Carga y recuperación se miden en el \textbf{banco}, una segunda instalación con las imágenes y techos de producción y un
+emulador determinista; cada lectura publicada se busca en la base (§1--§2).
 
-El sistema funciona de extremo a extremo con nodos emulados; con el nodo propio, un ESP32 con sensores de aire, suelo y temperatura (CLP~26\,530 en piezas más la placa; figura~\ref{fig:cableado}), 24~h por Wi-Fi con TLS: 1\,440 de 1\,440 tramas, sin reinicios; y con la red LoRaWAN del campus: el 20 de octubre la pasarela real publicó por TLS con su credencial y dos nodos entraron de punta a punta, 813 mediciones en 3~h. La misma serie de 180 lecturas entró completa por las tres entradas (MQTT, HTTP y pasarela): 0 pérdidas, 0 duplicados y p95 de 4 a 157~ms; por HTTP, el tope de una trama por segundo por dispositivo obliga a agrupar lecturas. Desde el 3 de noviembre la pila corre además en un servidor de prueba de la institución (anexo~\ref{anx:despliegue}). Faltan la validación de RNF-17 y RNF-18 en un servidor de recursos modestos (OE5, Etapa~4) y la ruta C en terreno.
+\textbf{Carga y primer límite (RNF-01, RNF-02).} Con 120 nodos durante 90~s: 59,7 tramas/s de media (pico de 81), ninguna
+lectura perdida y un percentil~95 de 3~ms entre envío y recepción (§3). La meta de 50 tramas/s es de estrés
+(sección~\ref{sec:objetivos}). Subiendo la carga (§10), hasta 409 tramas/s no se perdió nada; con 800 nodos el pipeline
+procesó unas 490 tramas/s, y al sumar a un pico de 400 nodos unas 10\,000 peticiones HTTPS la base llegó al 95\,\% de su
+núcleo: \textbf{el primer límite es la CPU de la base}. Con 800 nodos, la cola del broker (entonces de 1\,000 mensajes) se llenó en unos 2~s y el broker
+descartó 10\,169 tramas que ya había confirmado al emisor. De ahí salieron los topes de cola con alarma (§22) y el límite
+de tasa del proxy (§47). En la comparación (sección~\ref{sec:comparacion}), cuatro
+corridas de 15~min a 50 mensajes/s por TLS guardaron 90\,000 de 90\,000 puntos cada una; una carga de horas no se midió.
+
+\textbf{Recuperación (RNF-05, RNF-06).} El servicio de recepción confirma al broker solo después de guardar: si cae él o la
+base, el mensaje sigue en la cola del broker y se reenvía. Entre el acuse de QoS~1 al equipo y el almacenamiento, en cambio,
+el mensaje existe solo en esa cola: confirmado no equivale a almacenado (cuadro~\ref{tab:recuperacion}).
+
+\begin{table}[tb]
+\centering\footnotesize\renewcommand{\arraystretch}{1.0}
+\begin{tablaseg}
+\begin{tabular}{@{}L{4.0cm}L{4.9cm}L{3.6cm}L{0.6cm}@{}}
+\toprule
+\textbf{Falla provocada} & \textbf{Dónde quedó lo confirmado} & \textbf{Almacenado} & \textbf{§} \\
+\midrule
+Recepción detenida 20~s & Cola persistente del broker & Todo (0 perdidas) & 11 \\
+Base congelada 15~s & Sin confirmar al broker hasta guardar & Todo (0 perdidas) & 11 \\
+Broker reiniciado sin persistencia & Memoria del broker & 84 lecturas perdidas & 11 \\
+Saturación, 815 tramas/s & Cola llena: el broker descarta & 20\,296 lecturas no guardadas & 10 \\
+Servidor, 72~h: backend y broker detenidos unos 90~s & Cola del broker; el equipo reenvía lo no confirmado & 43\,200 de 43\,200 confirmados & 104 \\
+Broker con persistencia, cierre y muerte brusca, con el backend al día (cola casi vacía) & Archivo del broker & 1\,154 enviadas, confirmadas y guardadas ($\times$6); sin persistencia, 41 y 42 perdidas & 110 \\
+\bottomrule
+\end{tabular}
+\end{tablaseg}
+\caption{Fallas provocadas: lo confirmado frente a lo almacenado.}
+\label{tab:recuperacion}
+\end{table}
+
+La recepción se reanudó sola siempre (RNF-06). RNF-05 se cumple en las fallas del cuadro con la persistencia de producción;
+la muerte brusca del broker con cola acumulada, que perdería lo encolado desde el último guardado (cada 300~s), no se midió.
+
+\textbf{Detección de silencio (RNF-03).} El emulador programa y registra caídas en uno de cada diez nodos; una alarma es
+correcta si se abre durante una caída y falsa en otro momento de la emisión. En diez semillas (120 nodos, 90~s, 1\,\% de
+pérdida; 139 caídas en 30 nodo-horas), con el intervalo declarado como dos periodos hubo 36 correctas, ninguna falsa y ninguna
+omisión en las 12 caídas que debían alarmar (12 casos acotan la sensibilidad a no menos de 0,76); con un periodo, 86, 2 (0,07 por
+nodo-hora) y ninguna en 41 (§109). Con dos periodos, la alarma llega a lo más en cuatro periodos de reporte más un barrido del
+supervisor. Las 108 falsas alarmas informadas con un periodo no se reproducen: con caídas registradas hay 2 en diez corridas; el
+evaluador de entonces sumaba las abiertas después del fin de la emisión. La cifra de 3 con dos periodos no se pudo reproducir. Con
+pérdida independiente del 1\,\%, la prueba casi no podía producir falsas con dos periodos: mide el supervisor, no un medio real. Con equipos reales: ninguna alarma falsa del nodo
+propio en 24~h (§53), y con la pasarela del campus callada 27~min, alarma a los 6~min en los dos nodos (§45).
+
+\textbf{Memoria (RNF-17).} Con \texttt{docker stats}, frente a 2~GB: en el equipo de desarrollo, hasta 402~MiB con dos inicios
+de sesión a la vez (§59); en el servidor, durante las 72~h de la sección~\ref{sec:ventana}, 173,9~MiB como máximo para la
+plataforma completa (mediana 149,0; §104).
+
+\begin{table}[tb]
+\centering\footnotesize\renewcommand{\arraystretch}{1.0}
+\begin{tablaseg}
+\begin{tabular}{@{}L{3.0cm}L{8.8cm}L{1.3cm}@{}}
+\toprule
+\textbf{Control} & \textbf{Cómo se probó} & \textbf{§} \\
+\midrule
+Cifrado & Sin TLS, sin la autoridad de certificación o con TLS~1.1: rechazado, también en el servidor & 9 \\
+Identidad de cada equipo & Solo el resumen de su credencial se guarda; clave incorrecta o tópico de otro equipo: rechazado & 20, 31 \\
+Sesión de personas & Bloqueo tras intentos fallidos; las escrituras exigen una cabecera que otra página no puede enviar & 58 \\
+Perfiles, aislamiento y actividad & Matriz ruta $\times$ perfil con dos sitios: otro sitio, 404 (sin el chequeo, la prueba falla); actividad, solo para administradores & 58, 63 \\
+Límite de tasa & Ráfagas en cada zona del proxy y conexión 101 de una dirección: cortadas & 47 \\
+Respaldo & Cifrado con la clave fuera del servidor; el del servidor, restaurado en otro equipo con huella idéntica & 77, 78 \\
+Dependencias & Auditoría en cada verificación; imágenes escaneadas & 12, 81 \\
+Sesión del broker & Tomar con la credencial de un equipo la sesión del servicio de recepción: hallado al revisar el diseño, cerrado; prueba de regresión & 102 \\
+Prueba externa & \pendiente{análisis de la aplicación y de TLS con una herramienta externa} & --- \\
+\bottomrule
+\end{tabular}
+\end{tablaseg}
+\caption{Controles de seguridad y su prueba; los de acceso, con lo que deben rechazar y lo que deben aceptar
+(amenazas en \texttt{docs/11}).}
+\label{tab:seguridad}
+\end{table}
+
+\section{Disponibilidad: la ventana de 72 horas}
+\label{sec:ventana}
+
+RNF-18 exige un 99\,\% de disponibilidad en 72~h continuas: a lo más 43~minutos no disponibles. En el servidor (§104), un
+emisor publica como diez equipos cada 60~s por TLS a través del proxy y anota cada confirmación, y una sonda revisa cada
+minuto la salud, los contenedores y la frescura del último dato. Un minuto es disponible solo si responden la salud, el broker
+y la base, los equipos del emisor están conectados y confirmados y el último dato tiene a lo más 8~minutos; y ningún
+confirmado puede faltar en la base. En un ensayo local, solo la confirmación o solo la salud ocultaban una
+caída: 12 y 15 minutos disponibles de 16, frente a 11 con la regla completa.
+
+\textbf{Resultado: cumple.} Del 27 al 30 de noviembre, sin ningún despliegue durante la medición, hubo 4\,316 de 4\,320
+minutos disponibles (99,90\,\%). Los 4 no disponibles son las dos caídas provocadas a propósito, del backend y del broker, vistas
+a los 27~s y a 1~s, y no se descontaron. Ningún mensaje confirmado faltó en la base (cuadro~\ref{tab:recuperacion})
+y no hubo reinicios automáticos. Mide una ventana, dentro del servidor y con la carga del caso
+real: no es una disponibilidad anual ni incluye la red del campus.
+
+\section{Comparación con un referente abierto}
+\label{sec:comparacion}
+
+Se midió ThingsBoard CE v4.3.1.8 (Apache~2.0) frente a este sistema con un protocolo congelado antes de medir, con
+sus amenazas a la validez (\texttt{docs/23}): máquinas virtuales idénticas de 2~vCPU y 2 o 4~GB, el Compose oficial de cada una, 20~min de reposo
+con 10 dispositivos y 15~min con 100 a 50 mensajes/s. Todas las corridas aprobaron ---listas en 23 a 29~s, sin muertes
+por memoria ni reinicios y con 90\,000 de 90\,000 puntos confirmados guardados---: las dos plataformas, 3 de 3 en 2~GB ---ThingsBoard CE
+con su configuración por omisión, bajo los 4~GB que su guía declara para pruebas--- y 1 de 1 en 4~GB, y ThingsBoard con la
+memoria de su guía, 1 de 1 en 4~GB.
+El alta de 101 dispositivos (una ejecución) pidió aquí 101 llamadas y en ThingsBoard 202, pero
+tardó 18,5~s frente a 7,0~s. OpenRemote no se midió en el plazo. La memoria no distingue a estas plataformas en estas cargas. La justificación de esta plataforma descansa en la
+operación por personal no técnico, el formato abierto, la licencia y el alcance, no en la memoria.

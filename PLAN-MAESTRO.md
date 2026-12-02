@@ -14,10 +14,12 @@ y monitoreo de dispositivos IoT; caso de validación: Campus Dr. Luis Rivas del 
 
 **Enunciado en una frase:**
 
-> Un prototipo de sistema integrado para el registro, gestión y monitoreo en tiempo real de dispositivos IoT,
-> con un dashboard que centralice sus datos, estado y alertas, para facilitar su aprovechamiento en
-> actividades de investigación de la Facultad de Ingeniería de la UCT, diseñado bajo la metodología **PPDIOO**.
-> (Objetivo general vigente desde el 30/09; el enunciado de agosto, basado en Contact ID, se descartó el 02/09.)
+> Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo de dispositivos IoT de
+> diferentes fabricantes, que permita centralizar y normalizar sus datos, facilitando su acceso y aprovechamiento en
+> actividades de investigación de la Facultad de Ingeniería de la Universidad Católica de Temuco, diseñado bajo la metodología **PPDIOO**.
+> (Objetivo general vigente desde el 01/12/2026, copiado de `docs/01 §2.2`, con tres objetivos específicos: caracterizar,
+> implementar y evaluar. El del 30/09 hablaba de «tiempo real» y de «dashboard»; el enunciado de agosto, basado en
+> Contact ID, se descartó el 02/09.)
 
 **El problema no es la falta de sensores, es la falta de destino para sus datos.** Quien ya invirtió
 en sensores se encuentra con que cada uno habla distinto y no tiene una plataforma neutral donde

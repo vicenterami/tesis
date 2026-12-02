@@ -30,13 +30,21 @@ con lo que el sensor emite.
 
 ## 1.2 Enunciado del problema central
 
-> **La organización que ya posee dispositivos IoT no logra convertir sus datos en información utilizable,
-> porque carece de un sistema integrado que los registre, reciba y unifique sus datos, vigile su estado y
-> los presente en un solo lugar.** (Enunciado vigente desde el 01/10/2026, igual al del informe §1.1; el árbol
-> en texto de abajo conserva la redacción anterior: la vigente es la figura 1.1 del informe.)
+> **La Facultad enfrenta limitaciones para integrar, administrar y aprovechar los datos de dispositivos IoT de
+> diferentes fabricantes, porque los fabricantes fijan mecanismos de comunicación, formatos de datos y plataformas
+> de gestión propios. Esto dificulta reunir la información en un solo lugar, supervisar los dispositivos y
+> reutilizar los datos en investigación, y crea dependencia del proveedor.** (Enunciado vigente desde el
+> 01/12/2026, igual al del informe §1.1 y a la figura 1.1. Responde la retroalimentación escrita de la Etapa 3:
+> el problema se formula sin nombrar la solución. Enunciado anterior, del 01/10/2026: «La organización que ya
+> posee dispositivos IoT no logra convertir sus datos en información utilizable, porque carece de un sistema
+> integrado que los registre, reciba y unifique sus datos, vigile su estado y los presente en un solo lugar».)
 
-Formulado desde la perspectiva del afectado: *«tengo los sensores instalados y funcionando, pero no
-tengo dónde recibir sus datos, ni cómo administrarlos, ni cómo saber si siguen reportando».*
+Lo observado en los dos casos levantados por entrevista (5 y 25 de octubre de 2026; `docs/03 §1`): los datos
+quedan donde los deja cada fabricante u operador; el alta y la supervisión son manuales («ingresar 50 nodos de
+forma manual uno por uno en la interfaz web es inviable»), y cuando el enlace se pierde «el flujo simplemente se
+detenía en silencio» (`bitacora/2026-10-25-entrevista-operador-red.md`). Las plataformas de los sensores «sirven
+para visualización rápida», pero el análisis «requiere exportar la data cruda»
+(`bitacora/2026-10-05-entrevista-academico-geologia.md`).
 
 ## 1.3 Análisis de causas
 
@@ -52,23 +60,27 @@ tengo dónde recibir sus datos, ni cómo administrarlos, ni cómo saber si sigue
 
 | # | Efecto | Consecuencia |
 |---|---|---|
-| **E1** | Inversión en sensores subutilizada o inmovilizada | Equipamiento adquirido que no produce retorno |
-| **E2** | Datos que se pierden o nunca se almacenan | Imposibilidad de análisis histórico o de tendencias |
-| **E3** | Decisiones operativas que siguen tomándose sin dato | El sensor existe pero no informa la decisión |
+| **E1** | Tiempo en reunir datos | Reunir las mediciones de varios fabricantes exige ir a cada plataforma o servidor y descargarlas por partes (la nube de un fabricante descarga a lo más 3 meses por vez) |
+| **E2** | Historial incompleto | Lo que no se guarda o queda en un plan de terceros no está disponible para el análisis histórico |
+| **E3** | Datos poco reutilizables | Cada fuente entrega su propio formato; analizar exige exportar los datos crudos y convertirlos |
 | **E4** | Fallas de sensores detectadas tardíamente | Pérdida de continuidad del monitoreo sin que nadie lo advierta |
 | **E5** | Dependencia de proveedor (*vendor lock-in*) | Cada ampliación obliga a comprar al mismo proveedor |
 
+Cambio del 01/12/2026: E1 («Inversión inmovilizada»), E2 («Datos perdidos») y E3 («Decisiones sin dato») se renombraron. Los
+nombres anteriores afirmaban más de lo que hay evidencia; los nuevos son las consecuencias que da como ejemplo la retroalimentación
+de la Etapa 3 (tiempo de consolidar, acceso al histórico, reutilización).
+
 ```
                     ┌─────────────────────────────────────────────┐
-   EFECTOS          │ E1 inversión     E2 datos      E3 decisiones│
-                    │    inmovilizada     perdidos      sin dato  │
+   EFECTOS          │ E1 tiempo en     E2 historial  E3 datos poco│
+                    │    reunir datos     incompleto    reutiliz. │
                     │        E4 fallas tardías   E5 lock-in       │
                     └──────────────────────▲──────────────────────┘
                                            │
         ┌──────────────────────────────────┴──────────────────────────────────┐
- PROBLEMA│ Quien ya posee sensores de distintos fabricantes no puede convertir │
- CENTRAL │ sus datos en información utilizable: falta una plataforma que      │
-        │ unifique la recepción, la normalización y la gestión de dispositivos│
+ PROBLEMA│ Limitaciones para integrar, administrar y aprovechar los datos de  │
+ CENTRAL │ dispositivos IoT de diferentes fabricantes: comunicación, formato  │
+        │ y plataforma propios de cada uno; alta y supervisión manuales       │
         └──────────────────────────────────▲──────────────────────────────────┘
                                            │
                     ┌──────────────────────┴──────────────────────┐
@@ -142,7 +154,7 @@ de proponer un formato nuevo.
 **El trabajo abarca:**
 - La plataforma de recepción, normalización, almacenamiento y gestión de datos de sensores.
 - La especificación del protocolo de comunicación sensor ↔ plataforma y su API.
-- Adaptadores para al menos dos transportes distintos, demostrando la capacidad multiprotocolo.
+- Adaptadores para al menos dos mecanismos de comunicación distintos, demostrando la capacidad multiprotocolo.
 - El diseño de red asociado: segmentación, seguridad del transporte y monitoreo del estado del enlace.
 - La validación en un caso de uso con sensores reales.
 
@@ -181,47 +193,55 @@ secciones en las demás. Lo que no se afirma: cuál es «mejor»; la comparació
 
 ---
 
-# 2. Objetivos (versión del 02/09, pivote incorporado)
+# 2. Objetivos (versión del 01/12/2026: tres objetivos específicos)
 
 ## 2.1 Criterio de redacción
 
 Un solo objetivo general (indicación del profesor guía), con verbo de la taxonomía de Bloom;
-específicos que explicitan qué se hace, mediante qué método y con qué resultado verificable.
+específicos que explicitan qué se hace, mediante qué método y con qué resultado verificable. Desde el 01/12/2026
+son tres: caracterizar, implementar y evaluar. La selección de mecanismos y formatos, el diseño y la
+implementación, que hasta esa fecha eran tres objetivos (OE2, OE3 y OE4), pasan a ser los productos del nuevo OE2;
+el antiguo OE5 (validar) es el nuevo OE3. Las metas no cambian: cambian de lugar.
 
 ## 2.2 Objetivo general (único)
 
-> **Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo en tiempo real de
-> dispositivos IoT, con un dashboard que centralice sus datos, estado y alertas, para facilitar su
-> aprovechamiento en actividades de investigación de la Facultad de Ingeniería de la Universidad
-> Católica de Temuco.** (Fijado el 30/09/2026 tras la reunión con el profesor guía del 29/09.)
+> **Desarrollar un prototipo de sistema integrado para el registro, gestión y monitoreo de dispositivos IoT de
+> diferentes fabricantes, que permita centralizar y normalizar sus datos, facilitando su acceso y aprovechamiento en
+> actividades de investigación de la Facultad de Ingeniería de la Universidad Católica de Temuco.** (Vigente desde el
+> 01/12/2026. El anterior, fijado el 30/09/2026, hablaba de «monitoreo en tiempo real» y de «un dashboard»: la
+> retroalimentación de la Etapa 3 observó que el panel es un componente y que «tiempo real» no estaba definido; la
+> definición operativa está en el informe §1.3.)
 
-## 2.3 Objetivos específicos (5)
+## 2.3 Objetivos específicos (3)
 
-| | Objetivo | Método | Resultado verificable | Plazo |
+| | Objetivo | Método | Resultado verificable (productos) | Plazo |
 |---|---|---|---|---|
-| **OE1** | Caracterizar las necesidades de la Facultad y establecer sus requerimientos | Revisión de literatura, análisis de la oferta nacional e internacional y entrevistas semiestructuradas a las partes interesadas | **Hito 1 (cumplido):** catálogo preliminar 100 % trazable a las causas, con fuentes secundarias e indicaciones del profesor guía. **Hito 2:** catálogo validado con ≥ 2 entrevistas documentadas (participantes, necesidades, problemas actuales, prioridades), la primera dentro de la Etapa 2 | 4 sep 2026 / 30 oct 2026 |
-| **OE2** | Evaluar y seleccionar el transporte y el formato de los datos, y especificar la recepción | Matrices de criterios ponderados con nombre legible (≥ 5 transportes, ≥ 4 formatos); especificación del contrato | Documento de especificación: tópicos, esquema de trama, política de cuarentena y adaptadores | 2 oct 2026 |
-| **OE3** | Diseñar la arquitectura, el modelo de datos y el despliegue del sistema, con costo cuantificado | Fase *Design* de PPDIOO, notaciones estándar; comparación de ≥ 3 alternativas de alojamiento | ≥ 5 diagramas; modelo de datos ≥ 8 entidades; costo mensual y anual en CLP y USD | 2 oct 2026 |
-| **OE4** | Implementar el sistema en dos niveles: **núcleo mínimo** (recepción, unificación de los datos, supervisión y consulta) y luego registro de dispositivos, alertas y dashboard | Desarrollo incremental guiado por el backlog, versionado en git; el segundo nivel se ejecuta contra la holgura verificada al cierre de cada etapa | Núcleo mínimo con ≥ 1 sensor real de extremo a extremo al 30 oct; segundo nivel al 4 dic | 30 oct / 4 dic 2026 |
-| **OE5** | Validar el sistema en condiciones que replican el entorno operativo (servidor modesto, no el equipo de desarrollo) | Pruebas funcionales, de carga, de recuperación y de uso con personal no técnico de la Facultad; comparaciones antes/después; protocolo escrito antes de medir (`docs/09`) | ≥ 15 casos de prueba con ≥ 90 % aprobados · ≥ 50 tramas/s sin pérdida (RNF-01) · latencia recepción→consulta ≤ 2 s p95 (RNF-02) · caída detectada ≤ 2 intervalos (RNF-03) · recuperación automática tras reinicio sin perder mensajes confirmados (RNF-05/06) · disponibilidad de la recepción ≥ 99 % en 72 horas (RNF-18) · memoria total ≤ 2 GB (RNF-17), la mitad del servidor recomendado en `docs/14` · prueba de uso con personal no técnico (umbral a fijar en un RNF nuevo, Etapa 3) | 4 dic 2026 |
+| **OE1** | Caracterizar las necesidades y limitaciones de la Facultad en la gestión y el uso de datos de dispositivos IoT de diferentes fabricantes. | Revisión de literatura, análisis de la oferta nacional e internacional y entrevistas semiestructuradas a las partes interesadas | Catálogo de requerimientos con fuente por ítem, trazable a las causas, validado con ≥ 2 entrevistas documentadas; magnitud del problema con lo conocido y sus límites declarados | 30 oct 2026 |
+| **OE2** | Implementar un prototipo que registre dispositivos IoT de diferentes fabricantes, normalice sus datos y permita supervisarlos y consultarlos de forma centralizada. | Matrices de criterios ponderados; fase *Design* de PPDIOO con notaciones estándar; desarrollo incremental guiado por el backlog, versionado en git | **(a) Selección:** ≥ 5 mecanismos de comunicación y ≥ 4 formatos evaluados; especificación de la recepción (tópicos, esquema de trama, cuarentena, adaptadores) (2 oct). **(b) Diseño:** ≥ 5 diagramas; modelo de datos ≥ 8 entidades; ≥ 3 alojamientos comparados por costo (2 oct). **(c) Prototipo:** núcleo mínimo (recepción, normalización, supervisión y consulta) con ≥ 1 dispositivo real de extremo a extremo (30 oct); registro, alertas y panel (4 dic) | 2 oct / 30 oct / 4 dic 2026 |
+| **OE3** | Evaluar el prototipo frente a los requerimientos identificados, mediante pruebas funcionales, de rendimiento, de seguridad y de uso con personas. | Pruebas funcionales, de carga, de recuperación, de seguridad y de uso con personal no técnico de la Facultad; protocolo escrito antes de medir (`docs/09`) | ≥ 15 casos de prueba con ≥ 90 % aprobados · ≥ 50 tramas/s sin pérdida (RNF-01) · latencia recepción→consulta ≤ 2 s p95 (RNF-02) · caída detectada ≤ 2 intervalos (RNF-03) · recuperación automática tras reinicio sin perder mensajes confirmados (RNF-05/06) · disponibilidad de la recepción ≥ 99 % en 72 horas (RNF-18) · memoria total ≤ 2 GB (RNF-17) · cada control de seguridad probado con lo que debe rechazar · prueba de uso con personal no técnico | 4 dic 2026 |
+
+Correspondencia con la versión anterior (cinco objetivos, vigente hasta el 30/11/2026): OE1 → OE1; OE2 (selección), OE3 (diseño) y
+OE4 (implementación) → productos (a), (b) y (c) del OE2 nuevo; OE5 (validación) → OE3. Los documentos anteriores a esa fecha
+(bitácoras, estados de etapa, anexos) conservan la numeración de su día.
 
 ## 2.4 Matriz de trazabilidad
 
 | Objetivo | Causas | Efectos | Fase PPDIOO | Etapa |
 |---|---|---|---|---|
-| OE1 | C4 (diagnostica C1–C5) | E1, E3 | Prepare | 1 |
-| OE2 | **C1** | E2, E5 | Plan · Design | 2 |
-| OE3 | C2, C3, C5 | E1, E4, E5 | Design · Plan | 2 |
-| OE4 | C1, C2, C4 | E1–E3 | Implement | 3 · 4 |
-| OE5 | C5 | E4 | Operate · Optimize | 4 |
+| OE1 | C4 (diagnostica C1–C5) | E1, E3 | Prepare | 1 · 3 |
+| OE2 (a) selección | **C1** | E1, E3, E5 | Plan · Design | 2 |
+| OE2 (b) diseño | C2, C3, C5 | E2, E4, E5 | Design | 2 |
+| OE2 (c) prototipo | C1, C2, C4 | E1–E3 | Implement | 3 · 4 |
+| OE3 | C5 | E4 | Operate · Optimize | 4 |
 
-Las cinco causas y los cinco efectos quedan cubiertos.
+Las cinco causas y los cinco efectos quedan cubiertos. Con los efectos renombrados el 01/12/2026, la selección responde a E1, E3 y
+E5 (antes E2 y E5) y el diseño a E2, E4 y E5 (antes E1, E4 y E5).
 
 # 3. Riesgos identificados
 
 | # | Riesgo | Impacto | Probabilidad | Mitigación |
 |---|---|---|---|---|
-| **R1** | No disponer del hardware de sensores a tiempo | Alto — bloquea OE5 y OE6 | Media | Diseñar la validación para que funcione con un emulador de nodo por software; el sensor físico demuestra el caso, el emulador demuestra la carga |
+| **R1** | No disponer del hardware de sensores a tiempo | Alto — bloquea la evaluación (OE3) | Media | Diseñar la validación para que funcione con un emulador de nodo por software; el sensor físico demuestra el caso, el emulador demuestra la carga |
 | **R2** | No lograr acceso a las partes interesadas de la universidad | Alto — compromete el 10 % del criterio 1 y el respaldo del 45 % del criterio 3 | Media | Escalar la solicitud a través del profesor guía; documentar el intento y usar fuentes secundarias como respaldo parcial |
 | **R3** | ~~Ambigüedad en las fechas de las etapas~~ | — | **CERRADO 24/08** | La pauta oficial fijó las fechas: 4 sep · 2 oct · 30 oct · 4 dic. La planificación contra el escenario exigente dejó una semana de holgura adicional |
 | **R4** | Alcance excesivo para el tiempo disponible (≈15 h semanales) | Medio — riesgo de no superar el 70 % de logro | Media | Backlog priorizado con corte explícito de alcance mínimo viable; el umbral de aprobación es 70 %, no 100 % |
@@ -237,7 +257,7 @@ Las cinco causas y los cinco efectos quedan cubiertos.
 | 1.5 Justificación | ✅ Con la percepción directa de dos entrevistas (25/10) |
 | 1.6 Partes interesadas | ✅ Dos entrevistas (5/10 y 25/10) |
 | 1.7 Delimitación | ✅ Completo |
-| 2.2 – 2.3 Objetivos general y específicos | ✅ Completo, sujeto a validación del profesor guía |
+| 2.2 – 2.3 Objetivos general y específicos | ✅ Reformulados el 01/12/2026 (tres específicos), sujetos a validación del profesor guía |
 | 2.4 Matriz de trazabilidad | ✅ Completo |
 | 3 Riesgos | ✅ Completo |
 
@@ -262,7 +282,7 @@ estos cambios en este documento y en el informe:
    requisitos publicados del referente abierto para C4; costos de operación cuantificados (`docs/14`) para
    C3. La evidencia directa de la organización es el objeto del levantamiento.
 3. **OE1 en dos hitos** (tabla §2.3), con la evidencia recogida antes del 4/09 explicitada.
-4. **OE4 en dos niveles**: núcleo mínimo demostrable primero.
-5. **OE5 con umbrales**, todos tomados de los RNF ya catalogados.
+4. **OE4 en dos niveles**: núcleo mínimo demostrable primero (numeración de esa fecha; hoy es el producto (c) del OE2).
+5. **OE5 con umbrales**, todos tomados de los RNF ya catalogados (numeración de esa fecha; hoy es el OE3).
 6. **Levantamiento programado**: perfiles, guion y registro en `docs/03`; contactos gestionados vía
    profesor guía.

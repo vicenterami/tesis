@@ -282,7 +282,7 @@ la red corporativa.
 | **RNF-13** | La especificación del protocolo debe estar **documentada de forma independiente** de la implementación | Existencia del documento | [PO] | **M** |
 
 **Justificación de RNF-12.** Es la traducción arquitectónica de la indicación del profesor guía de no
-cerrarse a una sola tecnología. Si añadir un transporte obliga a modificar el núcleo, la plataforma no
+cerrarse a una sola tecnología. Si añadir una vía de comunicación obliga a modificar el núcleo, la plataforma no
 es realmente multiprotocolo: es monoprotocolo con excepciones.
 
 ## 3.5 Portabilidad y compatibilidad
@@ -291,13 +291,13 @@ es realmente multiprotocolo: es monoprotocolo con excepciones.
 |---|---|---|---|:---:|
 | **RNF-14** | El sistema debe poder **desplegarse completo en un único servidor** con recursos modestos, sin dependencia de servicios propietarios de nube | Despliegue verificado en máquina local | [PO] | **M** |
 | **RNF-15** | El sistema debe construirse **exclusivamente con componentes de código abierto**, sin licencias de pago | Inventario de dependencias | [PO] | **M** |
-| **RNF-17** | La plataforma completa (broker, base de datos, backend, interfaz y, de existir, el servidor de red) debe **consumir a lo más 2 GB de memoria RAM**, en reposo y bajo carga, en un servidor de 4 GB (la mitad del servidor recomendado), por debajo del mínimo que declara el referente de código abierto (ThingsBoard CE: 4 GB declarados; medido, funcionó también en 2 GB) | Medición de consumo en reposo y bajo carga en la Etapa 4 (`docker stats`) | [DP] [EM] | **M** |
-| **RNF-18** | La recepción debe tener una **disponibilidad ≥ 99 %** en una ventana continua de 72 horas (≤ 43 min de indisponibilidad) — agregado 22/09/2026 tras la retroalimentación (observación 6), umbral de OE5 que no tenía RNF de respaldo | Ventana de 72 h en un servidor de recursos modestos (método en docs/16, sección 104): un emisor publica cada minuto por el proxy como diez equipos reales y una sonda registra cada minuto; un minuto es disponible solo si la sonda vio /salud en 200, el broker y la base arriba y sanos y el dato del sitio al día (a lo más 480 s), y el emisor tuvo todos sus equipos conectados y un mensaje de cada equipo en ese minuto confirmado a lo más 5 s después de enviado; además, todo mensaje confirmado debe estar guardado; el veredicto juzga 72 h exactas (la peor ventana de 72 h si se midió más) y sus tolerancias están en docs/16, sección 104; se informan aparte la cifra de solo el emisor y la de solo /salud | [DP] | **M** |
+| **RNF-17** | La plataforma completa (broker, base de datos, backend, interfaz y, de existir, el servidor de red) debe **consumir a lo más 2 GB de memoria RAM**, en reposo y bajo carga, en un servidor de 4 GB (la mitad del servidor recomendado) | Medido: docs/16 §59 y §104.1 (`docker stats`, en reposo y bajo carga) | [DP] [EM] | **M** |
+| **RNF-18** | La recepción debe tener una **disponibilidad ≥ 99 %** en una ventana continua de 72 horas (≤ 43 min de indisponibilidad) — agregado 22/09/2026 tras la retroalimentación (observación 6), umbral de OE5 (hoy OE3; numeración anterior al 01/12/2026, ver docs/01) que no tenía RNF de respaldo | Ventana de 72 h en un servidor de recursos modestos (método en docs/16, sección 104): un emisor publica cada minuto por el proxy como diez equipos reales y una sonda registra cada minuto; un minuto es disponible solo si la sonda vio /salud en 200, el broker y la base arriba y sanos y el dato del sitio al día (a lo más 480 s), y el emisor tuvo todos sus equipos conectados y un mensaje de cada equipo en ese minuto confirmado a lo más 5 s después de enviado; además, todo mensaje confirmado debe estar guardado; el veredicto juzga 72 h exactas (la peor ventana de 72 h si se midió más) y sus tolerancias están en docs/16, sección 104; se informan aparte la cifra de solo el emisor y la de solo /salud | [DP] | **M** |
 | **RNF-16** | La trama nativa debe cumplir **SenML (RFC 8428)**; la rama LoRaWAN debe caber en el payload disponible del plan regional | Validación de esquema + verificación de tamaño | [BT] | **M** |
 
 **Justificación de RNF-14 y RNF-15.** Provienen directamente de la indicación del propietario del
 proyecto: plataforma «gratuita o abierta», con la universidad como destinataria. RNF-14 además habilita
-la respuesta a OE3 sobre alojamiento y costo: un sistema que solo funciona en nube propietaria tiene un
+la respuesta del OE2 (producto b) sobre alojamiento y costo: un sistema que solo funciona en nube propietaria tiene un
 costo de operación irreducible; uno que corre en un servidor propio permite el escenario de costo
 marginal cero para la institución.
 
@@ -322,9 +322,9 @@ comercial adicional; SSPL o BUSL no son de código abierto. Esa decisión se tom
 
 **RNF-17 (06/10/2026).** Se mantiene como requisito: la memoria es un criterio ponderado al comparar brokers y bases,
 no un veto. Si la evolución del proyecto exigiera superar los 2 GB (por ejemplo, un broker con más capacidades), se
-renegocia con el profesor guía antes de cambiar OE5: los requisitos evolucionan, pero no se incumplen en silencio.
+renegocia con el profesor guía antes de cambiar OE3: los requisitos evolucionan, pero no se incumplen en silencio.
 Redacción corregida el 06/10/2026: decía «operar en un servidor de 2 GB de memoria», ambiguo (¿RAM o disco?) e
-incoherente con OE5 («a lo más 2 GB, la mitad del servidor recomendado»). El límite es de **RAM consumida**; el
+incoherente con OE3 («a lo más 2 GB, la mitad del servidor recomendado»). El límite es de **RAM consumida**; el
 almacenamiento en disco no tiene requisito propio y se dimensiona en `docs/14 §2`.
 
 ---
@@ -354,8 +354,8 @@ Hasta el 08/11/2026 eran 70 (52 RF y 18 RNF; *Must* 51, *Should* 16, *Could* 3);
 
 ## 4.2 Definición del producto mínimo
 
-> **El MVP demuestra la tesis si**: recibe tramas de sensores por **al menos dos transportes
-> distintos**, los normaliza a un único formato, detecta que un dispositivo dejó de reportar, lo
+> **El MVP demuestra la tesis si**: recibe tramas de sensores por **al menos dos vías de entrada
+> distintas**, los normaliza a un único formato, detecta que un dispositivo dejó de reportar, lo
 > muestra en una interfaz de gestión con el estado de cada dispositivo y su enlace, y permite exportar
 > los datos en formato abierto.
 
@@ -363,7 +363,7 @@ Hasta el 08/11/2026 eran 70 (52 RF y 18 RNF; *Must* 51, *Should* 16, *Could* 3);
 
 | Qué demuestra | Requerimientos del núcleo |
 |---|---|
-| Recepción por más de un transporte | RF-01, RF-02 *o* RF-03, RF-05, RF-06 |
+| Recepción por más de una vía de entrada | RF-01, RF-02 *o* RF-03, RF-05, RF-06 |
 | Normalización a formato único | RF-11, RF-12, RF-16, RF-17 |
 | Supervisión de salud del enlace | RF-24, RF-25, RF-26, RF-30 |
 | Persistencia y consulta | RF-31, RF-33 |
@@ -414,10 +414,10 @@ RF-04 (solo C2) y RF-14 (C5) y omitía RF-32, y decía 24 con 22 en la lista; C4
 | Objetivo | Módulos que lo materializan | Requerimientos | Etapa |
 |---|---|---|:---:|
 | **OE1** Caracterizar y levantar requerimientos | — | *este documento* | 1 |
-| **OE2** Especificar el protocolo | M2 | RF-05, RF-06, RF-11, RF-12, RF-16, RNF-13, RNF-16 | 2 |
-| **OE3** Diseñar arquitectura, red y despliegue | M1, M7 | RF-01…RF-04, RF-40…RF-42, RNF-09, RNF-10, RNF-12, RNF-14, RNF-15 | 2 |
-| **OE4** Implementar la plataforma | M1…M8 | todos los *Must* | 3 · 4 |
-| **OE5** Validar en entorno realista | — | RNF-01…RNF-07 | 4 |
+| **OE2 (a)** Selección y especificación del protocolo | M2 | RF-05, RF-06, RF-11, RF-12, RF-16, RNF-13, RNF-16 | 2 |
+| **OE2 (b)** Diseño de arquitectura, red y despliegue | M1, M7 | RF-01…RF-04, RF-40…RF-42, RNF-09, RNF-10, RNF-12, RNF-14, RNF-15 | 2 |
+| **OE2 (c)** Prototipo | M1…M8 | todos los *Must* | 3 · 4 |
+| **OE3** Evaluar en entorno realista | — | RNF-01…RNF-07 | 4 |
 
 ## 5.3 Requerimientos que sustentan la diferenciación competitiva
 
@@ -547,8 +547,9 @@ restantes.
 
 **Sobre L-B, el criterio que decide el resultado.** El análisis de requerimientos identificó **ocho
 módulos** (M1 a M8) con responsabilidades separadas. NestJS impone una estructura de módulos con
-dependencias explícitas que **corresponde uno a uno con esa descomposición**: cada módulo del análisis
-se convierte en un módulo del código, y los diagramas de arquitectura de la Etapa 2 describen la
+dependencias explícitas que **permite ubicar esa descomposición en el código** (al implementarla no resultó de uno a uno:
+la tabla está en `docs/10 §7.0`): cada módulo del análisis
+se ubica en una o más carpetas del código, y los diagramas de arquitectura de la Etapa 2 describen la
 estructura real del sistema. Fastify no impone estructura, de modo que la correspondencia habría que
 construirla y mantenerla por convención. Es la diferencia entre documentar lo que existe y confiar en
 que lo que existe se parezca a lo documentado.

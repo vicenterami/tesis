@@ -2,6 +2,7 @@
 
 > Entrega: viernes 2 de octubre de 2026 (quedan 9 días), según la pauta oficial del 17 de agosto. Fase PPDIOO: *Design* (con implementación
 > inicial adelantada). Este documento se actualiza en cada corte; la bitácora guarda el detalle diario.
+> Los OE citados usan la numeración de objetivos anterior al 1 de diciembre de 2026 (los cinco de entonces se agruparon en tres; ver `docs/01`).
 
 ## 1. Qué evalúa la Etapa 2 y cómo vamos
 

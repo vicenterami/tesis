@@ -5,60 +5,63 @@
 \label{sec:levantamiento}
 
 Cada requerimiento declara su fuente: \textbf{[PO]} solicitud de la organización destinataria vía
-profesor guía; \textbf{[EM]} estudio de mercado; \textbf{[BT]} base teórica (RFC 8428, ISO/IEC 25010
-\parencite{iso25010}, SWEBOK \parencite{swebok}); \textbf{[DP]} derivación del problema; \textbf{[ENT]} entrevista
-directa. La evidencia del propietario del problema recogida antes de la entrega de la Etapa 1 fue la indicación
-transmitida por el profesor guía en las reuniones del 17 de agosto y del 2 de septiembre, registradas en la bitácora del
-repositorio. Las dos entrevistas que compromete OE1 (5 y 25 de octubre; sección~\ref{sec:retro}) validan requerimientos del catálogo y proponen otros; el catálogo marca [ENT] en lo que validan.
+profesor guía (reuniones del 17 de agosto y del 2 de septiembre, en la bitácora del repositorio);
+\textbf{[EM]} estudio de mercado; \textbf{[BT]} base teórica (RFC 8428, ISO/IEC 25010 \parencite{iso25010},
+SWEBOK \parencite{swebok}); \textbf{[DP]} derivación del problema; y \textbf{[ENT]} entrevista directa. Las dos
+entrevistas de OE1 validan requerimientos del catálogo, que las marca con [ENT], y proponen otros; su orden
+respecto del diseño y lo que corrigieron están en la sección~\ref{sec:objetivos}.
 
-\section{Síntesis del catálogo, transporte y formato}
+\section{Síntesis del catálogo, comunicación y formato}
 
 Se catalogan \textbf{82 requerimientos}: 62 \textbf{funcionales} (RF: lo que el sistema debe
-\emph{hacer}) en ocho módulos, y 20 \textbf{no funcionales} (RNF: cómo debe \emph{comportarse} —
-rendimiento, seguridad, mantenibilidad) clasificados según
-ISO/IEC 25010— con prioridad MoSCoW (59 \emph{Must}, 19 \emph{Should}, 4 \emph{Could}). El catálogo
-completo está en el anexo~\ref{anx:requerimientos}.
+\emph{hacer}) en ocho módulos, y 20 \textbf{no funcionales} (RNF: cómo debe \emph{comportarse}),
+clasificados según ISO/IEC 25010, con prioridad MoSCoW (59 \emph{Must}, 19 \emph{Should}, 4 \emph{Could}).
+El catálogo completo está en el anexo~\ref{anx:requerimientos}. Las matrices de cinco mecanismos de
+comunicación y de cuatro formatos de trama (anexo~\ref{anx:evaluacion}, cuadros~\ref{tab:transporte}
+y~\ref{tab:formato}) sostienen dos decisiones.
 
-
-Las matrices de cinco mecanismos de transporte y de cuatro formatos de trama (anexo~\ref{anx:evaluacion}, cuadros~\ref{tab:transporte} y~\ref{tab:formato}) sostienen dos decisiones.
-
-\textbf{Decisión:} MQTT como vía principal —su calidad de servicio (QoS) trae integrada la confirmación de entrega— y HTTP/REST como vía secundaria para integraciones. El socket TCP propio se descarta explícitamente:
-lograría la mínima sobrecarga a costa de reinventar sesiones, confirmaciones y formato.
+\textbf{Decisión:} MQTT como vía principal ---su calidad de servicio (QoS) trae integrada la confirmación de
+entrega--- y HTTP/REST como vía secundaria para integraciones. El socket TCP propio se descarta: lograría la
+mínima sobrecarga a costa de reinventar sesiones, confirmaciones y formato.
 
 \textbf{Decisión:} \textbf{SenML como contrato nativo}. Lo que no llegue en SenML entra mediante
 \textbf{adaptadores por formato} (uno por formato de fuente, no por sensor); la trama malformada de
-un dispositivo conocido va a \textbf{cuarentena} —cruda, con su motivo, sin contaminar las series—;
-el dispositivo no registrado se \textbf{rechaza y se registra el intento}. Este es el mismo patrón
-de entrada que aplica ThingsBoard con su formato propio \parencite{thingsboardmqtt}; la diferencia
-es que aquí el contrato nativo es un estándar abierto.
+un dispositivo conocido va a \textbf{cuarentena} ---cruda, con su motivo, sin contaminar las series---, y
+el dispositivo no registrado se \textbf{rechaza y se registra el intento}. ThingsBoard aplica el mismo patrón
+de entrada con su formato propio \parencite{thingsboardmqtt}; aquí el contrato nativo es un estándar abierto.
 
 \section{Arquitectura de recepción y frontera del trabajo}
 \label{sec:frontera}
 
 El aporte central es el \textbf{pipeline de tratamiento de tramas} (figura~\ref{fig:pipeline}):
-seis filtros en secuencia (autenticar, analizar, validar, normalizar, alertar, supervisar), verificables por separado. La identificación de dispositivos combina
-el \textbf{registro} (identidad, tipo, ubicación, credencial) con el \textbf{tópico} de cada trama, que
-la lista de control de acceso del broker ata al usuario que la publica; el filtro de autenticación
-cruza ambos.
+seis filtros en secuencia (autenticar, analizar, validar, normalizar, alertar, supervisar), verificables por
+separado. La identificación combina el \textbf{registro} (identidad, tipo, ubicación, credencial) con el
+\textbf{tópico} de cada trama, que la lista de control de acceso del broker ata al usuario que la publica; el
+filtro de autenticación cruza ambos. \textbf{La frontera con el trabajo del compañero es el tópico MQTT}: lo
+anterior (sensor, nodo, radio) es suyo; lo posterior (broker, pipeline, base de datos, API, panel), de este trabajo. Un
+\textbf{emulador de nodo} publica en el mismo tópico, de modo que la validación no depende del hardware de terceros.
+
+En la rama LoRa hay tres rutas hacia el broker. En la \textbf{ruta B}, la del campus, el servidor de red va
+embebido en la pasarela (sección~\ref{sec:rama-radio}), que publica por MQTT sobre TLS con su propia credencial.
+En la \textbf{ruta C} publica igual un servidor de red externo (p.\,ej., un ChirpStack institucional); B y C solo
+difieren en el adaptador. La \textbf{ruta A}, opcional, corre ChirpStack en el propio servidor, para pasarelas sin
+servidor de red o para administrar desde un punto los nodos de varias. Si la trama llega sin decodificar, como en
+el campus, la decodifica el sistema con un perfil declarado en el alta del nodo.
 
 \input{figuras/pipeline}
-
-\textbf{La frontera con el trabajo del compañero es el tópico
-MQTT}: todo lo anterior (sensor, nodo, radio) es de él; todo lo posterior (broker, pipeline, base de
-datos, API, panel), de este trabajo. Un \textbf{emulador de nodo} (en uso desde la Etapa~3) publica tramas en el mismo tópico,
-de modo que la validación de la plataforma no depende del hardware ni de terceros.
-
-En la rama LoRa hay tres rutas hacia el broker. En la \textbf{ruta B}, la del campus hoy (probada en terreno el 20 de octubre), el servidor de red va embebido en la pasarela (sección~\ref{sec:rama-radio}), que publica por MQTT sobre TLS como un cliente más, con su propia credencial. En la \textbf{ruta C} publica igual un servidor de red externo (p.\,ej., un ChirpStack institucional, por confirmar); B y C solo difieren en el adaptador. La \textbf{ruta A}, opcional, corre ChirpStack en el propio servidor y solo se despliega si las pasarelas no traen servidor de red o si se quiere administrar desde un punto los nodos de varias. En las tres, quien opera la red decodifica el binario a JSON en el servidor de red; si la trama llega sin decodificar, como en el campus, la decodifica la plataforma con un perfil declarado en el alta del nodo, y el adaptador que la pasarela declara la traduce al modelo interno.
-
 
 \section{Evaluación de infraestructura}
 \label{sec:infra}
 
-Cada componente se eligió frente a alternativas con una razón determinante (cuadro~\ref{tab:infra}, anexo~\ref{anx:evaluacion}): \textbf{Mosquitto} como broker (implementación en C de unos 10\,MB, con TLS y autenticación; EMQX y HiveMQ apuntan a millones de conexiones); \textbf{TimescaleDB} como persistencia (justificado en la sección~\ref{sec:persistencia}); \textbf{TypeScript con NestJS} en el backend (tipos de la trama definidos una vez para backend y panel, módulos uno a uno con los ocho del catálogo); \textbf{ChirpStack} para la ruta A de la rama LoRa, solo si se activa (autoalojable, publica en MQTT); \textbf{contenedores Docker} para el despliegue (reproducible con un comando); y \textbf{Svelte con uPlot} para la interfaz, por ligereza. Las matrices de backend y de interfaz, con sus pesos y puntajes, están en el mismo anexo.
-
-Un requerimiento no funcional propio del enfoque es \textbf{RNF-17}: la plataforma completa debe
-consumir a lo más 2\,GB de memoria RAM, la mitad de un servidor de 4\,GB (ThingsBoard declara 4\,GB para pruebas y, medido, funcionó también con 2\,GB), lo que se estima en el anexo~\ref{anx:evaluacion} y se valida en la Etapa~4.
+Cada componente se eligió frente a alternativas con una razón determinante (cuadro~\ref{tab:infra},
+anexo~\ref{anx:evaluacion}, con las matrices de backend y de interfaz): \textbf{Mosquitto} como broker
+(unos 10\,MB, con TLS y autenticación; EMQX y HiveMQ apuntan a millones de conexiones); \textbf{TimescaleDB}
+como persistencia (sección~\ref{sec:persistencia}); \textbf{TypeScript con NestJS} en el backend (tipos de la
+trama definidos una vez para backend y panel); \textbf{ChirpStack} solo para la ruta A; \textbf{contenedores
+Docker} para un despliegue reproducible con un comando; y \textbf{Svelte con uPlot} en la interfaz, por
+ligereza. La elección se guió por \textbf{RNF-17}, el sistema completo en a lo más 2\,GB de RAM: estimado en el
+anexo~\ref{anx:evaluacion}, se midió con holgura en el capítulo~\ref{cap:pruebas}, donde la memoria no distingue al referente.
 
 \textbf{Restricciones:} RE-01 dedicación $\sim$15 h semanales; RE-02 proyecto individual coordinado
-con el trabajo del compañero; RE-03 solo componentes abiertos; RE-05 umbral de aprobación del
-70\,\%; RE-06 hardware de terceros no garantizado, mitigado con el emulador y el nodo propio.
+con el trabajo del compañero; RE-03 solo componentes abiertos; RE-04 banda de 915--928\,MHz con plan AU915; RE-05
+cuatro entregas evaluadas, cada una con umbral de aprobación del 70\,\%; RE-06 hardware de terceros no garantizado, mitigado con el emulador y el nodo propio.

@@ -21,7 +21,7 @@ TT-04 & Documentar el procedimiento de puesta en marcha en el repositorio & 1 & 
 TT-05 & Diagrama de arquitectura de componentes, con los ocho módulos y sus dependencias & 5 & Hecho: vista de contenedores C4 (figura~\ref{fig:contenedores}) \\
 TT-06 & Diagrama de topología de red con segmentación de dispositivos IoT (RNF-09) y sentido de las conexiones (RNF-10) & 6 & Hecho: topología de red (figura~\ref{fig:red}) \\
 TT-07 & Modelo de datos entidad-relación con al menos ocho entidades & 6 & Hecho: ER de 28 entidades generado desde la base, por dominios en el cuerpo (figura~\ref{fig:modelo-datos}) y con columnas en el anexo (anexo~\ref{anx:modelo-datos}) \\
-TT-08 & Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para los tres transportes & 4 & Hecho: secuencia del pipeline (figura~\ref{fig:sec-pipeline}) \\
+TT-08 & Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para las tres vías & 4 & Hecho: secuencia del pipeline (figura~\ref{fig:sec-pipeline}) \\
 TT-09 & Diagrama de secuencia del aprovisionamiento de un dispositivo nuevo & 3 & Hecho: secuencia de aprovisionamiento (figura~\ref{fig:sec-alta}) \\
 TT-10 & Registro de decisiones de diseño con su justificación & 2 & Hecho: tablas de decisiones en el cap. 4 y bitácora \\
 TT-11 & Esquema del modelo interno y contrato del tópico MQTT (nombres, unidades, identidad) & 3 & Hecho: docs/08, docs/10 §1; tópico sitio/·/dispositivo/·/magnitud \\
@@ -36,7 +36,7 @@ TT-24 & Comparar al menos tres alternativas de alojamiento con criterios pondera
 TT-25 & Cuantificar el costo mensual y anual de operación en CLP y USD & 3 & Hecho: precios fechados, convertidos con dólar observado \\
 TT-26 & Redactar la recomendación de despliegue justificada & 1 & Hecho: VPS de 2 vCPU/4 GB; nacional si se exigen datos en Chile \\
 TT-35 & Documento de diseño de la Etapa 2, con todos los diagramas & 6 & Hecho: este informe (30 págs.), con la retroalimentación incorporada (sección~\ref{sec:retro}) \\
-HU-03 & Publicar eventos en MQTT desde dispositivos que ya usan ese transporte & 4 & \textbf{Adelantado} (plan.\ E3), hecho: publicado y probado con mosquitto\_pub \\
+HU-03 & Publicar eventos en MQTT desde dispositivos que ya usan ese protocolo & 4 & \textbf{Adelantado} (plan.\ E3), hecho: publicado y probado con mosquitto\_pub \\
 HU-04 & Adaptador para un formato no SenML (extensibilidad de la recepción) & 7 & \textbf{Adelantado} (plan.\ E4), parcial: adaptador plano; se cierra con la trama real \\
 TT-17 & Pipeline de normalización al modelo interno (seis filtros) con cuarentena & 6 & \textbf{Adelantado} (plan.\ E3), hecho: seis filtros verificados \\
 HU-06 & Configurar umbrales por dispositivo para generar un evento al cruzarlos & 4 & \textbf{Adelantado} (plan.\ E4), parcial: motor listo; falta interfaz \\
@@ -70,7 +70,7 @@ TT-36 & Informe de pruebas y validación preliminar & 5 & Parcial: capítulo~\re
 TT-41 & Diseño del despliegue en Kubernetes & 2 & Hecho: equivalencias Compose--k3s, estado por pieza y qué escala, en la documentación de despliegue \\
 \end{longtable}
 
-\section*{Retroalimentación de las Etapas 1 y 2}
+\section*{Retroalimentación de las Etapas 1 a 3}
 
 \begin{table}[H]
 \centering\footnotesize
@@ -100,7 +100,7 @@ OE5 \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Observaciones del profesor guía sobre la Etapa 1 y cambios derivados en la Etapa 2.}
+\caption{Observaciones del profesor guía sobre la Etapa 1 y cambios derivados en la Etapa 2. Los OE de este cuadro y del siguiente usan la numeración anterior al 1 de diciembre de 2026: los cinco objetivos de entonces se agruparon en tres (sección~\ref{sec:objetivos}).}
 \label{tab:retro}
 \end{table}
 
@@ -115,7 +115,7 @@ OE5 \\
 Título: \emph{Sistema integrado para el registro, gestión y monitoreo de dispositivos IoT} &
 Portada \\
 Objetivo general largo y con detalle técnico (TCP/IP) &
-Reescrito sin detalle técnico y con el para quién (investigación de la Facultad); 82 a 47 palabras &
+Reescrito sin detalle técnico y con el para quién (investigación de la Facultad); 82 a 47 palabras (30/09) &
 §\ref{sec:objetivos} \\
 Objetivos específicos extensos y dispersos &
 Los cinco conservan número y trazabilidad, 23\,\% más cortos; OE4 suma el registro de dispositivos y OE5 mantiene sus umbrales &
@@ -127,13 +127,63 @@ Estado del arte poco claro; no se identifican los competidores &
 Tres grupos con afirmaciones citadas de fuentes oficiales, y la ubicación de este trabajo frente a ellos &
 §\ref{sec:estado-arte} \\
 Resumen extenso y poco claro &
-Reescrito en dos párrafos: problema, propuesta, método, resultado y siguiente etapa; 344 a 263 palabras &
+Reescrito en dos párrafos: problema, propuesta, método, resultado y siguiente etapa; 344 a 263 palabras (30/09) &
 Resumen \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
 \caption{Observaciones del profesor guía en la reunión del 29 de septiembre y cambios derivados.}
 \label{tab:retro2}
+\end{table}
+
+\begin{table}[H]
+\centering\footnotesize
+\begin{tablaseg}
+\begin{tabular}{@{}L{4.3cm}L{6.4cm}L{1.9cm}@{}}
+\toprule
+\textbf{Observación (Etapa 3)} & \textbf{Respuesta} & \textbf{Dónde} \\
+\midrule
+1. Problema formulado como ausencia de una solución; sin caracterización cuantitativa; afirmación demasiado categórica &
+Enunciado con causas y efectos, sin nombrar la solución; magnitud con lo que se sabe y lo no levantado declarado; la frase categórica se retiró &
+§\ref{sec:problema}; cuadro~\ref{tab:magnitud} \\
+2. Objetivo general: sin «dashboard», «tiempo real» definido y acceso, exportación y reutilización demostrables &
+Objetivo sin términos de interfaz; tiempo real definido con RNF-02; exportación de ida y vuelta medida; el efecto en el uso, sin medir &
+§\ref{sec:objetivos}; cuadro~\ref{tab:cumplimiento} \\
+3. Un verbo por objetivo específico, no más de tres, el diseño dentro de implementar, sin fechas ni umbrales &
+Tres objetivos (caracterizar, implementar, evaluar); el diseño es el producto (b) de OE2; fechas y metas, en la matriz &
+§\ref{sec:objetivos}; cuadro~\ref{tab:trazabilidad} \\
+4. Entrevistas posteriores a las decisiones de diseño &
+Se declara el orden y las seis decisiones que las entrevistas corrigieron &
+§\ref{sec:objetivos} \\
+5. No llamar «transporte» a MQTT o HTTP &
+Se habla de mecanismo de comunicación o de vía; «transporte» queda para el nivel de TCP/IP &
+Cap.~\ref{cap:antecedentes}; anexo~\ref{anx:evaluacion} \\
+6. Estado del arte como estudio de mercado; por qué no adaptar ThingsBoard u OpenRemote &
+Literatura científica en tres líneas, plataformas con fuente oficial y respuesta a la pregunta, con la comparación medida &
+§\ref{sec:estado-arte}; §\ref{sec:comparacion} \\
+7. PPDIOO es de redes; complemento de desarrollo y por qué no Scrum completo &
+PPDIOO para la red, desarrollo incremental para el software y prácticas ágiles sin los roles de Scrum &
+Cap.~\ref{cap:metodologia} \\
+8. Justificar 50 tramas/s; pruebas cortas; límite de CPU; enviado, confirmado y almacenado; falsas alarmas con totales &
+Meta de estrés justificada; 72~h en servidor y 15~min a 50 mensajes/s; límite de CPU en conclusiones; cuadro de lo confirmado y lo almacenado; caídas, tasa y omisiones &
+§\ref{sec:objetivos}; §\ref{sec:rnf}; §\ref{sec:ventana} \\
+9. Seguridad: usuarios y perfiles, aislamiento, auditoría, respaldo y restauración, aplicación web &
+Cuadro de controles con su prueba; el análisis externo de la aplicación sigue pendiente &
+Cuadro~\ref{tab:seguridad} \\
+10. Ambigüedad de qué ruta LoRaWAN está validada &
+Cuadro por entrada: banco, terreno y servidor de prueba &
+Cuadro~\ref{tab:rutas} \\
+11. Conclusiones por objetivo, sin dar el problema por resuelto, avance en horas frente a funcionalidades aceptadas &
+Cuadro de cumplimiento por objetivo; viabilidad técnica, no problema resuelto; avance en horas estimadas con su regla &
+Cap.~\ref{cap:conclusiones}; §\ref{sec:backlog} \\
+12. Demostrar que mejora el aprovechamiento de los datos &
+No se demostró: sin prueba de uso ni encuesta, declarado como límite &
+Resumen; cap.~\ref{cap:conclusiones} \\
+\bottomrule
+\end{tabular}
+\end{tablaseg}
+\caption{Observaciones del profesor guía sobre la Etapa~3 y dónde responde este informe a cada una.}
+\label{tab:retro3}
 \end{table}
 
 \section*{Calendario oficial}
@@ -168,7 +218,7 @@ R1 & Hardware de sensores no disponible & \textbf{Cerrado} & Plan B activado el 
 R2 & Sin acceso a partes interesadas & \textbf{Cerrado} & Entrevistas del 5/10 y del 25/10 (sección~\ref{sec:retro}); meta de OE1 cumplida \\
 R3 & Ambigüedad de fechas & \textbf{Cerrado} & Calendario oficial publicado el 24/08 \\
 R4 & Alcance excesivo & \textbf{Confirmado y controlado} & Núcleo comprometido vs.\ alcance condicional; revisión de holgura por etapa \\
-R5 & Protocolo inadecuado al patrón de uso & \textbf{Cerrado} & Se materializó y resolvió: Contact ID descartado el 02/09; el transporte es MQTT y el formato SenML (sección~\ref{sec:transporte}) \\
+R5 & Protocolo inadecuado al patrón de uso & \textbf{Cerrado} & Se materializó y resolvió: Contact ID descartado el 02/09; la vía principal es MQTT y el formato SenML (sección~\ref{sec:transporte}) \\
 R6 & Recepción LoRaWAN en terreno sin una pasarela que alcance el servidor & \textbf{En tratamiento} & Banco de pruebas con el JSON oficial; prueba en la misma red local que la pasarela del campus; servidor de prueba alcanzable desde el campus desde el 03/11; faltan las tramas de la pasarela \\
 \bottomrule
 \end{tabular}

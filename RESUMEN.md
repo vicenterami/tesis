@@ -1,6 +1,6 @@
 # Resumen del proyecto
 
-> El documento de cinco minutos. Actualizado: **27 de septiembre de 2026**.
+> El documento de cinco minutos. Actualizado: **1 de diciembre de 2026**.
 
 ## La tesis en una frase
 
@@ -29,7 +29,7 @@ indistinguible de la ausencia de novedades.*
 
 | Decisión | Selección | Rival más cercano |
 |---|---|---|
-| Transporte | **MQTT** (4,85) + HTTP secundaria | HTTP/REST (3,45) |
+| Mecanismo de comunicación | **MQTT** (4,85) + HTTP secundaria | HTTP/REST (3,45) |
 | Formato | **SenML** RFC 8428 | JSON libre (= el problema) |
 | Broker | Mosquitto | EMQX (sobredimensionado) |
 | Persistencia | TimescaleDB | InfluxDB (dos motores) |
@@ -46,11 +46,11 @@ fabricante o al servicio** — Milesight IoT Cloud (solo equipos Milesight), Ene
 comercial** — Ubidots, TagoIO. Apuesta de este trabajo: fácil de operar para personal no técnico y datos
 listos para investigación, exportables en formato abierto.
 
-## Estado (entrega Etapa 2: viernes 2 de octubre)
+## Estado (al 1 de diciembre de 2026; entrega final: viernes 4 de diciembre)
 
-Informe de 30 páginas con el capítulo de diseño y seis anexos; núcleo construido y ensayado de punta a
-punta (recepción MQTT, seis filtros, supervisión, alertas, API). Pendiente que no depende del código:
-**entrevistas** (observación 1 del profesor guía, 21/09). Guías: `docs/03` (guion), `docs/15` (demostración).
+Tres objetivos específicos (`docs/01 §2.3`): caracterizar (OE1), implementar (OE2) y evaluar (OE3). Núcleo mínimo:
+32 de 35 elementos hechos (92 %, en horas estimadas) y todo el backlog, 46 de 80 (58 %); fuente: `docs/18`, fila «50 % de la
+implementación». Hechas las dos entrevistas (5/10 y 25/10). Guías: `docs/03` (guion), `docs/15` (demostración).
 
 ## Dónde está cada cosa
 

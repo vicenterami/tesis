@@ -1,6 +1,6 @@
 # Arquitectura del sistema (Etapa 2 — Diseño)
 
-> **Sustenta:** OE2 y OE3 · criterio «diseña según estándares de calidad» (55 %) de la Etapa 2.
+> **Sustenta:** OE2 (productos a y b) · criterio «diseña según estándares de calidad» (55 %) de la Etapa 2.
 > **Notación:** vista de contenedores del modelo C4 (Brown) para la estructura; diagramas de
 > secuencia UML para el comportamiento; vista de despliegue para la infraestructura. Todos son
 > Mermaid: se ven en GitHub y `informe-oficial/figuras/generar-figuras.sh` los renderiza a PDF para el informe
@@ -445,7 +445,7 @@ transporte. Fuente: OASIS, *MQTT Version 5.0*, §4.3 (`mqttoasis` en la bibliogr
 | La misma trama llega **dos veces** (reentrega QoS 1 tras reconexión; nodo que reenvía su cola) | El INSERT es idempotente: índice único `(canal_id, tiempo)` + `ON CONFLICT DO NOTHING`; la repetida se ignora y **no** vuelve a evaluar umbrales | «Al menos una vez» + operación idempotente = efecto de exactamente una |
 
 **Probado el 08/10/2026 (`docs/16 §11`, con carga):** backend detenido 20 s y base congelada 15 s, cero lecturas perdidas;
-broker reiniciado sin persistencia (banco), 84 perdidas. Falta probar el proxy, el servidor completo y el broker con persistencia.
+broker reiniciado sin persistencia (banco), 84 perdidas. Falta probar el proxy y el servidor completo; el broker con persistencia se midió el 01/12/2026 con la cola casi vacía (`docs/16 §110`), no con cola acumulada.
 
 **La cola del broker, con números** (verificado el 06/10/2026 en el manual `mosquitto.conf(5)` de la 2.0.22, y de nuevo el 12/10/2026 en el manual vigente de la 2.1 con los mismos valores por defecto, y en
 `plataforma/mosquitto/config/mosquitto.conf`). Mientras el backend está caído, Mosquitto guarda **por cliente**
@@ -455,7 +455,7 @@ en la entrada de `max_queued_bytes`: «messages will be silently dropped»; la d
 el caso) y el único rastro es el contador `$SYS/broker/publish/messages/dropped`. Con una trama cada 5 s por
 dispositivo y 50 dispositivos, 10 000 mensajes son **≈ 17 min** de backend caído; con la demo (un dispositivo), ≈ 14 h.
 La persistencia a disco (`persistence true`) se escribe al cerrar y cada `autosave_interval` = **300 s** (fijado el 13/10/2026; Mosquitto trae 1800): si el
-contenedor del broker muere de golpe, se pierde lo encolado desde el último guardado. Consecuencias de diseño, **hechas el 13/10/2026** (§8.4 punto 43, migración 13): topes explícitos, una muestra por minuto del
+contenedor del broker muere de golpe, se pierde lo encolado desde el último guardado (medido con la cola casi vacía: `docs/16 §110`; con cola acumulada no se midió). Consecuencias de diseño, **hechas el 13/10/2026** (§8.4 punto 43, migración 13): topes explícitos, una muestra por minuto del
 contador `$SYS` en `metrica_broker` y la condición del sistema `broker_descarte`, que se abre al descartar o al llenar el 80 % de
 la cola, viaja por el canal en vivo y se cierra sola; el tope de tamaño por mensaje rige desde el 07/10 (`max_packet_size`).
 **Medido el 08/10/2026 (`docs/16 §10`):** a 815 tramas/s el broker descartó 10 169 mensajes, y un ataque de solo peticiones
@@ -808,7 +808,7 @@ identificador se desconectarían mutuamente, y con identificadores distintos rec
 tramas. Con el usuario como identificador (§8.4 punto 70), **cada réplica necesitaría su propio usuario del broker** (por ejemplo
 `backend-1`, `backend-2`, con el rol `recepcion`, cada uno con su clave en el `.env` de su réplica): cambiar `MQTT_CLIENT_ID` ya no
 basta. Dentro del servidor no hace falta más: Node delega la entrada y salida al núcleo del sistema,
-que sí es multihilo, y la carga de RNF-01 (50 tramas/s) se medirá en el banco de pruebas de `docs/09`
+que sí es multihilo, y la carga de RNF-01 (50 tramas/s) se midió en el banco de pruebas de `docs/09` (59,7 tramas/s sin pérdida, `docs/16 §3`; hasta 409 tramas/s sin pérdida, `docs/16 §10`)
 sobre esta única instancia. Si algún día hiciera falta repartir carga entre varias, el camino
 documentado es: suscripciones compartidas de MQTT 5 (`$share/<grupo>/sitio/#`, admitidas por
 Mosquitto) para que las instancias se repartan las tramas, y `cluster` o `worker_threads` de Node para
@@ -822,6 +822,25 @@ ocupar más núcleos. No está en el alcance de esta etapa: RNF-14 fija un únic
 > (`max_queued_messages`, por defecto 1000 por cliente), https://mosquitto.org/man/mosquitto-conf-5.html
 
 ## 7. Trazabilidad con los requerimientos
+
+### 7.0 Dónde vive cada módulo del análisis en el código (01/12/2026)
+
+Los ocho módulos del análisis (M1 a M8, `docs/02`) se ubican en las carpetas de `plataforma/backend/src/`. La correspondencia no es de
+uno a uno: el análisis agrupa por función y el código separa por responsabilidad.
+
+| Módulo del análisis | Carpetas | Contenido |
+|---|---|---|
+| M1 Recepción (MQTT, HTTP, adaptadores) | `recepcion/`, `recepcion/http/`, `recepcion/adaptadores/`, `broker/` | Suscripción al broker, entrada por HTTP, un adaptador por formato |
+| M2 Normalización (el pipeline) | `recepcion/` (`recepcion.service.ts`, `validar-lectura.ts`, `unidades.ts`, `tiempo.ts`) | Los seis filtros de §4, en orden |
+| M3 Registro y aprovisionamiento | `alta/` | Alta, credenciales, canales, calibración |
+| M4 Supervisión | `supervision/` | Barrido periódico que abre «sin comunicación» |
+| M5 Persistencia y consulta | `db/`, `consulta/`, `retencion/` | Conexión a la base, histórico, exportación, plazos |
+| M6 Alertas | `alertas/` | Umbrales con histéresis |
+| M7 Seguridad e identidad | `sesion/`, `cuenta/`, `publico/` | Sesión, perfiles y permisos por sitio; vistas con enlace |
+| M8 Panel | `panel/` (junto a `src/`) y `tiempo-real/` | La interfaz y el canal que le anuncia lo guardado |
+| Apoyo, sin módulo propio en el análisis | `salud/`, `legal/`, `emulador/`, `openapi.ts` | Estado del servicio, textos legales, emulador de pruebas, contrato de la API |
+
+El pipeline no tiene una carpeta por filtro: los seis son pasos de `recepcion/`; el quinto llama a `alertas/` y el sexto a `supervision/`.
 
 | Elemento de diseño | Requerimientos que materializa |
 |---|---|
@@ -1039,7 +1058,7 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
     (`dispositivo` | `pasarela` | `recepcion`), en la migración 08; los adaptadores declaran el origen; la deriva
     por dispositivo se muestra en la vista de salud (`docs/08 §8`).
 13. **RNF-17 se mantiene** como requisito; la memoria es criterio ponderado, no veto. Si la evolución exige
-    superarlo se renegocia con el profesor guía antes de cambiar OE5 (`docs/02`).
+    superarlo se renegocia con el profesor guía antes de cambiar OE3 (`docs/02`).
 14. **Comparación medida** contra los referentes, con datos propios, porque el informe hoy cita el «≥ 4 GB» de
     terceros: tarea TT-40 en la Etapa 4 (`docs/04`). El método es una máquina virtual idéntica por plataforma, un
     generador de carga neutro con el formato nativo de cada una y, como resultado, «arranca y guarda toda la
@@ -1110,7 +1129,10 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
     publicación va por tipo de cliente (`PROXY_IP_DISPOSITIVOS`, `PROXY_IP_PERSONAS`): punto 40 y `docs/11 §7`.
 23. **`intervalo_esperado_s` es el silencio máximo normal del dispositivo, no su periodo (decisión del estudiante,
     07/10/2026).** Con 1 % de pérdida, declararlo igual al periodo produjo 108 alarmas de silencio falsas en
-    90 s; declarado como 2 × periodo, 3 (`docs/16 §3 y §6.1`). RNF-03 y el código no cambian: cambia qué número se pone al
+    90 s; declarado como 2 × periodo, 3 (`docs/16 §3 y §6.1`). **Corregido el 01/12/2026 (`docs/16 §109`):** la cifra de 108 no se
+    reproduce (el evaluador sumaba las alarmas abiertas al detenerse el emulador y las correctas de nodos con caída cortada): con
+    caídas registradas y diez semillas son 2 con un periodo y 0 con dos; la de 3 no se pudo reproducir. La decisión se mantiene por el
+    margen que dejan el jitter, la latencia y las pérdidas en ráfaga de medios reales, no por lo medido en el emulador. RNF-03 y el código no cambian: cambia qué número se pone al
     dar de alta (migración 10 fija la semántica en la base; la ayuda del alta la repetirá). Evolución si algún medio pierde
     más: tolerancia por dispositivo (opción B).
 
@@ -1186,8 +1208,8 @@ repositorio: proxies (111 filas verificadas), laboratorio de TimescaleDB (8 obse
     dependencias de producción son todas permisivas y el guardián lo vigila (`docs/02`, RNF-15), así que no imponen
     otra. Queda por confirmar con la universidad quién es el titular del código.
 34. **Pruebas de caída (TT-30): primera ronda adelantada a la Etapa 3** en `docs/16 §11` (backend y base caídos sin
-    pérdida; el broker reiniciado sin persistencia perdió lo encolado). Falta: proxy, servidor completo y broker con
-    persistencia; TT-30 sigue planificado en la Etapa 4 (`docs/04`) para la ronda completa.
+    pérdida; el broker reiniciado sin persistencia perdió lo encolado). Falta: proxy y servidor completo (el broker con
+    persistencia se midió el 01/12/2026 con la cola casi vacía, `docs/16 §110`); TT-30 sigue planificado en la Etapa 4 (`docs/04`) para la ronda completa.
 35. **Vulnerabilidades de dependencias e imágenes corregidas y probadas (08/10/2026):** cifras y residuos
     en `docs/16 §12`, controles y la excepción en `docs/11 §4`; licencias vigiladas por el guardián (`docs/02`, RNF-15).
 36. **Roles y permisos con un guardia central.** Verificado en el código de ThingsBoard, OpenRemote y Magistrala: la identidad y
@@ -2352,11 +2374,10 @@ construirlo por anticipado. Cada afirmación sobre una herramienta tiene su fuen
   ocasional, pero existe.
 - **Medido el 07/10/2026 (`docs/16`):** con 120 nodos de periodos 1–3 s, jitter ± 0,3 s y 1 % de pérdida, el pico fue
   74 tramas/s sobre una media de 59,7, la cola del broker no pasó de 52 mensajes y no hubo pérdidas. El factor fijo
-  2 de RF-24 produjo **126 alarmas de silencio falsas en 90 s** (una sola trama perdida ya supera dos intervalos cuando
-  el intervalo es el periodo redondeado hacia arriba) frente a 4 caídas reales detectadas. Decisión pendiente con el
+  2 de RF-24 produjo **126 alarmas de silencio falsas en 90 s** (cifra que no se reproduce: el evaluador de entonces contaba también las abiertas al detenerse el emulador; con caídas registradas son 2 en diez corridas, `docs/16 §109`) frente a 4 caídas reales detectadas. Decisión pendiente con el
   profesor guía porque toca RNF-03: factor 3, tolerancia por dispositivo o alarma solo si persiste un barrido.
 - **Medido después, mismo tráfico, con `intervalo_esperado_s = 2 × periodo` (`docs/16 §3`, corrida 4): 5 caídas detectadas y
-  3 alarmas falsas** (antes 108). Sin tocar el código ni RNF-03: el intervalo esperado es el **silencio normal** del
+  3 alarmas falsas** (antes 108; el 01/12/2026, con caídas registradas y diez semillas, son 0 con dos periodos y 2 con uno, y ninguna de las dos cifras originales se reproduce: `docs/16 §109`). Sin tocar el código ni RNF-03: el intervalo esperado es el **silencio normal** del
   dispositivo (periodo más las pérdidas que admite el medio), no su periodo. **Decidido el 07/10/2026** (punto 23 de §8.4;
   migración 10; `docs/08 §5`).
 

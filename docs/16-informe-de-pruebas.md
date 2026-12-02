@@ -4,7 +4,7 @@ Cubre las **pruebas iniciales** de la Etapa 3 (`docs/04`, rúbrica 30 %): el emu
 carga (TT-29) y las pruebas de carrera, contrastadas con RNF-01, RNF-02, RNF-03 y RNF-17 (`docs/02`). Es preliminar:
 corre en un portátil, sin TLS ni proxy y con un broker sin credenciales (§1); los valores son sintéticos. Lo que no
 cubría al escribirse se agregó después: TT-32 (sensor físico) en §43, §44 y §53, y TT-30 (recuperación ante reinicio) en §11. El
-contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1132 pruebas unitarias del backend y 780 del panel.
+contrato de trama (TT-27) tiene su matriz desde el 15/11/2026 (§73). Hoy son 1151 pruebas unitarias del backend y 780 del panel.
 Todo lo de aquí se repite con dos comandos (§8).
 
 ## 1. Banco de pruebas desechable
@@ -47,6 +47,12 @@ exactamente una vez. El emulador también lee `$SYS/broker/#` para ver la cola y
 
 ## 3. Corridas
 
+> **Corrección del 01/12/2026 (§109).** Las alarmas «falsas» de esta sección (52, 126, 108 y 3) no se confirman: el evaluador de entonces
+> contaba toda alarma de los nodos sin ráfaga descargada: las que el supervisor abre, con razón, cuando el emulador se detiene y todos
+> los nodos callan, y las correctas de nodos con una caída que la corrida cortó. Con el intervalo igual al periodo las cifras (52, 126, 108)
+> no se reproducen: con caídas registradas y diez semillas hay 2 falsas. La de 3 con dos periodos no se pudo reproducir (esa corrida no
+> se conserva; con dos periodos las diez semillas dan 0 falsas). Las cifras de abajo quedan como constancia de lo que se informó.
+
 | Medida | Corrida 1: 100 nodos, 60 s | Corrida 2: 120 nodos, 90 s | Corrida 3: igual que la 2, **con la decisión 4** |
 |---|---|---|---|
 | Tramas publicadas | 3 023 | 5 548 | 5 548 |
@@ -88,6 +94,12 @@ El arreglo tiene prueba unitaria en `alertas.service.spec.ts` y `supervision.ser
 
 ## 5. Resultado frente a los requisitos
 
+> **Corrección del 01/12/2026 (§109).** Las alarmas «falsas» citadas en esta sección (52, 126, 108 y 3) no se confirman: el evaluador de entonces
+> contaba toda alarma de los nodos sin ráfaga descargada: las que el supervisor abre, con razón, cuando el emulador se detiene y todos
+> los nodos callan, y las correctas de nodos con una caída que la corrida cortó. Con el intervalo igual al periodo las cifras (52, 126, 108)
+> no se reproducen: con caídas registradas y diez semillas hay 2 falsas. La de 3 con dos periodos no se pudo reproducir (esa corrida no
+> se conserva; con dos periodos las diez semillas dan 0 falsas). Las cifras de abajo quedan como constancia de lo que se informó.
+
 | Requisito | Resultado preliminar | Observación |
 |---|---|---|
 | RNF-01: ≥ 50 tramas/s sin pérdida | ✅ 59,7 tramas/s sostenidas 90 s (119 lecturas/s), pico 74/s, 0 perdidas | En el portátil; la cola del broker nunca pasó de 52 mensajes |
@@ -97,10 +109,16 @@ El arreglo tiene prueba unitaria en `alertas.service.spec.ts` y `supervision.ser
 
 ## 6. Hallazgos y decisiones que abre
 
+> **Corrección del 01/12/2026 (§109).** Las alarmas «falsas» citadas en esta sección (52, 126, 108 y 3) no se confirman: el evaluador de entonces
+> contaba toda alarma de los nodos sin ráfaga descargada: las que el supervisor abre, con razón, cuando el emulador se detiene y todos
+> los nodos callan, y las correctas de nodos con una caída que la corrida cortó. Con el intervalo igual al periodo las cifras (52, 126, 108)
+> no se reproducen: con caídas registradas y diez semillas hay 2 falsas. La de 3 con dos periodos no se pudo reproducir (esa corrida no
+> se conserva; con dos periodos las diez semillas dan 0 falsas). Las cifras de abajo quedan como constancia de lo que se informó.
+
 1. **Falsos positivos de silencio (RF-24, RNF-03).** El supervisor abre `sin_comunicacion` cuando el silencio
    supera 2 × `intervalo_esperado_s`. Con periodos de 1–3 s redondeados hacia arriba, jitter de ± 0,3 s y **1 % de
    pérdida, una sola trama perdida ya supera los dos intervalos**: en la corrida 2 hubo 126 alarmas falsas por 59
-   pérdidas emuladas. Todas se cierran solas con la trama siguiente, pero cada una deja dos eventos y, cuando exista
+   pérdidas emuladas. (Corregido el 01/12/2026, §109: ni la cifra ni que una sola pérdida baste se confirman.) Todas se cierran solas con la trama siguiente, pero cada una deja dos eventos y, cuando exista
    el panel, una alerta que parpadea. Opciones: (a) factor 3 (haría falta perder dos tramas seguidas, probabilidad
    ≈ 1 en 10 000 con 1 % de pérdida), que relaja RNF-03; (b) tolerancia configurable por dispositivo (`docs/10 §9.6`
    ya lo anota como pendiente); (c) mantener 2 intervalos y mostrar la alarma solo si dura más de un barrido. Lo
@@ -2027,7 +2045,7 @@ por defecto es la clave `default`, y la marca `__esModule` de jest sobra. Una op
 | `api-smoke.sh` | 71 OK, TODO OK |
 | `sesion-smoke.sh` (paso 4b) | 124 de 124 |
 | Banco: `encender` (la semilla la genera el emulador con tsx) y `correr` (100 nodos, 60 s) | 3 020 tramas, 0 pérdidas, latencia p95 4 ms, 0 en cuarentena |
-| Banco, 120 nodos, 90 s (tráfico de §3), con la imagen nueva y con la anterior, cada una en un banco nuevo | nueva: 5 546 tramas, 0 pérdidas, p95 5 ms, `sin_comunicacion` 7 en nodos con caída y 21 falsas, 12 de umbral; anterior (CommonJS): 5 538 tramas, 0 pérdidas, p95 4 ms, 9 con caída y 26 falsas, 12 de umbral. Del mismo orden: el cambio no altera el pipeline. Las 3 falsas de la corrida 4 (07/10) no se repiten con ninguna de las dos imágenes |
+| Banco, 120 nodos, 90 s (tráfico de §3), con la imagen nueva y con la anterior, cada una en un banco nuevo | nueva: 5 546 tramas, 0 pérdidas, p95 5 ms, `sin_comunicacion` 7 en nodos con caída y 21 falsas (cuenta del evaluador anterior, que incluía las posteriores al fin de la corrida: §109), 12 de umbral; anterior (CommonJS): 5 538 tramas, 0 pérdidas, p95 4 ms, 9 con caída y 26 falsas, 12 de umbral. Del mismo orden: el cambio no altera el pipeline. Las 3 falsas de la corrida 4 (07/10) no se repiten con ninguna de las dos imágenes |
 
 **Antes y después.**
 
@@ -6268,4 +6286,146 @@ indicador de que se abren; la gráfica grande conserva el foco visible por tecla
 panel), cada una vista fallar con la falla original. Las dos integraciones contra una base real se repitieron con las correcciones: relleno, 42 de 42 comprobaciones (la de la
 continuación exige ahora que nada se salte ni se duplique, con las tramas del corte vueltas a revisar); retirar y borrar, 76 de 76.
 
-Hoy son 1132 pruebas unitarias del backend y 780 del panel.
+## 109. Alarmas de silencio con caídas conocidas y diez semillas; corrección de las «falsas» de §3 (RNF-03; 01/12/2026)
+
+**Qué se midió y por qué.** Las alarmas de `sin_comunicacion` se habían contado en corridas sueltas (§3, §6 y §60), clasificando por
+nodo: verdadera si el nodo tenía caídas programadas, falsa si no. Esa cuenta no sabía cuándo ocurrió cada caída, no medía las caídas
+sin alarma y cambiaba entre corridas con el mismo tráfico (3, 21 y 26). Aquí el emulador registra cada caída (`--caidas-registro`:
+nodo, última trama publicada, inicio y fin del silencio) y la clasificación es por caída, con una regla escrita antes de correr
+(`plataforma/backend/src/emulador/silencio.ts`, con sus pruebas) e igual en todas las corridas.
+
+| Término | Definición |
+|---|---|
+| Silencio real | fin de la caída − última trama publicada antes de callar |
+| Caída exigible | silencio > 2 × intervalo esperado + 5 s (un barrido del supervisor): debía alarmar |
+| Caída sub-umbral | silencio ≤ 2 × intervalo esperado: no debe alarmar |
+| Caída gris | entre las dos: abre o no según la fase del barrido; no cuenta como omisión |
+| Alarma correcta | abierta entre la última trama y el fin de la caída + 2 s, en una caída que no es sub-umbral |
+| Alarma falsa | cualquier otra abierta durante la emisión |
+| Omisión | caída exigible sin alarma |
+| Posterior al fin | abierta después del fin planificado de la corrida (inicio + duración), cuando el emulador ya no emite: no se clasifica |
+
+**Resultado.** Diez semillas (1 a 10) por configuración, banco nuevo en cada una, 120 emulados, 90 s, periodo nominal de 2 s, 1 % de
+pérdida, 10 % de los nodos con caídas, barrido cada 5 s. Las veinte corridas terminaron; ninguna se repitió.
+
+| Intervalo esperado | Caídas | Exigibles | Correctas | Falsas | Omisiones | Posteriores al fin |
+|---|---|---|---|---|---|---|
+| 2 × periodo (el que se usa) | 139 | 12 | 36 (media 3,6; de 0 a 7) | 0 | 0 de 12 | 87 |
+| 1 × periodo (el de §3) | 139 | 41 | 86 (media 8,6; de 3 a 13) | 2, las dos en la semilla 1 | 0 de 41 | 948 |
+
+Precisión: 36 de 36 con dos periodos (intervalo de Wilson al 95 %: 0,90 a 1) y 86 de 88 con uno (0,92 a 0,99). Sensibilidad sobre
+las exigibles: 12 de 12 (0,76 a 1) y 41 de 41 (0,91 a 1). Falsas por nodo y hora: 0 y 0,07, sobre 30 nodo-horas cada una. Resultados
+por semilla y configuración en `plataforma/pruebas/banco/resultados/semillas-silencio-2026-12-01/` y
+`…/semillas-silencio-factor1-2026-12-01/`. En los archivos versionados, los instantes de cada corrida van en milisegundos desde su inicio (se restó el instante inicial; la clasificación, repetida sobre los archivos convertidos, da los mismos conteos en las veinte corridas). Se repite con `bash plataforma/pruebas/banco/semillas.sh` (para la segunda fila, `FACTOR=1 SALIDA=<otra carpeta>`: sin `SALIDA` escribe en la carpeta de resultados del día, la misma de la primera).
+
+**Corrección de lo informado antes.** Las 52, 126 y 108 alarmas «falsas» de §3 con el intervalo igual al periodo no se reproducen: con
+caídas registradas hay 2 falsas en diez corridas. `banco/evaluar.sql` contaba toda condición abierta desde el primer envío, sin tope
+final, en los nodos sin ráfaga descargada. Eso incluye (1) las posteriores al fin de la emisión, que son lo que debe ocurrir: al
+detenerse el emulador callan los 120 nodos y el supervisor abre la condición (unas 95 por corrida con el intervalo igual al periodo,
+de 84 a 117, el orden de las 108 informadas; con dos periodos, de 4 a 14), y (2) las alarmas correctas de nodos con una caída que la
+corrida cortó, porque sin ráfaga no se los tomaba por nodos con caída. Recalculado desde los archivos por semilla, el conteo del evaluador anterior en
+nodos sin caída (`resumen-por-semilla.csv`) es exactamente el número de alarmas de nodos sin ráfaga, de cualquier momento; no es la cuenta de
+las posteriores al fin (columna `alarmas_tras_el_fin` del mismo archivo, de la corrida con dos periodos: las dos coinciden solo en las semillas 1, 4 y 7). Las 21 y 26 de §60 son del mismo evaluador. La cifra de 3 con dos periodos (corrida 4,
+07/10) no se pudo reproducir: esa corrida no se conserva, y con dos periodos las diez semillas dan 0 falsas y de 4 a 14 posteriores al
+fin; es plausible que fueran de la misma causa, pero no está demostrado. El evaluador quedó acotado al periodo de emisión y muestra
+aparte las posteriores (comprobado con una corrida de la semilla 1 y un periodo, aparte y no guardada: 9 en nodos con caída, 3 en
+nodos sin caída y 83 posteriores al fin; no es la corrida versionada de esa semilla, que tuvo 117 posteriores).
+
+La decisión del 07/10 de declarar el intervalo esperado como el silencio normal del equipo (`docs/10 §8.4` punto 23) se mantiene, pero
+su fundamento no es lo medido aquí: con un periodo hubo 2 falsas en diez corridas (0,07 por nodo y hora) sobre del orden de 500 tramas
+perdidas (estimado: 120 nodos × 45 envíos × 1 % × 10 corridas), así que una pérdida aislada casi nunca cruza el umbral en el emulador.
+El motivo es el margen: con un periodo no cabe ningún retraso de red, jitter mayor ni medio con pérdidas en ráfaga como LoRaWAN, y dos
+periodos lo deja cubierto sin tocar RNF-03. La reducción «de 108 a 3» que se informó en la Etapa 3 no se sostiene.
+
+**Lo que este resultado no dice.** Con dos periodos solo 12 de las 139 caídas programadas son exigibles: «ninguna omisión» acota la
+sensibilidad a no menos de 0,76, no a 1; medirla mejor pide caídas de 8 a 12 periodos y corridas más largas. De las 61 caídas grises con
+dos periodos se alarmó en 24: eso mide la fase del barrido, no un defecto. Son nodos emulados con pérdida uniforme del 1 %, 90 s por
+corrida; no es una tasa de falsas alarmas en terreno (con equipos reales: §45 y §53). Con pérdida independiente del 1 % y dos periodos
+(umbral de cuatro periodos de silencio) una falsa por pérdida exige tres tramas seguidas perdidas, del orden de 1 en un millón por envío:
+esperadas en todo el experimento (54 000 envíos: 120 nodos, 45 envíos, diez corridas), unas 0,05. Las 0 falsas no podían fallar por el medio; miden al supervisor y al pipeline, no la
+robustez ante pérdidas en ráfaga o retrasos. La ventana donde puede verse una falsa es de unos 82 de los 90 s: un silencio que empieza
+en los últimos segundos abre su alarma después del fin y queda entre las posteriores. El fin de la emisión se define distinto en
+`silencio.ts` (el fin planificado de la corrida) y en `evaluar.sql` (el último envío); no cambia ningún resultado, porque la alarma de un
+nodo que calla con el emulador siempre se abre después de ambos, pero son dos definiciones.
+
+## 110. Broker reiniciado con persistencia: cierre ordenado y muerte brusca (RNF-05; 01/12/2026)
+
+**Por qué.** §11 midió el reinicio del broker solo **sin** persistencia (84 lecturas perdidas) y dejó abierto qué pasa con la configuración
+real (`persistence true`, `autosave_interval 300`). Esta medición cierra esa fila y, de paso, separa lo que §11 mezclaba: lo que el
+emisor **envió**, lo que el broker **confirmó** (PUBACK) y lo que quedó **guardado** en la base.
+
+**Método.** Guion `pruebas/banco/broker-persistencia.sh`, sobre el banco desechable (misma imagen de Mosquitto fijada por digest, mismo
+plugin y mismos topes de cola). Variante mínima, solo para esta prueba: `pruebas/banco/compose.persistencia.yml` cambia el almacén de
+`/mosquitto/data` de RAM a un volumen propio (en RAM, parar el contenedor borra los datos y no habría persistencia que medir) y, con
+`BANCO_PERSISTENCIA=si`, cambia en la copia de la configuración del banco solo `persistence false` por `persistence true`, con la ruta de
+datos y el `autosave_interval` (300 s) leídos de la configuración real. Sin la variable, el banco no cambia. Carga igual a §11: 20 emulados,
+un mensaje por segundo cada uno, QoS 1, 60 s; a los 15 s se para el broker y se vuelve a levantar de inmediato: **ordenado** =
+`docker stop` (SIGTERM), **brusco** = `docker kill` (SIGKILL). Con persistencia, antes de la primera corrida se esperó a que el broker
+guardara su archivo **después** de que el backend tuviera su sesión (así el archivo contiene esa sesión, como en un servidor encendido
+hace rato) y en cada corrida se registró la edad de ese guardado en el instante de la falla. Tres repeticiones por caso con persistencia,
+alternadas, y un control sin persistencia (mismo volumen, mismo arranque, `persistence false`) con una repetición de cada caso. Ninguna corrida
+falló ni se repitió.
+
+**Regla de conteo.** Por trama (un mensaje MQTT = dos lecturas), sobre las filas «temperatura» del CSV del emulador con estado publicada o
+ráfaga, **sin los dos emulados de reloj roto** (su marca se descarta y no se puede cruzar por tiempo; por eso 1 154 y no los 1 258 del
+resumen del emulador). *Enviadas* = esas tramas; *confirmadas* = con PUBACK recibido por el emulador; *guardadas* = con fila en `medicion`
+(canal y tiempo iguales), contadas tras 30 s de calma y hasta que el conteo no cambió en dos lecturas seguidas; *confirmadas sin guardar* =
+confirmadas y no guardadas. Ninguna corrida tuvo tramas sin PUBACK, ni tramas con una sola de sus dos lecturas guardada.
+
+| Caso | Corrida | Edad del último guardado al fallar | Salida del broker | Enviadas | Confirmadas | Guardadas | Confirmadas sin guardar |
+|---|---|---|---|---|---|---|---|
+| Con persistencia, ordenado (SIGTERM) | 1 | 16 s | 0 | 1 154 | 1 154 | 1 154 | **0** |
+| | 2 | 216 s | 0 | 1 154 | 1 154 | 1 154 | **0** |
+| | 3 | 215 s | 0 | 1 154 | 1 154 | 1 154 | **0** |
+| Con persistencia, brusco (SIGKILL) | 1 | 108 s | 137 | 1 154 | 1 154 | 1 154 | **0** |
+| | 2 | 107 s | 137 | 1 154 | 1 154 | 1 154 | **0** |
+| | 3 | 108 s | 137 | 1 154 | 1 154 | 1 154 | **0** |
+| Control, sin persistencia, ordenado | 1 | no hay | 0 | 1 155 | 1 155 | 1 114 | **41** |
+| Control, sin persistencia, brusco | 1 | no hay | 137 | 1 155 | 1 155 | 1 113 | **42** |
+
+«Salida del broker» es el código de salida del contenedor tras el comando (0 = cierre limpio; 137 = muerto por SIGKILL): confirma que cada
+caso hizo lo que dice. Tras el cierre ordenado, el archivo de datos tenía 0 a 1 s de antigüedad (se guardó al cerrar); tras el SIGKILL conservó
+la edad que tenía (no se guardó nada al morir).
+
+**Lo que se ve.** Con persistencia no se perdió ninguna lectura confirmada, ni en el cierre ordenado ni en la muerte brusca (6 de 6 corridas,
+6 924 tramas confirmadas, todas guardadas). Sin persistencia, el control perdió 41 y 42 tramas confirmadas, la misma magnitud que las 84
+lecturas (42 tramas × 2) de §11. Las perdidas del control salieron todas en los ≈ 2 s siguientes a la falla y sus PUBACK llegaron entre 1,0 y 2,0 s después de ella, es decir, del broker ya
+reiniciado y no del que murió (inferencia por los tiempos, no observada dentro del broker; el detalle por trama, con sus instantes de envío y de PUBACK respecto de la falla, no se versiona: queda en los registros crudos, fuera del repositorio): el broker nuevo, sin la sesión del backend en su memoria, confirmó mensajes que no tenía a quién
+entregar (el backend tarda en volver y en volver a suscribirse). Con persistencia el broker recupera esa sesión desde el archivo y esos mensajes
+quedan en cola hasta que el backend vuelve. Esto último es la explicación consistente con las cifras, no algo observado dentro del broker.
+
+**Lo que NO dice este resultado.**
+1. **No prueba que la muerte brusca sea inocua en general.** La carga (20 mensajes/s, backend al día) deja la cola del broker casi vacía en el
+   instante de la falla; lo que `docs/10 §4.1` describe como pérdida (lo encolado desde el último guardado) exige mensajes **en cola** al morir,
+   por ejemplo con el backend caído. Ese caso no se midió: con el backend al día, la edad del guardado (107 a 108 s en la muerte brusca, dentro de los 300 s) no
+   importó porque no había cola que perder.
+2. Solo se midió con la sesión del backend **ya guardada** en el archivo. Si el broker muere antes de su primer guardado con esa sesión, el
+   comportamiento sería el del control; no se probó.
+3. Dos casos de control, una repetición cada uno: sirven para comprobar que el método detecta la pérdida y que la persistencia es lo que la
+   evita, no para dar un promedio. «0 de 6 corridas» solo descarta, con 95 % de confianza (Wilson), una falla por corrida mayor a ≈ 39 %. Entre las dos corridas del control hay 1 trama de diferencia (41 y 42).
+4. Banco en un solo equipo, sin proxy ni red real; las dos corridas de control y las seis con persistencia comparten el mismo número de
+   emisores y la misma semilla, por eso las cifras de enviadas son casi idénticas (1 154 y 1 155, por el reloj de cada corrida).
+5. Los dos emulados de reloj roto quedaron fuera del conteo (la marca de tiempo se descarta y no se pueden cruzar por tiempo).
+
+**Reproducir** (desde la raíz del repositorio; requiere Docker y `pnpm` en `plataforma/backend`; ≈ 45 min, la mayor parte es esperar el guardado
+automático de 300 s): `bash plataforma/pruebas/banco/broker-persistencia.sh --salida <carpeta nueva> --registros <carpeta fuera del repositorio>` (sin `--salida` escribe sobre los resultados del 01/12/2026). Resultados por
+corrida en `pruebas/banco/resultados/broker-persistencia-2026-12-01/` (un JSON por corrida y `resumen.csv`).
+
+## 111. Dependencias: tres avisos publicados el 01/12/2026 (docs/11 §4; 02/12/2026)
+
+El paso 2q2 del verificador, que audita como el CI, falló el 01/12/2026 por tres avisos que la base de avisos de GitHub publicó ese día;
+ninguno venía de un cambio propio. Leídos en la fuente antes de corregir:
+
+| Paquete | Aviso | Gravedad | Condición, según el aviso | Cómo llega | Corregido en | Queda en |
+|---|---|---|---|---|---|---|
+| `ws` | GHSA-37g9-w4hg-h9qr | alta | un par malicioso inunda con *ping* y deja de leer: el otro acumula *pong* hasta agotar la memoria | producción, por `mqtt` | 8.23.0 (12/11/2026) | 8.23.1 |
+| `cross-spawn` | GHSA-ghv9-86vm-4v8m | crítica | inyección de comandos al lanzar archivos por lotes en Windows con argumentos no confiables; otras plataformas no afectadas | desarrollo, por `eslint` | 7.1.0 (28/11/2026) | 7.1.2 |
+| `minimatch` | GHSA-cf2h-pxjq-68xw | alta | tiempo cuadrático al compilar patrones largos de comodines (regresión de la 11.0.0) | desarrollo, por `eslint` | 11.0.7 (10/11/2026) | 11.0.10 |
+
+Tres *overrides* nuevos en `plataforma/backend/pnpm-workspace.yaml` (una línea por versión mayor afectada); el archivo de bloqueo cambia solo
+esas tres versiones, sin paquetes nuevos y sin excepciones a la edad mínima de publicación (todas con más de 24 h). El único en la imagen
+de producción es `ws`, que llega como dependencia de `mqtt`: el backend se conecta al broker por TCP (`MQTT_URL: mqtt://…` en
+`docker-compose.yml`), no por WebSocket, así que ese código no se ejercita; se corrige igual, el mismo día. Después: `pnpm audit --audit-level=high` sin avisos altos ni críticos (queda uno
+moderado), y `pnpm verificar` en verde (las 1151 pruebas del backend, 1 245 ejecuciones en 87 archivos, y las 780 del panel, en 55 archivos).
+
+Hoy son 1151 pruebas unitarias del backend y 780 del panel.
