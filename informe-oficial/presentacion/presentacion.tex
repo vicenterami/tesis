@@ -199,7 +199,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       alta masiva por archivo.
     \end{column}
   \end{columns}
-  \fuente{docs/16 §45 y §46; bitácora de la entrevista del 25/10}
+  \fuente{docs/16 §45 y §46; bitácoras del 20/10 (prueba de campo) y del 25/10 (entrevista)}
 \end{frame}
 
 \begin{frame}{El nodo propio: ESP32 con tres sensores}
@@ -258,8 +258,10 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       contenedores y la frescura del último dato.
     \item Los 4 minutos no disponibles son las dos caídas provocadas a propósito (backend y broker); no se descontaron.
     \item Es una ventana dentro del servidor, no una disponibilidad anual. Pendiente: reinicio del equipo y latido externo.
+    \item El 2/12, los dos nodos del campus con radio real: 5\,248 tramas de uno en 24~h, cada una con su señal
+      (medianas de $-54$~dBm y 13,5~dB), ninguna en cuarentena, y el silencio del otro, detectado.
   \end{itemize}
-  \fuente{informe, sección de la ventana de 72 h (cap.~de pruebas) y anexo de despliegue}
+  \fuente{informe, sección de la ventana de 72 h (cap.~de pruebas) y anexo de despliegue; docs/16 §113}
 \end{frame}
 
 \begin{frame}[standout]
@@ -328,7 +330,8 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{HU-02 Eventos LoRaWAN:} probada en terreno con la pasarela del campus; falta la ruta C (ChirpStack externo).
     \item \textbf{TT-22 Cifrado del transporte:} falta el certificado público para el broker de producción.
   \end{itemize}
-  \fuente{informe, cap. de metodología (medición del avance); docs/18 §1 y §5}
+  De los 73 criterios de aceptación de 16 elementos del núcleo se cumplen 60, 12 en parte y 1 no.
+  \fuente{informe, cap. de metodología (medición del avance) y anexo del backlog; docs/18 §1 y §5}
 \end{frame}
 
 \begin{frame}{Límites}
