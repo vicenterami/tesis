@@ -21,8 +21,8 @@ indistinguible de la ausencia de novedades.*
 1. **La capa de recepción y normalización**: contrato nativo **SenML (RFC 8428) sobre MQTT**,
    adaptadores por formato para lo demás, cuarentena para lo malformado, rechazo con registro para
    desconocidos.
-2. **La supervisión de salud como función central**: keep-alive + Last Will de MQTT + vigilancia de
-   intervalos → quién calló y desde cuándo.
+2. **La supervisión de salud como función central**: vigilancia del silencio por intervalos, igual para
+   toda vía → quién calló y desde cuándo.
 3. **El método**: cada decisión con matriz de criterios ponderados y verificación.
 
 ## Decisiones vigentes

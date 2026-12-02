@@ -171,3 +171,33 @@ Presupuesto disponible (calendario oficial) & --- & $\sim$\textbf{240} \\
 \bottomrule
 \caption{Esfuerzo estimado frente al presupuesto.}
 \end{longtable}
+
+\section{Criterios de aceptación del núcleo}
+De los 35 elementos del núcleo, 16 tienen criterios de aceptación escritos en el backlog; los otros 19 se miden por su
+evidencia (anexo~\ref{anx:pruebas}). El cuadro~\ref{tab:criterios-nucleo} cuenta, criterio por criterio, cuántos se cumplen
+según la evidencia registrada al 2 de diciembre de 2026; los números con § son secciones del informe de pruebas.
+{\small
+\setlength{\tabcolsep}{4pt}
+\begin{longtable}{@{}L{1.75cm}C{1.6cm}C{1.7cm}L{6.65cm}@{}}
+\filaencab \encab{Elemento} & \encab{Criterios} & \encab{Cumplen} & \encab{Evidencia y lo que falta} \\ \midrule \endhead
+TT-01 & 4 & 2 & Migraciones en el primer arranque y sin credenciales versionadas; antes del comando único hay pasos previos, y en el servidor de prueba hubo ajustes manuales \\
+TT-02 & 3 & 3 & Ubicación de los ocho módulos y sus dependencias; respuesta de salud en la prueba de humo \\
+TT-06 & 4 & 4 & Segmento de campo separado, conexiones salientes, puertos expuestos y justificación de la segmentación \\
+TT-07 & 4 & 3 & Identidad única, trama original íntegra y series de tiempo con retención; la entidad «tipo de dispositivo» se reemplazó por vía, formato y receta \\
+TT-12 & 5 & 4 & Rango, unidad e histéresis en la base (§95 a §100); el catálogo no trae umbrales sugeridos: la regla vive en cada canal \\
+HU-01 & 6 & 6 & Recepción por HTTP y MQTT: 202, 422, 401, acuse por vía y repetida sin duplicar (§4, §41) \\
+HU-02 & 8 & 6 & Pasarela del campus y dos nodos (§45), contador de trama y perfil (§36); el identificador de la pasarela no se guarda y no hubo prueba con dos pasarelas \\
+HU-05 & 5 & 5 & Condición abierta, cerrada con su duración y sin duplicados (§4) \\
+HU-08 & 4 & 3 & Tres formatos, trama íntegra y solo el sitio, con 0 diferencias (§89); la reimportación no se construyó \\
+HU-11 & 4 & 3 & Alta, duplicado rechazado y quién la hizo (§20, §93); la pasarela LoRaWAN se configura aparte \\
+HU-14 & 8 & 4 & Caída, primera trama, cierre y mantenimiento (§45, §85, §109); el número de intervalos es fijo, el retraso no se midió con equipos reales ni la caída de un equipo HTTP, y el testamento de MQTT no se construyó (RF-29) \\
+TT-32 & 3 & 2 & Nodo propio 24~h, 1\,440 de 1\,440 tramas (§53); la consulta por la API se probó solo en el banco \\
+TT-21 & 3 & 3 & Dos sitios: 404 en todas las rutas, incluida la exportación (§58) \\
+HU-19 & 5 & 5 & Resumen del sitio, estados, ancho de teléfono y actualización sin recargar (§16, §39, §54) \\
+HU-32 & 4 & 4 & Revocación inmediata, solo promedios, 114 pares de peticiones y 390~px (§79, §80) \\
+TT-33 & 3 & 3 & Dos entrevistas con citas textuales y 27 requerimientos con esa fuente \\ \midrule
+\textbf{Total} & \textbf{73} & \textbf{60} & 8 de los 16 elementos cumplen todos sus criterios; 12 criterios se cumplen en parte y 1 no \\
+\bottomrule
+\caption{Criterios de aceptación de los elementos del núcleo que los tienen: cuántos se cumplen y con qué evidencia.}\label{tab:criterios-nucleo}
+\end{longtable}
+}

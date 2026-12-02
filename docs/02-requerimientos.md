@@ -149,7 +149,7 @@ entre pasarelas que oyen el mismo uplink la hace el servidor de red (`docs/10 §
 | **RF-26** | El sistema debe registrar la **última vez que se recibió** comunicación de cada dispositivo | [PO] | C5 | **M** |
 | **RF-27** | El sistema debe **presentar la calidad del enlace** por dispositivo (RSSI, SNR y porcentaje de recepción) cuando el transporte la provea | [BT] [ENT] | C5 | **M** |
 | **RF-28** | El sistema debe **procesar lecturas de batería bajo el umbral configurado** (magnitud `bateria`) y exponer los dispositivos que requieren mantenimiento | [PO] [BT] [ENT] | C5 | **M** |
-| **RF-29** | El sistema debe **aprovechar el *keep-alive* y el *Last Will* de MQTT** como evidencia de conexión y aviso inmediato de desconexión | [BT] | C5 | **M** |
+| **RF-29** | El sistema debe **aprovechar el *keep-alive* y el *Last Will* de MQTT** como evidencia de conexión y aviso inmediato de desconexión (no construido; bajó de *Must* a *Could* el 02/12/2026: la detección por silencio de RF-24 y RNF-03 cubre toda vía y el testamento solo avisaría por quien tiene conexión MQTT propia) | [BT] | C5 | **C** |
 | **RF-30** | El sistema debe presentar un **indicador agregado de salud por sitio**: total de dispositivos, en línea, con condición abierta y sin supervisión | [PO] [ENT] | C4, C5 | **M** |
 
 **Justificación ampliada del módulo M4.** Responde directamente a la causa C5. (En la Etapa 1 se justificó
@@ -232,7 +232,7 @@ Clasificados según las características de calidad de **ISO/IEC 25010**.
 |---|---|---|---|:---:|
 | **RNF-01** | El sistema debe sostener la recepción de **≥ 50 tramas por segundo** sin pérdida | Prueba de carga con generador sintético | [DP] | **M** |
 | **RNF-02** | El tiempo desde la recepción de un evento hasta su disponibilidad para consulta debe ser **≤ 2 segundos** en el percentil 95 | Medición instrumentada | [DP] | **M** |
-| **RNF-03** | El sistema debe **detectar la pérdida de supervisión** de un dispositivo en **≤ 2 intervalos** de reporte configurados (para quien ya reportó; quien nunca envió una trama se rige por el plazo de su sitio, RF-24) | Prueba funcional con nodo silenciado | [PO] | **M** |
+| **RNF-03** | El sistema debe **detectar la pérdida de supervisión** de un dispositivo en **≤ 2 intervalos** de reporte configurados más un período de barrido del supervisor (para quien ya reportó; quien nunca envió una trama se rige por el plazo de su sitio, RF-24) | Prueba funcional con nodo silenciado | [PO] | **M** |
 | **RNF-04** | Una consulta de historial de 30 días de un dispositivo debe responder en **≤ 3 segundos** | Medición con volumen sintético | [DP] | **S** |
 
 > **Fundamento de las cifras (agregado el 21/09/2026 tras la retroalimentación).** La carga del caso de
@@ -335,15 +335,15 @@ almacenamiento en disco no tiene requisito propio y se dimensiona en `docs/14 §
 
 | Prioridad | Funcionales | No funcionales | Total |
 |---|:---:|:---:|:---:|
-| **Must** — indispensable para el producto | 41 | 18 | **59** |
+| **Must** — indispensable para el producto | 40 | 18 | **58** |
 | **Should** — importante, postergable | 17 | 2 | **19** |
-| **Could** — deseable | 4 | 0 | **4** |
+| **Could** — deseable | 5 | 0 | **5** |
 | **Won't** — fuera de alcance | — | — | ver 4.3 |
 | **Total catalogado** | **62** | **20** | **82** |
 
-Hasta el 08/11/2026 eran 70 (52 RF y 18 RNF; *Must* 51, *Should* 16, *Could* 3); ese día se agregaron RF-53 a RF-61, RNF-19 y RNF-20. El 16/11/2026 se agregó RF-62 (*Must*): hoy son 82 (62 RF y 20 RNF; *Must* 59, *Should* 19, *Could* 4).
+Hasta el 08/11/2026 eran 70 (52 RF y 18 RNF; *Must* 51, *Should* 16, *Could* 3); ese día se agregaron RF-53 a RF-61, RNF-19 y RNF-20. El 16/11/2026 se agregó RF-62 (*Must*): eran 82 (62 RF y 20 RNF; *Must* 59, *Should* 19, *Could* 4). El 02/12/2026 RF-29 pasó de *Must* a *Could*: hoy son 82 con *Must* 58, *Should* 19 y *Could* 5.
 
-> ⚠️ **Tensión detectada en la priorización, declarada explícitamente.** 59 requerimientos *Must* (51 hasta el 08/11/2026)
+> ⚠️ **Tensión detectada en la priorización, declarada explícitamente.** 58 requerimientos *Must* (51 hasta el 08/11/2026)
 > representan un alcance considerable frente a la restricción **RE-01** (~15 horas semanales) y al
 > riesgo **R4**. La lectura correcta es que los *Must* definen **el producto que la tesis propone**,
 > mientras que el **núcleo demostrativo** de la sección 4.2 —el conjunto mínimo que prueba la

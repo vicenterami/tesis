@@ -510,10 +510,10 @@ negativa, cero, mayor que 3600 o con texto, el arranque se detiene con un mensaj
 barrido sin pausa y un texto, un temporizador `NaN`). El costo no depende de cuántas
 mediciones haya: cada barrido es **una** consulta sobre la tabla `dispositivo` (decenas a miles de
 filas), no sobre `medicion`; mil dispositivos son una consulta por período, no mil.
-**Decisión pendiente:** RNF-03 dice «≤ 2 intervalos» sin tolerancia, y en rigor el diseño siempre la
-excede por hasta un período de barrido. Dos salidas: declarar la tolerancia en el requerimiento
-(«≤ 2 intervalos + período de barrido») o adelantar el umbral en un período. Se decide antes de la
-prueba formal de la Etapa 4, no en el código de hoy.
+**Decidido el 02/12/2026:** RNF-03 decía «≤ 2 intervalos» sin tolerancia, y en rigor el diseño siempre la
+excede por hasta un período de barrido. De las dos salidas (declarar la tolerancia en el requerimiento o
+adelantar el umbral en un período) se tomó la primera: RNF-03 dice ahora «≤ 2 intervalos más un período de
+barrido del supervisor» (`docs/02`). El código no cambia.
 
 **Límite conocido de `/salud` (mismo hallazgo).** El `estado` del endpoint depende solo de la base (desde el 13/10 la respuesta informa además el broker, sin cambiar `estado`; desde el 20/11/2026 ese detalle solo con la acción `sistema`, §6); con el broker
 caído responde `200 ok` igual, porque `BrokerService` reconecta solo y no lo consulta. No es un error:
@@ -852,12 +852,12 @@ El pipeline no tiene una carpeta por filtro: los seis son pasos de `recepcion/`;
 | Histórico agregado con `time_bucket` + SSE del backend | RF-33, RNF-04 |
 | Límites de recursos por contenedor | RNF-17, protocolo de validación |
 
-> **Pendiente:** RF-29 (keep-alive y *Last Will* de MQTT) no está trazado: ni el firmware ni los demás dispositivos declaran
+> **No se construye (decidido el 02/12/2026):** RF-29 (keep-alive y *Last Will* de MQTT) no está trazado: ni el firmware ni los demás dispositivos declaran
 > testamento (`will`) al conectar y el backend no escucha ningún tópico de testamentos. La caída se detecta por silencio (RF-24,
 > RNF-03), que vale para todas las vías; el testamento solo puede adelantar el aviso de quien tiene conexión MQTT propia, cuando
 > calla más de 1,5 veces su *keep-alive* (MQTT 5.0, apartado *Keep Alive*) o se cae sin `DISCONNECT`, y nunca de un nodo LoRaWAN tras su
 > pasarela ni de un equipo HTTP. Corregido el 26/10/2026: antes decía «el backend aún no publica testamento», que es otra cosa (el
-> testamento del propio backend). Se implementa en la Etapa 4 con la salud de los datos (bloque 3 de la versión 1 del plan; en la versión 2, iteración 2, `docs/04 §8`).
+> testamento del propio backend). Estaba previsto para la Etapa 4 con la salud de los datos (bloque 3 de la versión 1 del plan; en la versión 2, iteración 2, `docs/04 §8`); el 02/12/2026 RF-29 pasó de *Must* a *Could* en `docs/02` por ese motivo y queda como trabajo futuro.
 
 ## 8. Propuestas abiertas y pendientes
 

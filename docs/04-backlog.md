@@ -125,7 +125,9 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 **TT-07 — criterios de aceptación** 🎯
 
 - Incluye al menos: sitio, zona lógica, dispositivo, tipo de dispositivo, evento, condición abierta, medición, usuario, credencial de recepción.
+  *(02/12/2026: el diseño reemplazó la entidad «tipo de dispositivo» por la vía, el formato y la receta de decodificación del dispositivo, `docs/08`; se cumple en parte.)*
 - La identidad del dispositivo es su identificador físico (MAC/DevEUI), con su restricción de unicidad por sitio (RF-20).
+  *(02/12/2026: el esquema la exige única en todo el sistema, más estricta que por sitio.)*
 - Los eventos conservan el mensaje original íntegro junto a su interpretación (RF-31).
 - Las mediciones son una tabla optimizada para series de tiempo, con política de retención definida.
 
@@ -143,6 +145,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 
 - Cubre el catálogo de magnitudes soportadas (temperatura, humedad, batería…), cada una con su
   unidad canónica y su condición de disparo.
+  *(02/12/2026: la condición de disparo vive en la regla de cada canal; el catálogo solo ofrece umbrales sugeridos, vacíos por omisión, `docs/10 §8.4`; se cumple en parte.)*
 - Cada entrada indica la magnitud, la unidad aceptada y el rango válido.
 - Cada umbral declara explícitamente su condición de restauración, no solo la de disparo (RF-14).
 - No se introduce ninguna magnitud fuera del catálogo declarado.
@@ -210,6 +213,7 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 - Los eventos exportados conservan la trama original íntegra (RF-31), no solo su interpretación.
 - La exportación contiene únicamente datos del sitio del solicitante (RF-41).
 - Un archivo exportado puede reimportarse sin pérdida de información.
+  *(02/12/2026: reemplazado por el diseño, `docs/19 §4` R7: no se construye una importación; se prueba que el archivo trae todo, exacto; se cumple en parte.)*
 
 > **Nota sobre HU-08.** Su valor no es técnico sino argumental: es el requerimiento que **demuestra** la
 > ausencia de dependencia de proveedor (causa C3, efecto E5). Una plataforma que se declara abierta y no
@@ -242,11 +246,14 @@ de planificación porque la pauta los evalúa y porque sin ellos no existe forma
 **HU-14 — criterios de aceptación** 🎯 — *elemento central de la tesis*
 
 - La plataforma abre una condición `sin_comunicacion` cuando un dispositivo no reporta durante el número configurado de intervalos (RF-24).
+  *(02/12/2026: el intervalo es configurable por dispositivo y el número de intervalos es fijo en 2, `docs/10 §9.6`; se cumple en parte.)*
 - La detección ocurre en **≤ 2 intervalos** de reporte (RNF-03), para quien ya reportó.
+  *(02/12/2026: RNF-03 declara ahora la tolerancia de un período de barrido del supervisor, `docs/10 §4.1`; medido en el banco, `docs/16 §109`, sin medir el retraso con equipos reales; se cumple en parte.)*
 - Quien nunca envió una trama no se mide por intervalos: se le abre la condición cuando vence el plazo de su sitio contado desde que entró en servicio (RF-24).
 - El intervalo esperado es configurable por dispositivo, no global.
 - Al reaparecer el dispositivo, la condición se cierra y se registra la duración de la interrupción (RF-25).
 - El *keep-alive* y el testamento (*Last Will*) de MQTT cuentan como evidencia de supervisión activa (RF-29).
+  *(02/12/2026: reemplazado por una decisión de diseño; no se construyó. La caída se detecta por silencio, que vale para toda vía, y RF-29 pasó a* Could*, `docs/02` y `docs/10 §7`.)*
 - La detección funciona con independencia de la vía de llegada del dispositivo.
 - Un dispositivo en mantenimiento no genera esta condición (RF-22).
 
