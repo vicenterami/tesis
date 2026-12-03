@@ -48,10 +48,12 @@ descartado: obliga a reinventar lo que MQTT ya trae.
 \item[TimescaleDB] Extensión de PostgreSQL para series de tiempo; sigue siendo SQL relacional.
 \item[TLS] \emph{Transport Layer Security}: el cifrado del candado de HTTPS (AES en su interior).
 Se configura en el broker y la API; no se desarrolla.
+\item[Pasarela] (\emph{gateway}) Equipo que recibe la radio de los nodos LoRaWAN y la reenvía por la red, sin poder descifrar su contenido.
+\item[SSE] \emph{Server-Sent Events}: canal por el que el servidor envía eventos al navegador en una sola dirección, sobre HTTP.
 \item[Tópico] La «ruta» de un mensaje MQTT. En esta plataforma tiene la forma
 \texttt{sitio/\textless sitio\textgreater/dispositivo/\textless id\_fisico\textgreater/\textless magnitud\textgreater};
-por ejemplo \texttt{sitio/uct/dispositivo/dev-0001/temperatura}. Es la frontera contractual con el
-trabajo del compañero.
+por ejemplo \texttt{sitio/uct/dispositivo/dev-0001/temperatura}. Es el punto donde empieza este
+trabajo: lo que se publica allí es lo que el sistema recibe.
 \item[Trama] Un mensaje que llega por cualquier vía (una publicación MQTT o un \texttt{POST} HTTP) con una o más
 lecturas de un dispositivo. Es la unidad de la meta de carga: RNF-01 pide 50 tramas por segundo sin pérdida.
 \item[Vías 1 a 3] Por dónde entra una trama al servidor, en orden de relevancia: 1, MQTT sobre TLS (8883: dispositivo directo, pasarela

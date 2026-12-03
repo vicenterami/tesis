@@ -9,10 +9,20 @@ demás (documentación versionada del repositorio); el cableado es un dibujo del
 
 \input{figuras/sec-alta}
 
+La figura~\ref{fig:sec-pipeline} está simplificada: omite el tope por emisor (motivo «tope»), el desvío de reloj y
+la entrada HTTP, que sigue el mismo camino desde el filtro 2.
+
 \input{figuras/sec-pipeline}
 
 \input{figuras/sec-tiemporeal}
 
 \input{figuras/despliegue}
+
+El cableado de la figura~\ref{fig:cableado} se verificó el 19 de octubre de 2026 contra el firmware. La placa es una
+NodeMCU ESP-32S de 38 pines, con el módulo de aire BME280 (I2C: SDA en P21, SCL en P22), la sonda de temperatura
+DS18B20 en tubo de acero (1-Wire en P4, con resistencia de 4,7~k$\Omega$ al riel de 3,3~V) y el sensor capacitivo de
+humedad de suelo (analógico en P34), sobre una protoboard cuyos rieles reciben solo 3,3~V y tierra desde la placa.
+Se cablea sin corriente y se revisa antes de conectar el USB. El dibujo es del autor
+(\texttt{plataforma/firmware/cableado-fase-1.drawio}); montaje, calibración y compra están en \texttt{docs/17}.
 
 \input{figuras/cableado}

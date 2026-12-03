@@ -36,7 +36,7 @@ Y los que sustentan la diferenciación: \textbf{RF-04} (adaptadores por formato)
 
 Cinco alternativas sobre seis criterios. Los pesos derivan del problema: la plataforma debe saber
 qué llegó y qué no (25\,\%), detectar dispositivos caídos (20\,\%, causa C5), exigir poco al nodo
-(20\,\%, lo implementa el compañero), integrarse con poco esfuerzo al backend (15\,\%), pesar poco
+(20\,\%, porque lo implementa un tercero), integrarse con poco esfuerzo al backend (15\,\%), pesar poco
 por mensaje (10\,\%, la objeción a las cabeceras) y funcionar tras NAT sin abrir puertos (10\,\%,
 RNF-10).
 
@@ -112,7 +112,7 @@ corta la conexión; con credencial pero sin alta (o dado de baja), la trama va a
 que no corresponde al tipo declarado va a cuarentena. Un sensor nuevo no exige tocar código: se
 registra y sus tramas ya se entienden.
 
-\section{Arquitecturas de nodo consideradas (lado del compañero)}
+\section{Arquitecturas de nodo consideradas}
 
 \begingroup\setlength{\tabcolsep}{4pt}
 \begin{longtable}{@{}L{3.2cm}L{2.9cm}L{2.9cm}L{2.9cm}@{}}
@@ -122,8 +122,7 @@ Consumo & bajo, admite batería & alto, enchufado & variable \\
 Flexibilidad & cualquier sensor serial & máxima (Python, SSH) & la que dio el fabricante \\
 Rol propuesto & nodo estándar & banco de pruebas & caso de integración HTTP \\
 \bottomrule
-\caption{Comparación de arquitecturas de nodo. La decisión es del trabajo coordinado del compañero;
-para esta plataforma todas convergen en el tópico MQTT.}
+\caption{Comparación de arquitecturas de nodo.}
 \end{longtable}
 \endgroup
 
@@ -141,7 +140,7 @@ Persistencia & TimescaleDB & Un solo motor relacional y de series; InfluxDB obli
 Backend & TypeScript + NestJS & Tipos de la trama definidos una sola vez para backend y panel; módulos que ubican M1--M8 en el código; OpenAPI automático \\
 Rama LoRa & Servidor de red de la pasarela; ChirpStack, opcional & Rutas B y C: la pasarela o el servidor de red del campus publican en MQTT sin contenedor ni puerto extra. Ruta A: ChirpStack, autoalojable, publica en MQTT. Todas convergen a la vía principal \\
 Despliegue & Contenedores Docker & Reproducible con un comando; reinicio automático; operó 72~h en un servidor de prueba (sección~\ref{sec:ventana}) \\
-Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM}, coherente con la meta de RNF-17; gráficos de series de tiempo de pocos kilobytes; se confirmó en la Etapa 2 (cuadro~\ref{tab:frontend}) \\
+Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM}, coherente con la meta de RNF-17; gráficos de series de tiempo de pocos kilobytes; se confirmó en el Hito 2 (cuadro~\ref{tab:frontend}) \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
@@ -154,7 +153,7 @@ Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM},
 Seis alternativas sobre siete criterios. El peso mayor es la experiencia previa del desarrollador
 (25\,\%), porque en un proyecto individual con plazos cerrados el tiempo de aprendizaje se descuenta
 del de construcción; le siguen la correspondencia entre la estructura del código y la arquitectura
-documentable (15\,\%, la Etapa 2 asigna 55\,\% al diseño), la generación automática de la
+documentable (15\,\%, el Hito 2 asigna 55\,\% al diseño), la generación automática de la
 especificación de la API (15\,\%), la unificación de lenguaje con la interfaz (15\,\%), la madurez de
 bibliotecas MQTT/PostgreSQL (15\,\%), el tipado estático (10\,\%) y el rendimiento (5\,\%: todas las
 alternativas superan con holgura las 50 tramas por segundo requeridas).
@@ -184,13 +183,13 @@ Se selecciona \textbf{NestJS}: su estructura de módulos permite ubicar en el c�
 análisis (la correspondencia, que no es de uno a uno, está en la documentación de arquitectura), y con TypeScript en backend e
 interfaz los tipos de la trama se definen una sola vez para todo el sistema. La diferencia con
 Fastify (0,15) no es decisiva y migrar sería una desviación aceptable si la curva de NestJS
-resultara costosa. \textbf{La interfaz (frontend)} se decidió en la Etapa 2, con el diseño de vistas
+resultara costosa. \textbf{La interfaz (frontend)} se decidió en el Hito 2, con el diseño de vistas
 en mano y tres restricciones ya fijadas: TypeScript, componentes de código abierto y uso en
 navegador móvil; se evaluaron React, Vue y Svelte con una matriz análoga.
 
 \section{Evaluación de la tecnología de interfaz (frontend)}
 
-El panel es el único módulo que el usuario final ve, pero al decidirlo, en la Etapa~2, se suponía que \textbf{la
+El panel es el único módulo que el usuario final ve, pero al decidirlo, en el Hito~2, se suponía que \textbf{la
 restricción dominante era la memoria}: el sistema debía operar en hardware modesto (RNF-17). Medido después, la
 plataforma usó a lo más 173,9~MiB en 72~h y 402~MiB de pico en desarrollo, y la memoria no la distingue del referente
 (secciones~\ref{sec:rnf} y~\ref{sec:comparacion}). Con ese supuesto, el
@@ -221,7 +220,7 @@ Se recomienda \textbf{Svelte con uPlot}. Svelte compila a JavaScript mínimo sin
 lo que produce artefactos más livianos que React o Angular —coherente con la meta de RNF-17—; uPlot es una biblioteca de
 gráficos especializada en series de tiempo de unos pocos kilobytes, apropiada para paneles de
 telemetría en navegador móvil. Se mantiene TypeScript, con lo que los tipos del modelo interno se
-comparten entre backend e interfaz. La decisión se confirmó en la Etapa 2 con el diseño de las
+comparten entre backend e interfaz. La decisión se confirmó en el Hito 2 con el diseño de las
 vistas en mano; React queda como alternativa si se prioriza el ecosistema de componentes sobre la
 ligereza.
 
@@ -320,7 +319,7 @@ Adaptadores por formato en el filtro de análisis & RF-01, RF-02, RF-04 \\
 Cuarentena separada de las series, con motivo y trama cruda & RF-05, RF-07 \\
 Supervisor periódico de «sin comunicación» & RF-24, RF-25, RF-26 \\
 Credencial de un solo vistazo y ACL por dispositivo & RF-40, RNF-08 \\
-Histórico agregado con \texttt{time\_bucket} en la zona del sitio; canal de tiempo real (Etapa~3) & RF-33, RNF-04 \\
+Histórico agregado con \texttt{time\_bucket} en la zona del sitio; canal de tiempo real (Hito~3) & RF-33, RNF-04 \\
 Límites de recursos por contenedor; entorno de referencia del banco de pruebas & RNF-17, OE3 \\
 \end{tabular}
 \end{tablaseg}

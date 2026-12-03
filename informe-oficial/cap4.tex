@@ -1,13 +1,13 @@
 \chapter[Metodología y planificación]{Metodología y planificación}
 \label{cap:metodologia}
 
-% La frase que empieza «En la Etapa~3,» la compara el verificador (paso 2w2) con las filas del backlog: no cambiar su forma.
+% La frase que empieza «En el tercer hito,» la compara el verificador (paso 2w2) con las filas del backlog: no cambiar su forma.
 \providecommand{\pendiente}[1]{\textcolor{ambar}{\textbf{[Pendiente: #1]}}}
 
 \section{PPDIOO para la red y un proceso incremental para el software}
 
 \textbf{PPDIOO} (Cisco) ordena el ciclo de vida de una infraestructura de red: preparar, planificar, diseñar,
-implementar, operar y optimizar. Rige lo que es red ---pasarela LoRaWAN, puertos, cifrado, el servidor que se opera--- y sus fases se reparten en las cuatro etapas del curso. PPDIOO no dice cómo construir
+implementar, operar y optimizar. Rige lo que es red ---pasarela LoRaWAN, puertos, cifrado, el servidor que se opera--- y sus fases se reparten en los cuatro hitos del plan de trabajo. PPDIOO no dice cómo construir
 software: para eso, dentro de implementar y operar, se usó un \textbf{desarrollo incremental}, en el que la definición
 de requisitos, el diseño, la implementación y las pruebas se solapan de forma iterativa y no secuencial
 \parencite[p.~10-6]{swebok}. Cada incremento es un bloque que se diseña por escrito, se revisa, se construye, se prueba
@@ -20,31 +20,30 @@ deciden el backlog a diario. Sí se aplican prácticas ágiles, que la misma gu�
 \parencite[p.~10-7]{swebok}: backlog priorizado con MoSCoW y estimado en horas ideales, criterios de aceptación en el
 núcleo, demostraciones al profesor guía (28 de octubre, 5 y 24 de noviembre) y una revisión al cerrar cada bloque. Dos
 reglas sostienen la calidad: \textbf{manda el diseño escrito} ---si al construir aparece algo mejor, se cambian primero
-el documento y el diagrama, y después el código--- y un \textbf{verificador de concordancia} falla si el informe, la
-documentación y el sistema difieren.
+el documento y el diagrama, y después el código--- y un \textbf{verificador de concordancia} falla si el informe, la documentación y el sistema difieren en las cifras y hechos que comprueba.
 
 \section{Backlog y medición del avance}
 \label{sec:backlog}
 \label{sec:seguimiento}
 
 El backlog tiene \textbf{80 elementos} (32 historias y 48 tareas técnicas en 15 épicas; anexo~\ref{anx:backlog}),
-reformulados tras el pivote del 2 de septiembre (anexo~\ref{anx:contactid}). Como su total de la Etapa~1 (287~h)
+reformulados tras el pivote del 2 de septiembre (anexo~\ref{anx:contactid}). Como su total inicial (287~h)
 excedía el presupuesto ($\sim$240~h; cuadro~\ref{tab:calendario}), \textbf{el compromiso es el núcleo mínimo}: recibir
 tramas por MQTT, normalizarlas, detectar que un dispositivo dejó de reportar y consultar sus mediciones.
 
 El avance es la suma de las \textbf{horas estimadas} de los elementos hechos sobre las del conjunto: no son horas
-trabajadas, y un parcial cuenta cero. Un elemento se marca hecho cuando su evidencia queda registrada. En la Etapa~3, 14 de 17 elementos están hechos (73 de 88~h) y 3 parciales
+trabajadas, y un parcial cuenta cero. Un elemento se marca hecho cuando su evidencia queda registrada. En el tercer hito, 14 de 17 elementos están hechos (73 de 88~h) y 3 parciales
 (15~h). En el núcleo, 33 de 35 (170 de 180~h, 94\,\%) y 2 parciales (10~h); en el backlog entero, 47 de 80 elementos
 (59\,\%), al 2 de diciembre (cuadros~\ref{tab:seguimiento3} y~\ref{tab:seguimiento}). Por eso el porcentaje puede bajar
-sin deshacer nada: al entregar la Etapa~3 el núcleo iba en 75\,\%, y el 16 de noviembre, al sumarle la vista pública
+sin deshacer nada: al cerrar el tercer hito el núcleo iba en 75\,\%, y el 16 de noviembre, al sumarle la vista pública
 (12~h), pasó de 86 a 80\,\%. De los 73 criterios de aceptación de 16 elementos del núcleo se cumplen 60, 12 en parte y 1 no (cuadro~\ref{tab:criterios-nucleo}).
 
 \section{Retroalimentación, riesgos y entorno de prueba}
 \label{sec:retro}
 \label{sec:despliegue-prueba}
 
-Las observaciones del profesor guía de las Etapas~1 a~3 y dónde se respondió cada una están en los
-cuadros~\ref{tab:retro}, \ref{tab:retro2} y~\ref{tab:retro3} (anexo~\ref{anx:seguimiento}); las seis decisiones que corrigieron las
-entrevistas (sección~\ref{sec:objetivos}), con su fecha y su motivo, en la bitácora y la documentación del repositorio.
-De los seis riesgos (cuadro~\ref{tab:riesgos}), cuatro están cerrados, uno controlado y uno en tratamiento: la recepción LoRaWAN en el servidor (cuadro~\ref{tab:rutas}). Desde el 3 de noviembre
+Las observaciones del profesor guía durante el desarrollo y sobre el borrador final, y dónde se respondió cada una, están en los
+cuadros~\ref{tab:retro}, \ref{tab:retro2}, \ref{tab:retro3} y~\ref{tab:retro4} (anexo~\ref{anx:seguimiento}); las seis decisiones que corrigieron las
+entrevistas (sección~\ref{sec:levantamiento}), con su fecha y su motivo, en la bitácora y la documentación del repositorio.
+De los seis riesgos (cuadro~\ref{tab:riesgos}), cinco están cerrados y uno controlado; el último en cerrarse fue la recepción LoRaWAN en el servidor (cuadro~\ref{tab:rutas}). Desde el 3 de noviembre
 la pila corre en un equipo compartido del campus, con permiso de su responsable (anexo~\ref{anx:despliegue}).

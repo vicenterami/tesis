@@ -6,8 +6,8 @@
 \label{sec:problema}
 
 La Facultad de Ingeniería de la Universidad Católica de Temuco usa sensores en investigación y docencia. Un
-proyecto de Ingeniería Civil Geológica planifica estaciones de medición de gases en terreno, y la red LoRaWAN del
-campus, que opera un compañero de carrera para su propia investigación, es hoy un piloto.
+proyecto de Ingeniería Civil Geológica planifica estaciones de medición ambiental en terreno, y en el campus ya
+funciona una red LoRaWAN con dos nodos y una pasarela.
 
 \begin{quote}
 \textbf{Problema central:} la Facultad enfrenta limitaciones para integrar, administrar y aprovechar los datos de
@@ -17,15 +17,15 @@ dispositivos y reutilizar los datos en investigación, y crea dependencia del pr
 \end{quote}
 
 \textbf{Lo observado.} En los dos casos levantados por entrevista (5 y 25 de octubre): (i) los datos quedan donde
-los deja cada fabricante u operador: el piloto combina nodos y pasarela de fabricantes distintos y su operador los
+los deja cada fabricante u operador: la red del campus combina nodos y pasarela de fabricantes distintos y su operador los
 lleva a un servidor propio, mientras la nube de Milesight, fabricante de esa pasarela, acepta solo productos de su
 marca, por sus pasarelas y sin API hacia otros sistemas \parencite{milesightfaq}, por lo que esos nodos no podrían
 registrarse en ella; (ii) el investigador de Geología planifica equipos científicos de otros fabricantes y advierte
 que las plataformas de los sensores sirven para una visualización rápida, pero que su análisis exige exportar los
 datos crudos; y (iii) el alta y la supervisión son manuales: el operador considera «inviable» ingresar 50 nodos uno
 por uno y, en su sistema, al perder el enlace la pasarela, «el flujo simplemente se detenía en silencio». El
-cuadro~\ref{tab:magnitud} dimensiona lo conocido. No se hizo un inventario de la Facultad ni una encuesta: lo que el
-cuadro no cubre se declara como límite del estudio.
+cuadro~\ref{tab:magnitud} dimensiona lo conocido: [A] marca lo dicho por el investigador de Geología y [R], por el
+operador de la red. No se levantó un inventario de sensores de la Facultad: es un límite del estudio.
 
 \begin{table}[H]
 \centering\footnotesize
@@ -34,41 +34,39 @@ cuadro no cubre se declara como límite del estudio.
 \toprule
 \textbf{Dimensión} & \textbf{Lo que se sabe} \\
 \midrule
-Dispositivos & Piloto LoRaWAN: 2 nodos y 1 pasarela [R]. Geología: 5 a 10 planificados, 1 o 2 en el campus [A]. Total de la Facultad: no levantado \\
-Fabricantes y destinos & Piloto: nodos y pasarela de dos fabricantes; datos en el servidor del operador [R]. Geología: equipos de grado científico, no de un fabricante de plataformas IoT [A] \\
-Volumen & Piloto: 10 bytes por nodo cada 60\,s [R], unas 2\,880 tramas diarias (cálculo). Geología: no declarado \\
+Dispositivos & Red LoRaWAN del campus: 2 nodos y 1 pasarela [R]. Geología: 5 a 10 planificados, 1 o 2 en el campus [A]. Total de la Facultad: no levantado \\
+Fabricantes y destinos & Red del campus: nodos y pasarela de dos fabricantes; datos en el servidor del operador [R]. Geología: equipos de grado científico, no de un fabricante de plataformas IoT [A] \\
+Volumen & Red del campus: 10 bytes por nodo cada 60\,s [R], unas 2\,880 tramas diarias (cálculo). Geología: no declarado \\
 Tiempo de reunir datos & No medido. La nube del fabricante de la pasarela descarga a lo más 3 meses por vez \parencite{milesightfaq} \\
-Fallas no notadas & Piloto: ningún aviso [R]. Geología: pide aviso por correo para no viajar en vano a terreno [A] \\
-Investigaciones limitadas & Ninguna registrada: piloto y planificación [A, R] \\
+Fallas no notadas & Red del campus: ningún aviso [R]. Geología: pide aviso por correo para no viajar en vano a terreno [A] \\
+Investigaciones limitadas & Ninguna registrada: la red está en prueba y Geología en planificación [A, R] \\
 Costo & Plan gratuito de esa nube: 10 dispositivos y 2 paneles \parencite{milesightcloud}. Planes de pago: no consultados \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Magnitud del problema. Fuentes: [A] entrevista al investigador de Geología; [R] entrevista al operador
-de la red.}
+\caption{Magnitud del problema.}
 \label{tab:magnitud}
 \end{table}
 
 \textbf{Causas.} La figura~\ref{fig:arbol} ordena cinco, con su evidencia: \textbf{C1 formatos}, los nodos del
-piloto envían 10 bytes binarios que se leen con la descripción que entregó su operador [R], y la fragmentación de
-protocolos y formatos es un desafío central reconocido del IoT \parencite{alfuqaha2015}; \textbf{C2 hardware} y
-\textbf{C3 nube}, las reglas, topes y planes de pago de la nube del fabricante (cuadro~\ref{tab:magnitud});
+campus envían 10 bytes binarios que solo se leen con la descripción que entregó su operador, y la fragmentación de
+protocolos y formatos es un desafío central reconocido del IoT \parencite{alfuqaha2015}; \textbf{C2 hardware}, la nube del fabricante de la pasarela acepta solo equipos de su marca; \textbf{C3 nube}, sus topes y planes de pago (cuadro~\ref{tab:magnitud});
 \textbf{C4 técnicos}, la falta de personal dedicado, indicada por el propietario a través del profesor guía y aún no
 contrastada con la dirección de informática; y \textbf{C5 visibilidad}, el silencio de un dispositivo no genera
-aviso [R].
+aviso, según el operador de la red.
 
 \input{figuras/arbol}
 
 \textbf{A quién afecta.} A investigadores y tesistas, que necesitan series completas y exportables; a quien opera
-la red, que debe saber qué nodo o pasarela calló; a la docencia, que pide una vista de lectura para estudiantes
-[A]; y a la institución, cuyos datos quedarían en planes de terceros. Están en juego el tiempo y la continuidad de
+la red, que debe saber qué nodo o pasarela calló; a la docencia, que pide una vista de lectura para estudiantes,
+según el investigador; y a la institución, cuyos datos quedarían en planes de terceros. Están en juego el tiempo y la continuidad de
 las mediciones: la falta de interoperabilidad restringe la reutilización de datos de sensores
 \parencite[preprint]{bajaj2017ontologias} y, con la dependencia del proveedor, frena la adopción del IoT \parencite{noura2019}.
 
 \textbf{Alcance.} La Universidad Católica de Temuco es la dueña del problema, y el Campus Dr.\ Luis Rivas del
 Canto, el caso de validación. El trabajo abarca el sistema desde que un dispositivo se registra hasta que sus datos
-se muestran en el panel, incluido el diseño de la red hasta el servidor; los dispositivos y su radio son el trabajo
-coordinado de un compañero de carrera, y quedan fuera su fabricación y la analítica predictiva.
+se muestran en el panel, incluido el diseño de la red hasta el servidor. Quedan fuera los dispositivos, su radio y su fabricación, y la
+analítica predictiva.
 
 \section{Estado del arte}
 \label{sec:estado-arte}
@@ -101,7 +99,7 @@ certificados X.509 en OpenRemote \parencite{openremotedocs} o con una clave y un
 ThingsBoard \parencite{thingsboard2026provisioning}. La memoria no es la razón: medido en máquinas idénticas de
 2~vCPU y 2~GB, ThingsBoard CE funcionó con su configuración por omisión sin perder datos, por debajo de los 4~GB que
 su guía declara para pruebas \parencite{thingsboardinstalacion}, igual que este sistema (sección~\ref{sec:comparacion}).
-Se optó por desarrollar según cuatro criterios del caso. \emph{Operación}: sin personal técnico dedicado (C4),
+Se optó por desarrollar según cuatro criterios del caso. \emph{Operación}: sin personal técnico dedicado,
 avisar que un sensor calló debe venir dado; en OpenRemote, por ejemplo, es una regla por escribir
 \parencite{openremotedocs}. \emph{Formato abierto}: ninguna declara SenML en su documentación
 (cuadro~\ref{tab:referentes-datos}, anexo~\ref{anx:evaluacion}), y la exportación completa es un requisito del caso.
@@ -111,9 +109,7 @@ igualmente decodificadores, supervisión y configuración del campus sobre un c�
 cambian fuera del control de la Facultad. No se afirma que desarrollar cueste menos que adaptar: no se encontró
 evidencia arbitrada sobre ese costo.
 
-\textbf{Brecha.} Cada grupo resuelve una parte y deja otra. Este prototipo no compite en amplitud con OpenRemote o
-ThingsBoard: busca que personal no técnico registre y vigile dispositivos de diferentes fabricantes en un servidor
-modesto, con los datos en la propia institución y exportables en formato abierto.
+\textbf{Brecha.} Las plataformas abiertas revisadas cubren la recepción, pero ninguna declara SenML y, como en OpenRemote, avisar que un dispositivo calló puede quedar por configurar. Este prototipo busca que personal no técnico registre equipos de diferentes fabricantes y sepa cuándo uno calla, con exportación completa en formato abierto.
 
 \section{Objetivos}
 \label{sec:objetivos}
@@ -136,16 +132,8 @@ funcionales, de rendimiento, de seguridad y de uso con personas.
 
 \textbf{Tiempo real.} Significa aquí que una medición queda disponible para consulta a lo más 2\,s después de que
 su trama llega al backend, en el percentil~95 (RNF-02), sin contar la red ni el intervalo de reporte
-de cada sensor, que fija su dueño: 60\,s en el piloto; al proyecto de Geología le bastan actualizaciones cada un
-par de horas. La meta de 50 tramas/s (RNF-01) es de estrés: unas 300 veces la carga supuesta para el campus (50
-canales cada 5 minutos).
-
-\textbf{Orden del levantamiento.} La selección del contrato de recepción y la arquitectura, productos del OE2, se
-cerraron el 2 de octubre, antes de las entrevistas. Estas confirmaron la necesidad de recibir por formato y por LoRaWAN y
-corrigieron seis decisiones: exportación también en XLSX y adelantada; canal en vivo por SSE y no por WebSocket, por
-ser un flujo poco frecuente; vista para estudiantes por enlace público y no como tercer rol; unidades propias en el
-catálogo (radón en Bq/m³); alta masiva por archivo, y bandeja de dispositivos detectados. El
-cuadro~\ref{tab:trazabilidad} fija cómo se comprueba cada objetivo.
+de cada sensor (60\,s en la red del campus). La meta de 50 tramas/s (RNF-01) es de estrés: unas 300 veces la carga supuesta para el campus (50
+canales cada 5 minutos). El cuadro~\ref{tab:trazabilidad} fija cómo se comprueba cada objetivo.
 
 \begin{table}[tbp]
 \centering\footnotesize\renewcommand{\arraystretch}{1.05}
@@ -154,30 +142,25 @@ cuadro~\ref{tab:trazabilidad} fija cómo se comprueba cada objetivo.
 \toprule
 \textbf{Objetivo} & \textbf{Producto, indicador y meta} & \textbf{Evidencia} \\
 \midrule
-OE1 · diagnostica C1--C5 · 30/10 & Catálogo con fuente y causa; $\geq$ 2 entrevistas; magnitud (cuadro~\ref{tab:magnitud}) con sus límites declarados & Anexo~\ref{anx:requerimientos}; cap.~\ref{cap:especificacion} \\
-OE2 · C1--C5 · E1--E5 & \emph{(a) Selección} (C1 · E1, E3, E5; 2/10): $\geq$ 5 mecanismos de comunicación y $\geq$ 4 formatos evaluados con matrices ponderadas & Cap.~\ref{cap:especificacion}; anexo~\ref{anx:evaluacion} \\
- & \emph{(b) Diseño} (C2, C3, C5 · E2, E4, E5; 2/10): $\geq$ 5 diagramas; modelo de $\geq$ 8 entidades; $\geq$ 3 alojamientos comparados por costo & Cap.~\ref{cap:diseno}; anexo~\ref{anx:evaluacion} \\
- & \emph{(c) Prototipo} (C1, C2, C4 · E1--E3): núcleo mínimo con un dispositivo real de extremo a extremo (30/10); registro, alertas y panel con sus criterios de aceptación (4/12) & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:seguimiento} \\
-OE3 · C5 · E4 · 4/12 & \emph{Funcionamiento}: $\geq$ 15 casos, $\geq$ 90\,\% aprobados; $\geq$ 50 tramas/s sin pérdida (RNF-01); tiempo real (RNF-02); callado detectado en $\leq$ 2 intervalos más un barrido (RNF-03); sin perder mensajes confirmados (RNF-05, RNF-06); cada control de seguridad probado con lo que debe rechazar & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:pruebas} \\
+OE1 & Catálogo con fuente y causa; $\geq$ 2 entrevistas; magnitud (cuadro~\ref{tab:magnitud}) con sus límites declarados & Anexo~\ref{anx:requerimientos}; cap.~\ref{cap:especificacion} \\
+OE2 & \emph{(a) Selección}: $\geq$ 5 mecanismos de comunicación y $\geq$ 4 formatos evaluados con matrices ponderadas & Cap.~\ref{cap:especificacion}; anexo~\ref{anx:evaluacion} \\
+ & \emph{(b) Diseño}: $\geq$ 5 diagramas; modelo de $\geq$ 8 entidades; $\geq$ 3 alojamientos comparados por costo & Cap.~\ref{cap:diseno}; anexo~\ref{anx:evaluacion} \\
+ & \emph{(c) Prototipo}: núcleo mínimo con un dispositivo real de extremo a extremo; registro, alertas y panel con sus criterios de aceptación & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:seguimiento} \\
+OE3 & \emph{Funcionamiento}: $\geq$ 15 casos, $\geq$ 90\,\% aprobados; $\geq$ 50 tramas/s sin pérdida (RNF-01); tiempo real (RNF-02); callado detectado en $\leq$ 2 intervalos más un barrido (RNF-03); sin perder mensajes confirmados (RNF-05, RNF-06); cada control de seguridad probado con lo que debe rechazar & Cap.~\ref{cap:pruebas}; anexo~\ref{anx:pruebas} \\
  & \emph{Servidor modesto}: memoria $\leq$ 2\,GB (RNF-17); disponibilidad $\geq$ 99\,\% en 72\,h (RNF-18) & Cap.~\ref{cap:pruebas} \\
- & \emph{Efecto en el problema}: cada participante completa sin ayuda $\geq$ 4 de 5 tareas del caso (prueba de uso); $\geq$ 2 fabricantes recibidos y exportados juntos (E1, E5); cualquier rango en CSV, XLSX o JSON de una vez (E2, E3); silencio avisado (E4) & Cap.~\ref{cap:pruebas} \\
+ & \emph{Efecto sobre el problema}: cada participante completa sin ayuda $\geq$ 4 de 5 tareas del caso (prueba de uso); $\geq$ 2 fabricantes recibidos y exportados juntos; cualquier rango en CSV, XLSX o JSON de una vez; silencio avisado & Cap.~\ref{cap:pruebas} \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Matriz de trazabilidad y validación: causas, efectos y fecha (2026). Fases PPDIOO: OE1
-\emph{Prepare}; OE2 \emph{Plan}, \emph{Design} e \emph{Implement}; OE3 \emph{Operate} y \emph{Optimize}. La última
-fila compara con el cuadro~\ref{tab:magnitud}.}
+\caption{Matriz de trazabilidad y validación de los objetivos específicos.}
 \label{tab:trazabilidad}
 \end{table}
 
-\section{Autoría y licenciamiento}
-
-Este trabajo, su documentación y el código son de \textbf{autoría de Vicente Ricardo Ramírez Oñate};
-la universidad es la organización destinataria del producto. El código es público desde el 3 de noviembre de 2026 en \url{https://github.com/vicenterami/tesis}, bajo \textbf{AGPL-3.0-only}: quien lo modifique y lo ofrezca como servicio por red debe poner el código fuente de su versión a disposición de quienes lo usen. La titularidad se
-confirma con la universidad, y con ella una posible licencia comercial adicional.
-
 \section{Estructura del documento}
 
-Antecedentes (cap.~\ref{cap:antecedentes}); requerimientos (cap.~\ref{cap:especificacion}); diseño
-(cap.~\ref{cap:diseno}); implementación y pruebas (cap.~\ref{cap:pruebas}); metodología (cap.~\ref{cap:metodologia});
-conclusiones (cap.~\ref{cap:conclusiones}); anexos.
+\begin{itemize}\setlength{\itemsep}{0pt}
+\item \textbf{Capítulos~\ref{cap:antecedentes} y~\ref{cap:especificacion}}: antecedentes técnicos y análisis de requerimientos.
+\item \textbf{Capítulos~\ref{cap:diseno} y~\ref{cap:pruebas}}: diseño del sistema, implementación y pruebas.
+\item \textbf{Capítulos~\ref{cap:metodologia} y~\ref{cap:conclusiones}}: metodología y conclusiones.
+\item \textbf{Anexos}: catálogo, backlog, evaluaciones, seguimiento y pruebas.
+\end{itemize}

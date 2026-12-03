@@ -10,7 +10,7 @@
 Con «§» se cita la sección del registro de pruebas (\texttt{docs/16}), con las cifras completas y el comando que lo repite
 (anexo~\ref{anx:pruebas}). Medido en horas estimadas, el núcleo mínimo está hecho en un 94\,\% (sección~\ref{sec:seguimiento}).
 La calidad del enlace de radio se vio con las tramas reales de los dos nodos del campus (§113); no están construidos el aviso de batería
-baja ni el aviso por correo u otro canal saliente (cuadros~\ref{tab:implementado} y~\ref{tab:rutas}).
+baja ni el aviso por correo u otro canal saliente (cuadros~\ref{tab:implementado} y~\ref{tab:rutas}). La prueba en terreno fue en la red local de la pasarela; la del servidor de prueba, en §113. De los 35 casos funcionales con criterio previo se aprobaron 34, y las 1151 pruebas unitarias del backend y las 780 del panel corren en cada verificación (anexo~\ref{anx:pruebas}).
 
 \begin{table}[tb]
 \centering\footnotesize\renewcommand{\arraystretch}{1.0}
@@ -30,7 +30,7 @@ Panel & Sitios y zonas, semáforo, inventario, ficha en vivo y calidad del enlac
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Capacidades construidas y su evidencia (§: sección de \texttt{docs/16}).}
+\caption{Capacidades construidas y su evidencia.}
 \label{tab:implementado}
 \end{table}
 
@@ -42,13 +42,12 @@ Panel & Sitios y zonas, semáforo, inventario, ficha en vivo y calidad del enlac
 \textbf{Entrada} & \textbf{Banco} & \textbf{En terreno} & \textbf{Servidor de prueba} \\
 \midrule
 MQTT con TLS; HTTPS con token & §9, §41 & MQTT: nodo propio, 24~h, 1\,440 de 1\,440 tramas (§53) & Las dos, guardadas (4/11; anexo~\ref{anx:despliegue}); MQTT, 72~h (§104) \\
-LoRaWAN, pasarela con servidor de red propio (ruta B) & §31 & Dos nodos, 813 mediciones en 3~h (20/10; §45) & 24/11, con TLS y su credencial: tramas recibidas; sin conteo registrado \\
+LoRaWAN, pasarela con servidor de red propio (ruta B) & §31 & Dos nodos, 813 mediciones en 3~h (20/10; §45) & Desde el 24/11, con TLS y su credencial; en 24~h, 5\,248 y 192 tramas, ninguna en cuarentena (§113) \\
 LoRaWAN por ChirpStack externo (ruta C) & §31 & No & No \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Entradas de datos y dónde está validada cada una. En terreno, la pasarela publicó a un equipo de su misma red
-local; el servidor de prueba es otro entorno.}
+\caption{Entradas de datos y dónde está validada cada una.}
 \label{tab:rutas}
 \end{table}
 
@@ -91,7 +90,7 @@ Broker con persistencia, cierre y muerte brusca, con el backend al día (cola ca
 \label{tab:recuperacion}
 \end{table}
 
-La recepción se reanudó sola siempre (RNF-06). RNF-05 se cumple en las fallas del cuadro con la persistencia de producción;
+La recepción se reanudó sola siempre (RNF-06). RNF-05 se cumple en las caídas del cuadro con la persistencia de producción, no en saturación, donde el tope de la cola descarta lo confirmado y lo delata una alarma (§22);
 la muerte brusca del broker con cola acumulada, que perdería lo encolado desde el último guardado (cada 300~s), no se midió.
 
 \textbf{Detección de silencio (RNF-03).} El emulador programa y registra caídas en uno de cada diez nodos; una alarma es
@@ -99,9 +98,7 @@ correcta si se abre durante una caída y falsa en otro momento de la emisión. E
 pérdida; 139 caídas en 30 nodo-horas), con el intervalo declarado como dos periodos hubo 36 correctas, ninguna falsa y ninguna
 omisión en las 12 caídas que debían alarmar (12 casos acotan la sensibilidad a no menos de 0,76); con un periodo, 86, 2 (0,07 por
 nodo-hora) y ninguna en 41 (§109). Con dos periodos, la alarma llega a lo más en cuatro periodos de reporte más un barrido del
-supervisor. Las 108 falsas alarmas informadas con un periodo no se reproducen: con caídas registradas hay 2 en diez corridas; el
-evaluador de entonces sumaba las abiertas después del fin de la emisión. La cifra de 3 con dos periodos no se pudo reproducir. Con
-pérdida independiente del 1\,\%, la prueba casi no podía producir falsas con dos periodos: mide el supervisor, no un medio real. Con equipos reales: ninguna alarma falsa del nodo
+supervisor. Con pérdida independiente del 1\,\%, la prueba casi no podía producir falsas con dos periodos: mide el supervisor, no un medio real. Con equipos reales: ninguna alarma falsa del nodo
 propio en 24~h (§53), y con la pasarela del campus callada 27~min, alarma a los 6~min en los dos nodos (§45).
 
 \textbf{Memoria (RNF-17).} Con \texttt{docker stats}, frente a 2~GB: en el equipo de desarrollo, hasta 402~MiB con dos inicios
@@ -127,8 +124,7 @@ Prueba externa & TLS con \texttt{testssl.sh}: nada anterior a TLS~1.2; halló ci
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Controles de seguridad y su prueba; los de acceso, con lo que deben rechazar y lo que deben aceptar
-(amenazas en \texttt{docs/11}).}
+\caption{Controles de seguridad y su prueba.}
 \label{tab:seguridad}
 \end{table}
 
@@ -153,10 +149,6 @@ real: no es una disponibilidad anual ni incluye la red del campus.
 
 Se midió ThingsBoard CE v4.3.1.8 (Apache~2.0) frente a este sistema con un protocolo congelado antes de medir, con
 sus amenazas a la validez (\texttt{docs/23}): máquinas virtuales idénticas de 2~vCPU y 2 o 4~GB, el Compose oficial de cada una, 20~min de reposo
-con 10 dispositivos y 15~min con 100 a 50 mensajes/s. Todas las corridas aprobaron ---listas en 23 a 29~s, sin muertes
-por memoria ni reinicios y con 90\,000 de 90\,000 puntos confirmados guardados---: las dos plataformas, 3 de 3 en 2~GB ---ThingsBoard CE
-con su configuración por omisión, bajo los 4~GB que su guía declara para pruebas--- y 1 de 1 en 4~GB, y ThingsBoard con la
-memoria de su guía, 1 de 1 en 4~GB.
-El alta de 101 dispositivos (una ejecución) pidió aquí 101 llamadas y en ThingsBoard 202, pero
-tardó 18,5~s frente a 7,0~s. OpenRemote no se midió en el plazo. La memoria no distingue a estas plataformas en estas cargas. La justificación de esta plataforma descansa en la
+con 10 dispositivos y 15~min con 100 a 50 mensajes/s. Las nueve corridas aprobaron (listas en 23 a 29~s, sin muertes por memoria ni reinicios y con 90\,000 de 90\,000 puntos confirmados guardados): cada plataforma, 3 de 3 en 2~GB y 1 de 1 en 4~GB, y ThingsBoard CE, además, 1 de 1 con la memoria de su guía; en 2~GB corrió con su configuración por omisión, bajo los 4~GB que esa guía declara para pruebas.
+El alta de 101 dispositivos (una ejecución) pidió aquí 101 llamadas y en ThingsBoard 202, pero este sistema tardó 18,5~s y ThingsBoard, 7,0~s. OpenRemote no se midió en el plazo. La memoria no distingue a estas plataformas en estas cargas. La justificación de esta plataforma descansa en la
 operación por personal no técnico, el formato abierto, la licencia y el alcance, no en la memoria.

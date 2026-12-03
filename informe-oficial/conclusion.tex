@@ -7,54 +7,60 @@
 
 \textbf{Respuesta al objetivo general.} Se desarrolló un prototipo que registra dispositivos de diferentes fabricantes,
 recibe sus datos por MQTT, HTTPS y LoRaWAN, los normaliza a un modelo único, supervisa su silencio y los reúne y exporta
-desde un solo lugar. Quedó validado en un banco de pruebas, con un nodo propio y dos de la red LoRaWAN del campus
-(cuadro~\ref{tab:rutas}) y durante 72~h en un servidor de prueba. Eso demuestra la
-viabilidad técnica de centralizar y normalizar los datos; que facilite su aprovechamiento a quien investiga depende de la
-prueba de uso, que no se hizo (Límites): \pendiente{resultado de la prueba de uso}.
+desde un solo lugar. Eso demuestra la viabilidad técnica de centralizar y normalizar los datos; que facilite su aprovechamiento a quien investiga se medirá con la prueba de uso con personas, después de la entrega de este informe.
 
-\begin{table}[!htb]
-\centering\footnotesize\renewcommand{\arraystretch}{1.05}
-\begin{tablaseg}
-\begin{tabular}{@{}L{0.8cm}L{9.9cm}L{2.8cm}@{}}
-\toprule
-\textbf{OE} & \textbf{Resultado y evidencia} & \textbf{Estado} \\
-\midrule
-OE1 & 82 requerimientos con fuente; dos entrevistas, seis decisiones corregidas; magnitud (cuadro~\ref{tab:magnitud}) con los dos casos, sin inventario ni encuesta & Cumplido con límite \\
-OE2 & (a) Cinco mecanismos y cuatro formatos comparados. (b) Siete diagramas en tres notaciones, 28 entidades, cinco alojamientos (cap.~\ref{cap:diseno}). (c) Nodo real de extremo a extremo; MQTT, HTTPS y LoRaWAN (cuadro~\ref{tab:rutas}); 33 de 35 elementos, 94\,\% del núcleo en horas; criterios: 60 de 73 cumplidos & (a) y (b) cumplidos; (c) parcial \\
-OE3 & 34 de 35 casos con criterio aprobados (97\,\%, anexo~\ref{anx:pruebas}); RNF-01 a RNF-03 en banco; RNF-05 (muerte brusca del broker, solo con la cola casi vacía); RNF-17 y RNF-18 cumplen en el servidor (secciones~\ref{sec:rnf} y~\ref{sec:ventana}); controles probados con lo que deben rechazar, análisis externo: TLS; prueba de uso: no realizada & Parcial \\
-\bottomrule
-\end{tabular}
-\end{tablaseg}
-\caption{Cumplimiento por objetivo específico, frente a los indicadores del cuadro~\ref{tab:trazabilidad}.}
-\label{tab:cumplimiento}
-\end{table}
+Por objetivo (cuadro~\ref{tab:cumplimiento}, anexo~\ref{anx:seguimiento}): OE1, cumplido con límite; OE2, selección y
+diseño cumplidos y prototipo parcial, con el 94\,\% del núcleo; OE3, parcial: 34 de 35 casos aprobados y metas de carga, memoria y disponibilidad cumplidas; falta la prueba de uso.
 
-\textbf{Hallazgos.} (1)~\emph{El primer límite es la CPU de la base de datos.} Hasta 409 tramas/s no se perdió nada; el
-pipeline llegó a unas 490, y con tráfico HTTPS sumado la base usó el 95\,\% de su núcleo (sección~\ref{sec:rnf}). Frente a las 0,17 tramas/s del campus el margen es
-amplio; el riesgo son las ráfagas. (2)~\emph{Confirmado no es guardado.} En saturación el broker descartó 10\,169 tramas
-ya confirmadas y, reiniciado sin persistencia, perdió 84 lecturas; ante caídas de la recepción o de la base, ninguna
-(cuadro~\ref{tab:recuperacion}). QoS~1 cubre un salto: el tramo abierto es la cola del broker. (3)~\emph{El instrumento
-también se equivoca.} Las 108 falsas alarmas informadas con un periodo no se reproducen (hay 2 en diez corridas: el
-evaluador sumaba las abiertas tras el fin de la emisión), y las 3 con dos periodos no se pudieron reproducir; con pérdida
-independiente del 1\,\%, la prueba mide el supervisor, no un medio real. (4)~\emph{La memoria no distingue al sistema.} Usó a lo más 173,9~MiB en las 72~h del
-servidor (402 de pico en desarrollo), frente a 2~GB, pero ThingsBoard CE también aprobó en 2~GB y dio de alta 101 equipos más rápido
-(sección~\ref{sec:comparacion}). (5)~\emph{Revisar el diseño encontró lo que las pruebas no
-buscaban.} Con la credencial de un solo equipo se tomaba la sesión del servicio de recepción en el broker: el atacante
-recibía 8 de 8 mensajes, de todos los sitios. Una línea de configuración lo cerró; sin ella fallan 10 de las 24
-comprobaciones de su prueba de regresión (cuadro~\ref{tab:seguridad}).
+\section{Síntesis de resultados}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Capacidad y disponibilidad.} Recibió 59,7 tramas por segundo sin pérdida, frente a las 50 exigidas; el
+primer límite es la CPU de la base de datos. En el servidor de prueba, con diez equipos emulados durante 72~h, tuvo un
+99,90\,\% de disponibilidad y usó a lo más 173,9~MiB, frente a 2~GB (secciones~\ref{sec:rnf} y~\ref{sec:ventana}).
+\item \textbf{Confirmado no es guardado.} En saturación el broker descartó 10\,169 tramas ya confirmadas: QoS~1
+cubre un salto y el tramo abierto es la cola del broker (cuadro~\ref{tab:recuperacion}).
+\item \textbf{La memoria no distingue al sistema.} ThingsBoard CE también funcionó en 2~GB: el desarrollo propio se
+justifica por la operación sin personal técnico, el formato abierto, la licencia y el alcance (sección~\ref{sec:comparacion}).
+\item \textbf{Revisar el diseño encontró lo que las pruebas no buscaban.} Con la credencial de un equipo se tomaba
+la sesión del servicio de recepción; se cerró y quedó una prueba de regresión (cuadro~\ref{tab:seguridad}).
+\end{itemize}
 
-\textbf{Límites.} El problema se caracterizó con dos entrevistas y los casos observados, no con un inventario de la
-Facultad: la encuesta prevista no se envió. De la última fila del cuadro~\ref{tab:trazabilidad} se
-cumplieron la exportación de cualquier rango (§89), el aviso de silencio en el panel (§45) y la recepción de tres fabricantes;
-la prueba de uso con personas no se hizo, así que queda sin medir que personal no técnico complete las tareas sin ayuda. La carga se
-midió en corridas de hasta 15~min y sin red real; la disponibilidad, durante 72~h en un servidor compartido.
+\section{Efecto sobre el problema}
+Frente a lo observado al inicio (cuadro~\ref{tab:magnitud}), lo medido muestra el cambio en tres puntos:
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Fallas no notadas.} Antes no había aviso; con el sistema, la pasarela del campus calló 27~min y la
+alarma se abrió en el panel a los 6~min en sus dos nodos (§45); el aviso por correo no está construido.
+\item \textbf{Reunir los datos.} El sistema exporta cualquier rango de una vez en CSV, XLSX o JSON (§89); la nube del fabricante de la pasarela, a lo más tres meses por vez.
+\item \textbf{Formatos.} Los 10 bytes binarios de los nodos del campus, que solo leía su operador, se decodifican
+con un perfil declarado en el alta y quedan en el mismo modelo que los demás equipos (cuadro~\ref{tab:rutas}).
+\end{itemize}
 
-\textbf{Reflexión personal.} \pendiente{reflexión personal del autor}
-% Preguntas guía (las responde el autor, con su voz; no se responden aquí):
-% 1. ¿Qué harías distinto si empezaras hoy? (por ejemplo, medir el problema y entrevistar antes de diseñar).
-% 2. ¿Qué te sorprendió del proceso, y qué costó más o menos de lo esperado?
-% 3. ¿Qué te llevas del método (diseño escrito primero, verificar plantando la falla) y a quién le sirve esto mañana?
+\section{Contribuciones}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item Un \textbf{pipeline de seis filtros} verificables por separado, con cuarentena para lo rechazado.
+\item Un \textbf{contrato de recepción abierto} (SenML) con adaptadores por formato: admitir el formato de otro
+fabricante es agregar un adaptador, sin tocar los filtros.
+\item \textbf{Protección de los datos de investigación en capas}: canal cifrado por TLS, una credencial por equipo o pasarela, aislamiento entre sitios, respaldo cifrado y el panel del servidor de prueba solo en una red privada WireGuard (anexo~\ref{anx:despliegue}).
+\end{itemize}
 
-\textbf{Trabajo futuro, por prioridad.} (1)~Aprovisionamiento por reclamo para equipos de terceros (la carga por USB
-sirve solo al firmware del proyecto); (2)~aviso por correo, que pidió el caso de Geología y no está construido;
-(3)~muerte brusca del broker con cola acumulada y carga sostenida de horas; (4)~inserción por lotes; (5)~estado de cada pasarela.
+\section{Límites y trabajo futuro}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item El problema se caracterizó con dos entrevistas y los casos observados, no con un inventario de la Facultad.
+\item La prueba de uso con personas se aplica después de la entrega de este informe: hasta entonces queda sin medir el tiempo ahorrado y que personal no técnico complete las tareas sin ayuda.
+\item La carga se midió en corridas de hasta 15~min y sin red real; la disponibilidad, en 72~h.
+\end{itemize}
+
+Como trabajo futuro, por prioridad: (1)~aprovisionamiento por reclamo para equipos de terceros (la carga por USB sirve solo al firmware
+del proyecto); (2)~aviso por correo, que pidió el caso de Geología y no está construido; (3)~muerte brusca del
+broker con cola acumulada y carga sostenida de horas; (4)~acordar con la Facultad quién opera y mantiene el sistema.
+
+\section{Reflexión personal}
+Si empezara hoy, elegiría desde el inicio herramientas que prioricen un menor consumo de recursos, aunque no las
+dominara tanto como las que usé, y revisaría antes sus licencias. También esperaría las respuestas de las
+entrevistas antes de diseñar: por aprovechar el tiempo desarrollé primero y, aunque el orden inverso habría sido más
+ordenado, esas respuestas llevaron el trabajo a una solución más sólida. El paso del enfoque inicial (anexo~\ref{anx:contactid}) al monitoreo continuo no fue un retroceso, sino la evolución del sistema hacia el problema real de la Facultad. Lo que más me
+costó fue anticipar las variantes y los caminos por los que puede viajar una trama, porque el sistema debía
+funcionar sin importar la vía de transmisión; por eso se eligió un formato que admite variantes y adaptadores que
+las traducen. Conectar una pasarela real del campus me enseñó más que el emulador. Me llevo la experiencia de
+acompañar la evolución de un proyecto, de aprender de sus dificultades y de idear soluciones a la medida del
+problema, cuidando la seguridad de los datos y el uso eficiente de los recursos.

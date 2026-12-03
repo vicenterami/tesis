@@ -10,8 +10,9 @@ contrastan con ella) y el modelo de datos, desde el esquema real de la base.
 
 \section{Vista de contenedores y frontera del trabajo}
 
-La figura~\ref{fig:contenedores} muestra las piezas ejecutables y cómo se comunican; la frontera con
-el trabajo del compañero ---el tópico MQTT--- se definió en la sección~\ref{sec:frontera}.
+La figura~\ref{fig:contenedores} muestra las piezas ejecutables y cómo se comunican; el punto donde
+empieza este trabajo ---el tópico MQTT--- se definió en la sección~\ref{sec:frontera}; las vías 1 a 3 de la figura se
+definen en el glosario.
 
 \input{figuras/contenedores}
 
@@ -24,11 +25,6 @@ del backend, que ya autenticó, validó y normalizó cada trama; suscribirlo al 
 el broker a Internet y puesto credenciales MQTT en el código del cliente. Tercero, \textbf{el servidor de red
 LoRaWAN es un productor más}: tras el filtro de análisis su trama no se distingue de una WiFi directa, lo que
 responde a la causa C2 (hardware atado a la plataforma del fabricante).
-
-De los ocho módulos del análisis (cuadro~\ref{tab:modulos}, anexo~\ref{anx:evaluacion}), M1 recepción y M2
-normalización forman el pipeline del backend; M4 supervisión es un barrido periódico; M5 es la API sobre
-TimescaleDB, y M6, el servicio de umbrales. M3 registro y M7 seguridad e identidad son transversales al backend,
-y M8 es el panel, que corre en el navegador.
 
 \section{Modelo de datos}
 
@@ -44,8 +40,7 @@ El esquema está en tercera forma normal, y no más allá porque la cuarta y la 
 multivaluadas y de reunión que este modelo no tiene: cada hecho vive en una sola tabla y las relaciones muchos a
 muchos se resuelven con entidades de asociación (\texttt{canal}; \texttt{usuario\_sitio}). Las únicas redundancias
 son deliberadas, una «foto por valor»: la unidad copiada en cada medición y el umbral vigente en cada evento, para
-que cambiar un catálogo no reinterprete el pasado. Cinco entidades son \emph{hypertables} particionadas por tiempo
-(\texttt{medicion}, \texttt{trama}, \texttt{cuarentena}, \texttt{metrica\_broker} y \texttt{acceso}). Lo que el
+que cambiar un catálogo no reinterprete el pasado. Cinco entidades son \emph{hypertables} particionadas por tiempo. Lo que el
 diagrama no muestra también está diseñado y verificado contra la base: restricciones con nombre, un índice por
 clave foránea, baja lógica en vez de borrado y dominios cerrados como \texttt{CHECK}. El esquema evoluciona por
 \textbf{31 migraciones numeradas}: una instalación nueva las ejecuta todas en orden y una base existente aplica
@@ -60,14 +55,8 @@ dispositivos del sitio abren únicamente \textbf{conexiones salientes}, de modo 
 necesita puertos abiertos (RNF-10): una organización sin personal técnico (causa C4) conecta un sensor sin tocar
 su red.
 
-La seguridad se diseñó en capas, asumiendo en cada una que la anterior falló: (1)~red: solo 443 y 8883
-publicados (y el 80, que solo redirige a 443); (2)~TLS obligatorio en producción; (3)~identidad: broker sin
-conexiones anónimas, usuario MQTT igual al identificador físico, credenciales guardadas como resumen;
-(4)~lista de control de acceso por patrón: cada dispositivo escribe solo bajo su propio identificador, lo que
-impide la suplantación entre nodos; (5)~el pipeline valida y envía a cuarentena; (6)~datos: base sin puerto
-expuesto, una credencial por servicio; (7)~contenedores sin escalada de privilegios, con imagen fijada y techo de
-recursos; (8)~operación: respaldos cifrados, secretos fuera del repositorio y rotación de claves. Cómo se probó
-cada capa está en el cuadro~\ref{tab:seguridad}.
+La seguridad se diseñó en ocho capas, asumiendo en cada una que la anterior falló: red, TLS, identidad, control de
+acceso por dispositivo, validación en el pipeline, datos, contenedores y operación. Así protege el sistema los datos de investigación: viajan cifrados por TLS, cada equipo o pasarela tiene su credencial, cada persona ve solo los sitios que se le asignan y los respaldos se cifran con la clave fuera del servidor (cuadro~\ref{tab:seguridad}). En el servidor de prueba el sistema publica el panel solo en una red privada cifrada WireGuard, de modo que no es alcanzable desde Internet (anexo~\ref{anx:despliegue}).
 
 \section{Comportamiento}
 
@@ -91,7 +80,7 @@ el de alertas evalúa \emph{cada lectura}, porque un umbral se cruza por valor; 
 por trama}, porque registra un hecho del enlace, y marca el dispositivo como visto aunque sus lecturas vayan a
 cuarentena: un nodo con tramas malformadas está vivo y mal configurado, no en silencio. El filtro de análisis delega
 en \textbf{adaptadores} intercambiables ---SenML \parencite{rfc8428} como contrato nativo, un formato plano y los
-JSON de la pasarela del campus y de ChirpStack (ruta C)---: admitir el formato de un nuevo fabricante es agregar
+JSON de la pasarela del campus y de un ChirpStack externo (ruta C)---: admitir el formato de un nuevo fabricante es agregar
 una clase y registrarla, sin tocar los filtros (RF-04).
 
 La entrega desde el broker es «al menos una vez»: QoS~1 con sesión persistente, de modo que si el backend cae el
@@ -101,9 +90,9 @@ umbrales (RF-06, RF-10). No se usa QoS~2: su garantía vale por salto cliente--b
 hasta la base.
 
 El pipeline solo corre \emph{cuando llega} una trama, así que no puede notar que un dispositivo \emph{dejó} de
-transmitir. Por eso un \textbf{supervisor periódico} (M4) compara la última recepción de cada dispositivo con su
+transmitir. Por eso un \textbf{supervisor periódico} (módulo M4; cuadro~\ref{tab:modulos}) compara la última recepción de cada dispositivo con su
 intervalo esperado y abre la condición «sin comunicación» cuando el silencio supera dos intervalos. Las alertas
-por umbral (M6) usan \textbf{histéresis}: la condición abre al cruzar el umbral y cierra solo al volver un margen
+por umbral (módulo M6) usan \textbf{histéresis}: la condición abre al cruzar el umbral y cierra solo al volver un margen
 más adentro, para que un valor que oscila alrededor del límite no dispare y cierre alertas sin parar.
 
 \subsection{Panel en tiempo real}
@@ -112,8 +101,7 @@ La figura~\ref{fig:sec-tiemporeal} (anexo~\ref{anx:figuras}) muestra los dos tie
 llega \textbf{agregado por la base de datos} con \texttt{time\_bucket}: cientos de puntos, no millones. Las
 lecturas nuevas las empuja el backend por un canal SSE (\emph{Server-Sent Events}) que solo anuncia lo ya
 guardado, se abre con la sesión del panel, como recomienda OWASP para WebSocket, el canal más parecido
-\parencite{owaspws}, y limita los flujos abiertos. Toda consulta valida sus entradas y usa parámetros, nunca texto
-interpolado. El \textbf{contrato de la API se genera desde el código}, en OpenAPI 3.0 \parencite{openapi303}, así
+\parencite{owaspws}, y limita los flujos abiertos. El \textbf{contrato de la API se genera desde el código}, en OpenAPI 3.0 \parencite{openapi303}, así
 que no puede describir rutas inexistentes.
 
 \section{Despliegue y presupuesto de recursos}
@@ -124,10 +112,5 @@ guarda estado, por lo que puede recrearse sin pérdida. Cada contenedor tiene im
 privilegios, se reinicia solo ante fallas y tiene un techo de memoria y CPU. La suma de techos es de 1,6~GB en las
 rutas B y C y de 1,95~GB con ChirpStack (ruta A), ambas dentro de RNF-17 (a lo más 2~GB); esos mismos techos
 definen el banco de pruebas (capítulo~\ref{cap:pruebas}).
-
-\textbf{Alojamiento.} Se recomienda un \textbf{servidor privado virtual de 2~vCPU y 4~GB}, del orden de
-CLP~6\,000 mensuales, entre cinco alternativas comparadas con precios fechados (cuadro~\ref{tab:alojamiento}).
-\textbf{Tiempo.} Todo instante se guarda en UTC y cada sitio declara su zona por nombre: como Chile cambia de hora
-por decreto, toda pregunta de «día» se responde dentro de la base (sección~\ref{sec:tiempo}).
-\textbf{Trazabilidad.} Cada elemento de diseño materializa requerimientos del catálogo
-(cuadro~\ref{tab:trazabilidad-diseno}).
+El alojamiento recomendado está en el cuadro~\ref{tab:alojamiento}; el manejo del tiempo, en la
+sección~\ref{sec:tiempo}, y la trazabilidad del diseño, en el cuadro~\ref{tab:trazabilidad-diseno}.

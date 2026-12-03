@@ -36,12 +36,6 @@
 \draw[flechagruesa] (f4.south) -- (db.north);
 \foreach \i in {5,6} \draw[flechagruesa] (f\i.south) -- (f\i.south |- cond.north);
 \end{tikzpicture}}
-\caption[El pipeline de tratamiento de tramas]{El pipeline de tratamiento de tramas, aporte central del trabajo, en su orden real de
-ejecución. Cada filtro es independiente y verificable por separado. Lo que rechazan los tres primeros
-va a una cuarentena con la trama cruda, su motivo y su detalle (lo que no trae credencial ni siquiera
-llega: lo corta antes el broker); la medición aceptada entra a la serie de tiempo
-desde el cuarto; los dos últimos no escriben series sino condiciones: alertar evalúa cada lectura
-guardada, supervisar registra una vez por trama que el dispositivo se comunicó, aunque sus lecturas
-hayan ido a cuarentena.}
+\caption{El pipeline de tratamiento de tramas: seis filtros en su orden de ejecución.}
 \label{fig:pipeline}
 \end{figure}

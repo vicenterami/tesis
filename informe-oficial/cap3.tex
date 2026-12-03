@@ -7,9 +7,29 @@
 Cada requerimiento declara su fuente: \textbf{[PO]} solicitud de la organización destinataria vía
 profesor guía (reuniones del 17 de agosto y del 2 de septiembre, en la bitácora del repositorio);
 \textbf{[EM]} estudio de mercado; \textbf{[BT]} base teórica (RFC 8428, ISO/IEC 25010 \parencite{iso25010},
-SWEBOK \parencite{swebok}); \textbf{[DP]} derivación del problema; y \textbf{[ENT]} entrevista directa. Las dos
-entrevistas de OE1 validan requerimientos del catálogo, que las marca con [ENT], y proponen otros; su orden
-respecto del diseño y lo que corrigieron están en la sección~\ref{sec:objetivos}.
+SWEBOK \parencite{swebok}); \textbf{[DP]} derivación del problema; y \textbf{[ENT]} entrevista directa.
+
+\textbf{Recolección.} Se hicieron dos entrevistas por cuestionario escrito, con preguntas abiertas y cita autorizada
+en forma anónima. La primera (5 de octubre, diez preguntas) fue a un Académico/Investigador en Ingeniería Civil
+Geológica, referido por el profesor guía: representa a quien \emph{usa los datos}, porque planifica un proyecto con
+equipos de distintos fabricantes. La segunda (25 de octubre, nueve preguntas) fue al operador de la red LoRaWAN del
+campus: representa a quien \emph{opera los dispositivos} y ya había conectado su pasarela al sistema. El primer cuestionario preguntó qué dispositivos hay, qué pasa con sus datos, qué problemas ha tenido y si usaría las capacidades del catálogo; el segundo, cómo recibe hoy sus datos, qué le costó al integrar su pasarela y cómo daría de alta muchos nodos. No
+se consiguió a los dos perfiles previstos al inicio: el responsable de laboratorios y la dirección de informática.
+
+\textbf{Análisis.} Cada respuesta se registró como cita textual y se contrastó con el catálogo en una tabla de
+cita, causa y requerimiento. El criterio fue: se \emph{confirma} el requerimiento que la cita respalda tal como
+está; se \emph{modifica} el que respalda con otro alcance o prioridad; se \emph{incorpora} lo que ningún
+requerimiento cubre y cae dentro del alcance. Lo que queda fuera se registra y se descarta, como el tiempo en el
+aire de las confirmaciones, que corresponde al servidor de red.
+
+\textbf{Validación y registro.} Las entrevistas respaldan 27 de los 82 requerimientos (25 funcionales, RNF-10 y
+RNF-12), marcados con [ENT] en el anexo~\ref{anx:requerimientos}; los otros 55 se sostienen en las demás fuentes. El
+contrato de recepción y la arquitectura se cerraron antes de las entrevistas. Estas confirmaron
+la necesidad de recibir por formato y por LoRaWAN y corrigieron seis decisiones: exportación también en XLSX y
+adelantada; canal en vivo por SSE y no por WebSocket, por ser un flujo poco frecuente; vista para estudiantes por
+enlace público y no como tercer rol; unidades propias en el catálogo; alta masiva por archivo, y
+bandeja de dispositivos detectados. Cada entrevista quedó en la bitácora del repositorio, solo con el rol del
+entrevistado, y cada cambio, en el catálogo y en el backlog con su fecha.
 
 \section{Síntesis del catálogo, comunicación y formato}
 
@@ -34,19 +54,31 @@ de entrada con su formato propio \parencite{thingsboardmqtt}; aquí el contrato 
 \label{sec:frontera}
 
 El aporte central es el \textbf{pipeline de tratamiento de tramas} (figura~\ref{fig:pipeline}):
-seis filtros en secuencia (autenticar, analizar, validar, normalizar, alertar, supervisar), verificables por
-separado. La identificación combina el \textbf{registro} (identidad, tipo, ubicación, credencial) con el
-\textbf{tópico} de cada trama, que la lista de control de acceso del broker ata al usuario que la publica; el
-filtro de autenticación cruza ambos. \textbf{La frontera con el trabajo del compañero es el tópico MQTT}: lo
-anterior (sensor, nodo, radio) es suyo; lo posterior (broker, pipeline, base de datos, API, panel), de este trabajo. Un
-\textbf{emulador de nodo} publica en el mismo tópico, de modo que la validación no depende del hardware de terceros.
+seis filtros en secuencia (autenticar, analizar, validar, normalizar, alertar, supervisar), independientes y
+verificables por separado. Lo que rechazan los tres primeros va a una cuarentena con la trama cruda y su motivo; la
+medición aceptada entra a la serie de tiempo desde el cuarto; alertar evalúa cada lectura guardada y supervisar
+registra, una vez por trama, que el dispositivo se comunicó. La identificación combina el \textbf{registro}
+(identidad, tipo, ubicación, credencial) con el \textbf{tópico} de cada trama, que la lista de control de acceso del
+broker ata al usuario que la publica; el filtro de autenticación cruza ambos.
 
-En la rama LoRa hay tres rutas hacia el broker. En la \textbf{ruta B}, la del campus, el servidor de red va
-embebido en la pasarela (sección~\ref{sec:rama-radio}), que publica por MQTT sobre TLS con su propia credencial.
-En la \textbf{ruta C} publica igual un servidor de red externo (p.\,ej., un ChirpStack institucional); B y C solo
-difieren en el adaptador. La \textbf{ruta A}, opcional, corre ChirpStack en el propio servidor, para pasarelas sin
-servidor de red o para administrar desde un punto los nodos de varias. Si la trama llega sin decodificar, como en
-el campus, la decodifica el sistema con un perfil declarado en el alta del nodo.
+\textbf{Este trabajo empieza en el tópico MQTT}: recibe lo que un dispositivo o una pasarela publica allí y se hace
+cargo del broker, el pipeline, la base de datos, la API y el panel. El sensor, el nodo y la radio quedan fuera de su
+alcance. Un \textbf{emulador de nodo} publica en el mismo tópico, de modo que las pruebas no dependen de hardware de
+terceros.
+
+Una red LoRaWAN llega al sistema por medio de su \textbf{servidor de red}, el programa que recibe la radio de los
+nodos y publica sus mediciones (sección~\ref{sec:rama-radio}). Ese servidor puede estar en tres lugares, y en los
+tres el sistema recibe las tramas por el mismo tópico:
+\begin{itemize}
+\item \textbf{Dentro de la pasarela} (ruta B). Es el caso del campus: la pasarela publica por MQTT sobre TLS con su
+propia credencial.
+\item \textbf{En un servidor externo} que ya opere la institución (ruta C). Publica igual; solo cambia el adaptador
+que traduce su formato.
+\item \textbf{En el servidor del propio sistema} (ruta A, opcional). Se instala ChirpStack, un servidor de red de
+código abierto, cuando las pasarelas no traen uno o se quiere administrar desde un punto los nodos de varias.
+\end{itemize}
+Si la trama llega sin decodificar, como en el campus, la decodifica el sistema con un perfil declarado en el alta
+del nodo.
 
 \input{figuras/pipeline}
 
@@ -60,8 +92,8 @@ como persistencia (sección~\ref{sec:persistencia}); \textbf{TypeScript con Nest
 trama definidos una vez para backend y panel); \textbf{ChirpStack} solo para la ruta A; \textbf{contenedores
 Docker} para un despliegue reproducible con un comando; y \textbf{Svelte con uPlot} en la interfaz, por
 ligereza. La elección se guió por \textbf{RNF-17}, el sistema completo en a lo más 2\,GB de RAM: estimado en el
-anexo~\ref{anx:evaluacion}, se midió con holgura en el capítulo~\ref{cap:pruebas}, donde la memoria no distingue al referente.
+anexo~\ref{anx:evaluacion}, se midió con holgura en el capítulo~\ref{cap:pruebas}, donde ThingsBoard CE también cupo en 2~GB.
 
-\textbf{Restricciones:} RE-01 dedicación $\sim$15 h semanales; RE-02 proyecto individual coordinado
-con el trabajo del compañero; RE-03 solo componentes abiertos; RE-04 banda de 915--928\,MHz con plan AU915; RE-05
-cuatro entregas evaluadas, cada una con umbral de aprobación del 70\,\%; RE-06 hardware de terceros no garantizado, mitigado con el emulador y el nodo propio.
+\textbf{Restricciones:} RE-01 dedicación $\sim$15 h semanales; RE-02 proyecto individual: la red de
+sensores del campus la opera un tercero; RE-03 solo componentes abiertos; RE-04 banda de 915--928\,MHz con plan AU915; RE-05
+cuatro hitos evaluados por el curso, cada uno con umbral de aprobación del 70\,\%; RE-06 hardware de terceros no garantizado, mitigado con el emulador y el nodo propio.

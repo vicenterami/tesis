@@ -1,4 +1,4 @@
-%% Presentación del informe final (Etapa 4) al profesor guía (04/12/2026).
+%% Presentación del informe final al profesor guía (04/12/2026).
 %% Compilar desde esta carpeta: latexmk -pdf -outdir=build presentacion.tex
 %% El único aviso esperado es «Overfull \vbox (15.6pt)» en la portada: lo da el tema metropolis incluso en un documento mínimo
 %% (comprobado el 26/10/2026) y no se ve; cualquier otro Overfull se corrige.
@@ -56,7 +56,7 @@
 \newcommand{\cifra}[2]{\begin{tarjeta}{\large\bfseries\color{marino}#1}\\[1pt]{\scriptsize\color{gris}#2}\end{tarjeta}}
 
 \title{Sistema integrado para el registro, gestión y monitoreo de dispositivos IoT}
-\subtitle{Informe final · Etapa 4}
+\subtitle{Informe final}
 \author{Vicente Ricardo Ramírez Oñate}
 \institute{INFO-1197 · Universidad Católica de Temuco · Profesor guía: Mario Villanueva}
 \date{4 de diciembre de 2026}
@@ -72,7 +72,7 @@
     las 72~h de disponibilidad en un servidor de la institución.
   \end{tarjeta}
   \medskip
-  Queda sin hacer la prueba de uso con personas: es un límite declarado.
+  La prueba de uso con personas se aplica después de la entrega.
   \vfill
 \end{frame}
 
@@ -99,15 +99,15 @@
     \textbf{Objetivo} & \textbf{Estado} \\
     \midrule
     \textbf{OE1} Caracterizar las necesidades y limitaciones de la Facultad en la gestión y el uso de datos de dispositivos
-      IoT de diferentes fabricantes & \hecho{} con límite: dos entrevistas y 82 requerimientos; sin inventario ni encuesta \\
+      IoT de diferentes fabricantes & \hecho{} con límite: dos entrevistas y 82 requerimientos; sin inventario \\
     \textbf{OE2} Implementar un prototipo que registre dispositivos, normalice sus datos y permita supervisarlos y consultarlos
       de forma centralizada: (a) mecanismos de comunicación y formatos, (b) arquitectura, modelo de datos y despliegue,
       (c) núcleo con registro, alertas y panel & (a) y (b) \hecho; (c) \textcolor{curso}{\textbf{Parcial}}: núcleo 33 de 35 \\
     \textbf{OE3} Evaluar el prototipo frente a los requerimientos, con pruebas funcionales, de rendimiento, de seguridad y de
-      uso con personas & \textcolor{curso}{\textbf{Parcial}}: 34 de 35 casos con criterio aprobados; prueba de uso no realizada \\
+      uso con personas & \textcolor{curso}{\textbf{Parcial}}: 34 de 35 casos con criterio aprobados; prueba de uso programada para después de la entrega \\
     \bottomrule
   \end{tabular}
-  \fuente{informe, cuadro de cumplimiento (conclusiones) y capítulo 1}
+  \fuente{informe, cuadro de cumplimiento (anexo de seguimiento) y capítulo 1}
 \end{frame}
 
 \begin{frame}{Arquitectura: el recorrido de una trama}
@@ -336,15 +336,14 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
 
 \begin{frame}{Límites}
   \begin{itemize}
-    \item \textbf{Sin prueba de uso con personas:} queda sin medir que personal no técnico complete las tareas sin ayuda;
-      tampoco hubo encuesta.
+    \item \textbf{Prueba de uso con personas, después de la entrega:} hasta entonces queda sin medir que personal no técnico complete las tareas sin ayuda.
     \item \textbf{Magnitud del problema:} caracterizada con dos casos, sin inventario de la Facultad.
     \item \textbf{Pruebas con nodos emulados} y pérdida independiente del 1 \%: miden el supervisor, no un medio real; la carga
       se midió en corridas de hasta 15 min y sin red real.
     \item \textbf{Muerte brusca del broker con cola acumulada:} no se midió (RNF-05 se cumple con la cola casi vacía).
     \item \textbf{Dos elementos del núcleo parciales} (HU-02, TT-22).
   \end{itemize}
-  \fuente{informe, conclusiones (Límites) y cuadro de cumplimiento}
+  \fuente{informe, conclusiones (límites), capítulo de pruebas y cuadro de cumplimiento}
 \end{frame}
 
 \begin{frame}{Trabajo futuro, por prioridad}
@@ -352,8 +351,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item Aprovisionamiento por reclamo para equipos de terceros.
     \item Aviso por correo, que pidió el caso de Geología.
     \item Muerte brusca del broker con cola acumulada y carga sostenida de horas.
-    \item Inserción por lotes.
-    \item Estado de cada pasarela.
+    \item Acordar con la Facultad quién opera y mantiene el sistema.
   \end{enumerate}
   \fuente{informe, conclusiones (trabajo futuro)}
 \end{frame}

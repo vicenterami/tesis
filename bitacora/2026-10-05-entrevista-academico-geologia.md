@@ -9,7 +9,7 @@
 ## Inventario declarado
 - **Magnitudes:** concentración de radón (Bq/m³) e hidrógeno geológico (ppm) como principales; presión
   atmosférica, temperatura del suelo y del aire, y humedad del suelo como variables de corrección obligatorias.
-- **Dispositivos:** equipos de grado científico para radón (menciona SARAD y RAD7) y sondas de gases en pozo
+- **Dispositivos:** equipos de grado científico para radón (menciona dos modelos comerciales) y sondas de gases en pozo
   para hidrógeno. **No son dispositivos de un fabricante de plataformas IoT.**
 - **Cantidad y ubicación:** 5 a 10 sensores en fase piloto; la mayoría en estaciones de terreno a la intemperie
   (fallas geológicas, áreas geotérmicas, pozos); solo 1 o 2 en el campus, para calibración, pruebas de

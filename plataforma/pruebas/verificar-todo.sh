@@ -1151,7 +1151,7 @@ tex = re.sub(r'\s+', ' ', open('informe-oficial/cap4.tex', encoding='utf-8').rea
 # 05/11: la frase se reescribió para un lector sin contexto («En la Etapa~3, 13 de 17 elementos están hechos (69 de 88~h) y 4 parciales
 # (19~h). En el núcleo, 25 de 34 (126 de 168~h, 75 %) y 4 parciales (20~h); en el backlog entero, 37 de 66 elementos (56 %)»): los
 # pendientes de la etapa se escriben solo si los hay («, y N pendientes (H~h)»), y el backlog entero también se compara con las filas.
-m = re.search(r'En la Etapa~3, (\d+) de (\d+) elementos están hechos \((\d+) de (\d+)~h\) y (\d+) parciales \((\d+)~h\)(?:, y (\d+) pendientes? \((\d+)~h\))?\. En el núcleo, (\d+) de (\d+) \((\d+) de (\d+)~h, (\d+)\\,\\%\) y (\d+) parciales \((\d+)~h\); en el backlog entero, (\d+) de (\d+) elementos \((\d+)\\,\\%\)', tex)
+m = re.search(r'En (?:la Etapa~3|el tercer hito), (\d+) de (\d+) elementos están hechos \((\d+) de (\d+)~h\) y (\d+) parciales \((\d+)~h\)(?:, y (\d+) pendientes? \((\d+)~h\))?\. En el núcleo, (\d+) de (\d+) \((\d+) de (\d+)~h, (\d+)\\,\\%\) y (\d+) parciales \((\d+)~h\); en el backlog entero, (\d+) de (\d+) elementos \((\d+)\\,\\%\)', tex)
 if not m: malos.append('informe (cap4.tex): no encontré la frase del seguimiento de la Etapa 3 (¿cambió la redacción?)')
 else:
     n, b = cuenta(True), cuenta(False)

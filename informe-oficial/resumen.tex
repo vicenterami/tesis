@@ -7,19 +7,15 @@ enfrenta limitaciones para integrar, administrar y aprovechar sus datos: cada fa
 comunicación, su formato y su plataforma, y la información queda repartida, sin supervisión común y sujeta al
 proveedor, una dependencia que la literatura señala como obstáculo para la adopción del IoT.
 
-Se desarrolló un prototipo de sistema integrado para el registro, gestión y monitoreo de dispositivos IoT de
-diferentes fabricantes. Con PPDIOO y un desarrollo incremental para el software, se
-caracterizaron las necesidades con dos entrevistas y 82 requerimientos; se compararon cinco
-mecanismos de comunicación y cuatro formatos, y se implementó el 94\,\% del núcleo, medido en horas estimadas. El sistema
-registra dispositivos con credencial propia, recibe sus datos por MQTT, HTTPS y LoRaWAN en SenML o los traduce desde otros
-formatos, avisa cuando uno deja de reportar y los muestra y exporta desde un panel con perfiles por sitio. En un banco de
-pruebas recibió 59,7 tramas por segundo durante 90~s sin pérdida, por sobre las 50 exigidas; el primer límite es la CPU de la
-base de datos, y un mensaje confirmado no está necesariamente guardado. Recibió datos de un sensor propio
-por Wi-Fi (24~h, 1\,440 de 1\,440 tramas) y de dos nodos de la red LoRaWAN del campus. En un servidor de prueba, durante
-72~h con diez equipos, tuvo un 99,90\,\% de disponibilidad y usó a lo más 173,9~MiB (402~MiB de pico en desarrollo). Medidos
-junto a ThingsBoard CE, ambos funcionaron en 2~GB: la memoria no los distingue, y el desarrollo propio se justifica por la
-operación sin personal técnico, el formato abierto, la licencia y el alcance. No se hizo la prueba de uso con personas: es un
-límite declarado.
+Se desarrolló un prototipo de sistema integrado que registra dispositivos IoT de diferentes fabricantes, recibe y
+normaliza sus datos, avisa cuando uno deja de reportar y los muestra y exporta desde un panel. Con un desarrollo
+incremental, se caracterizaron las necesidades con entrevistas y un catálogo de requerimientos, y se compararon
+mecanismos de comunicación y formatos de trama antes de implementar. En las pruebas recibió 59,7 tramas por segundo
+sin pérdida, sobre las 50 exigidas, y en un servidor de prueba tuvo un 99,90\,\% de disponibilidad durante 72~h.
+Recibió datos de un sensor propio y de nodos reales de la red LoRaWAN del campus. Los datos de investigación se
+protegen en capas: canal cifrado, una credencial por equipo o pasarela, aislamiento entre sitios, respaldos cifrados y, en el
+servidor de prueba, un panel accesible solo por una red privada cifrada. La prueba de uso con personas se aplica después
+de la entrega de este informe.
 
 {\bf Palabras Clave:}
 Internet de las Cosas, sistema integrado, dispositivos IoT, interoperabilidad, SenML, series de tiempo,

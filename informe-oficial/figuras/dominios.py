@@ -148,11 +148,10 @@ for d, grupos in partes.items():
         nombre = f"modelo-{slug(d)}" + (f"-{k}" if len(grupos) > 1 else "")
         parte = f" (parte {k} de {len(grupos)})" if len(grupos) > 1 else ""
         ajenas = sorted({p for p, h in rels if h in set(ts) and p not in set(ts)})
-        resto = (" Con borde punteado y sin columnas, las tablas a las que apuntan claves foráneas de estas y que se dibujan en otra figura: "
-                 + tt(ajenas) + ".") if ajenas else ""
+        if k == 1:
+            T += [r"\noindent\textbf{" + tex(d) + ".} " + tex(que_hace[d].rstrip(".")) + ".", ""]
         T += [r"\begin{figure}[!htbp]", r"\centering",
               r"\includegraphics[width=\linewidth,height=0.82\textheight,keepaspectratio]{figuras/render/" + nombre + ".pdf}",
-              r"\caption[Modelo de datos: " + tex(d) + parte + "]{Modelo de datos, dominio «" + tex(d) + "»" + parte + ". "
-              + (tex(que_hace[d].rstrip(".")) + ". " if k == 1 else "") + "Tablas de esta figura: " + tt(ts) + "." + resto + "}",
+              r"\caption{Modelo de datos, dominio «" + tex(d) + "»" + parte + ".}",
               r"\label{fig:" + nombre + "}", r"\end{figure}", ""]
 (out / "modelo-anexo.tex").write_text("\n".join(T))
