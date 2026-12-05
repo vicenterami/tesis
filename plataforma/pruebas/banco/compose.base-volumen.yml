@@ -1,0 +1,13 @@
+# Variante del banco SOLO para pruebas/banco/caidas-servidor.sh (caída del servidor completo bajo carga).
+# Se suma con BANCO_COMPOSE_EXTRA2; sin esa variable el banco no cambia en nada.
+#   · los datos de la base pasan de tmpfs a un volumen con nombre: en tmpfs, matar el contenedor borra los datos y no habría nada
+#     que contar al volver. El volumen es propio de esta prueba (banco_datos-base-prueba), nunca el de la pila ni el del servidor,
+#     y el guion lo borra al terminar.
+services:
+  timescaledb:
+    volumes:
+      - type: volume
+        source: datos-base-prueba
+        target: /var/lib/postgresql/data
+volumes:
+  datos-base-prueba:

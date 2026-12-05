@@ -6519,3 +6519,71 @@ lecturas: envían tensión, no porcentaje. Cuánto tardó en abrirse cada condic
 probarse con un servidor de red real (HU-02).
 
 Hoy son 1151 pruebas unitarias del backend y 780 del panel.
+
+## 114. Las caídas que faltaban: broker con cola acumulada, servidor completo y proxy (TT-30, RNF-05; 04/12/2026)
+
+**Por qué.** §11 dejó sin probar la caída del proxy y la del servidor completo, y §110 midió la muerte brusca del broker solo con el
+backend al día (cola casi vacía) y declaró sin medir el caso que `docs/10 §4.1` describe como pérdida: mensajes **en cola** al morir.
+
+**Método.** Guion `pruebas/banco/caidas-servidor.sh`, sobre el banco desechable con las dos variantes que exige la prueba: el broker con
+`persistence true` y el `autosave_interval` real (300 s) en un volumen propio (`compose.persistencia.yml`, la de §110) y la base en un
+volumen propio (`compose.base-volumen.yml`: en RAM, matarla borraría lo que hay que contar). Antes de la primera corrida se esperó el
+primer guardado del broker posterior a la sesión del backend. Carga de §11 y §110: 20 emulados, un mensaje por segundo cada uno, QoS 1,
+60 s. Cuatro casos, dos repeticiones cada uno, ninguna fallida ni repetida:
+
+- **Cola, muerte brusca:** a los 5 s se pide detener el backend (el broker acumula su cola) y, 10 s después de que termina de
+  detenerse, el broker recibe SIGKILL; vuelven el broker y después el backend. El guion registra cuánto estuvo detenido el backend
+  antes de la falla, porque la parada no es instantánea.
+- **Cola, cierre ordenado:** lo mismo con SIGTERM al broker (el control: la cola guardada al cerrar debe entregarse).
+- **Servidor completo:** a los 15 s broker, backend y base reciben SIGKILL en una sola orden (milisegundos entre uno y otro) y vuelven
+  los tres.
+- **Proxy:** los emulados publican por el proxy (MQTT sobre TLS, con la CA de desarrollo); a los 15 s el proxy recibe SIGKILL y vuelve
+  10 s después; la corrida exige que vuelva sano.
+
+**Regla de conteo.** La de §110, por trama: *enviadas*, *confirmadas* (PUBACK recibido por el emulador), *guardadas* (fila en
+`medicion`, tras 30 s de calma y con el conteo estable en dos lecturas) y *confirmadas sin guardar*, sin los dos emulados de reloj roto
+(quedan 18 emulados: unas 18 tramas por segundo). Ninguna corrida tuvo tramas sin PUBACK.
+
+| Caso | Corrida | Backend detenido antes de la falla | Edad del archivo del broker al fallar | Códigos de salida | Enviadas | Confirmadas | Guardadas | Confirmadas sin guardar |
+|---|---|---|---|---|---|---|---|---|
+| Cola, muerte brusca del broker (SIGKILL) | 1 | 20 s | 26 s | broker 137 | 1 154 | 1 154 | 766 | **388** |
+| | 2 | 10 s | 118 s | broker 137 | 1 154 | 1 154 | 958 | **196** |
+| Cola, cierre ordenado del broker (SIGTERM) | 1 | 10 s | 221 s | broker 0 | 1 154 | 1 154 | 1 154 | **0** |
+| | 2 | 10 s | 102 s | broker 0 | 1 154 | 1 154 | 1 154 | **0** |
+| Servidor completo (SIGKILL a broker, backend y base) | 1 | no aplica | 102 s | 137, 137 y 137 | 1 154 | 1 154 | 1 154 | **0** |
+| | 2 | no aplica | 204 s | 137, 137 y 137 | 1 154 | 1 154 | 1 154 | **0** |
+| Proxy (SIGKILL, 10 s caído) | 1 | no aplica | 383 s | proxy 137 | 1 153 | 1 153 | 1 153 | **0** |
+| | 2 | no aplica | 485 s | proxy 137 | 1 153 | 1 153 | 1 153 | **0** |
+
+Estas son las cifras de la segunda ejecución completa del guion, hecha el mismo día tras corregirlo (la primera no registraba cuánto
+tardaba en detenerse el backend). La primera dio lo mismo salvo una trama: 387 y 196 perdidas en la muerte brusca con cola y 0 en los
+otros seis casos.
+
+**Lo que se ve.** (1) **La muerte brusca del broker con cola acumulada pierde lo confirmado y aún no entregado:** 388 y 196 tramas. La
+pérdida sigue al tiempo que el backend llevaba detenido: 388 con 20 s y 196 con 10 s, unas 19 por segundo. En la primera corrida la
+parada del backend tardó 10 s más que en las otras (se le pidió detenerse igual; por qué tardó más esa vez no se investigó). Las perdidas
+salieron y recibieron su PUBACK antes de la falla (386 de 388 y 194 de 196; las otras 2 de cada corrida, en los 20 ms siguientes); el
+detalle por trama está en los dos archivos `…-confirmadas-sin-guardar.csv` de los resultados. (2) Con cierre ordenado, la misma cola se
+guarda al cerrar y se entrega completa. (3) Con el servidor completo muerto de golpe y el backend al día no se observó pérdida de lo
+confirmado en 2 corridas. (4) Con la caída del proxy tampoco: el proxy no confirma nada por sí mismo, y los emisores reconectaron y
+reenviaron.
+
+**Qué significa para RNF-05.** No se observó pérdida en la caída del proxy, en la del servidor completo con el backend al día ni en el
+reinicio del broker con el backend al día (§110). **No se cumple en una falla doble:** recepción detenida y, mientras dura, muerte brusca
+del broker: se pierde lo que el broker confirmó y el backend aún no recibió. Reducir esa ventana exige que el broker guarde más seguido
+o confirmar al emisor solo tras almacenar; ninguna de las dos está hecha.
+
+**Lo que NO dice este resultado.** Dos repeticiones por caso: sirven para ver si la pérdida existe, no para estimar su tamaño ni para
+descartarla donde dio cero. Con el backend al día, lo confirmado y aún no guardado en el instante de la falla es una ventana de
+milisegundos: el cero del servidor completo no distingue «no pierde» de «no alcanzó a haber nada que perder»; el caso que discrimina, el
+servidor completo con el backend atrasado, no se midió. Banco en un solo equipo; tres SIGKILL no son un corte de energía real (no
+prueban la pérdida de escrituras que el sistema operativo aún no llevó al disco). La edad del archivo del broker pasó de los 300 s del
+`autosave_interval` en las dos corridas del proxy (383 y 485 s): cuándo guarda exactamente el broker no se investigó, así que no se
+afirma un tope de tiempo para la ventana de pérdida. Tampoco se midió la caída del backend con más tráfico que la cola (§10 ya mostró
+que ahí el broker descarta). Los dos emulados de reloj roto quedaron fuera del conteo.
+
+**Reproducir** (desde la raíz del repositorio; requiere Docker y `pnpm` en `plataforma/backend`; unos 25 min, la mayor parte es esperar
+el primer guardado del broker): `bash plataforma/pruebas/banco/caidas-servidor.sh`. Resultados por corrida en
+`plataforma/pruebas/banco/resultados/caidas-servidor-2026-12-04/`.
+
+Hoy son 1151 pruebas unitarias del backend y 780 del panel.

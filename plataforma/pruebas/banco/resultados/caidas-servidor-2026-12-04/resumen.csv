@@ -1,0 +1,9 @@
+corrida,caso,repeticion,estado,enviadas,confirmadas,guardadas,confirmadas_sin_guardar,sin_puback_guardadas,sin_puback_sin_guardar,edad_ultimo_guardado_s,codigos_de_salida
+"caida-cola-brusco-1","cola-brusco",1,"valida",1154,1154,766,388,0,0,"26","broker=137"
+"caida-cola-brusco-2","cola-brusco",2,"valida",1154,1154,958,196,0,0,"118","broker=137"
+"caida-cola-ordenado-1","cola-ordenado",1,"valida",1154,1154,1154,0,0,0,"221","broker=0"
+"caida-cola-ordenado-2","cola-ordenado",2,"valida",1154,1154,1154,0,0,0,"102","broker=0"
+"caida-proxy-1","proxy",1,"valida",1153,1153,1153,0,0,0,"383","proxy=137"
+"caida-proxy-2","proxy",2,"valida",1153,1153,1153,0,0,0,"485","proxy=137"
+"caida-servidor-1","servidor",1,"valida",1154,1154,1154,0,0,0,"102","broker=137 backend=137 base=137"
+"caida-servidor-2","servidor",2,"valida",1154,1154,1154,0,0,0,"204","broker=137 backend=137 base=137"

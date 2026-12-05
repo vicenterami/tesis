@@ -3,18 +3,37 @@
 \small
 \setlength{\tabcolsep}{4pt}
 
-Estado de cada ítem planificado para el Hito 2 al cierre del hito, más los ítems de los Hitos 3 y 4
-que se adelantaron, y estado de los elementos del Hito 3 al 28 de octubre. La evidencia remite a las figuras
-del capítulo~\ref{cap:diseno}, al capítulo~\ref{cap:pruebas} y a la documentación del repositorio, donde vive el
-registro (\texttt{docs/12} y \texttt{docs/18}); un verificador comprueba que estado y horas de estos cuadros coincidan con él.
+Estado final, al 4 de diciembre de 2026, de los 58 elementos del backlog hechos (52) o parciales (6), con su evidencia; los
+22 restantes están pendientes y figuran en el anexo~\ref{anx:backlog}. El estado y las horas estimadas salen del registro de avance
+que el repositorio del proyecto mantiene junto al backlog, y un verificador automático comprueba que este cuadro coincida con él.
+Con «§» se cita la sección del registro de pruebas; el anexo~\ref{anx:pruebas} resume las principales.
 
 \begin{longtable}{@{}L{1.2cm}L{4.6cm}C{0.6cm}L{5.4cm}@{}}
-\caption{Backlog del Hito 2 frente a lo ejecutado, con los ítems adelantados.}\label{tab:seguimiento}\\
-\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado al cierre} \\ \midrule \endfirsthead
-\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado al cierre} \\ \midrule \endhead
+\caption{Estado final de los elementos del backlog hechos o parciales.}\label{tab:seguimiento}\\
+\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado y evidencia} \\ \midrule \endfirsthead
+\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado y evidencia} \\ \midrule \endhead
 \multicolumn{4}{r}{\footnotesize\itshape continúa en la página siguiente} \\ \endfoot
 \endlastfoot
-TT-01 & Componer el entorno con contenedores: TimescaleDB y Mosquitto orquestados (ChirpStack, solo si se activa la ruta A), con un único comando de arranque & 6 & Hecho: docker-compose con TimescaleDB y Mosquitto; ChirpStack diseñado, opcional desde el Hito 3 (ruta A) \\
+HU-01 & Publicar una trama SenML por MQTT o HTTP desde un sensor sin infraestructura intermedia & 6 & Hecho (16/10): a la recepción por MQTT se sumó la recepción por HTTP, con los mismos filtros (§41) \\
+HU-02 & Eventos LoRaWAN en la plataforma & 6 & Parcial: ruta B probada en terreno el 20/10 (pasarela Milesight, dos nodos, 813 mediciones); adaptador de ChirpStack (ruta C), tópico de pasarela y pasarelas por API probados en el banco con el JSON oficial; faltan la ruta C en terreno, y el reporte HTTPS de la pasarela (variante prevista de la vía 2); RSSI y SNR se guardan desde el 25/11/2026 y se vieron con radio real el 02/12 (HU-15, §113) \\
+HU-03 & Publicar eventos en MQTT & 4 & Hecho: publicado y probado por MQTT \\
+HU-04 & Adaptador para un formato no SenML (extensibilidad de la recepción) & 7 & Parcial: adaptador de formato plano; se cierra con la trama real \\
+HU-05 & Condiciones abiertas por dispositivo & 7 & Hecho: una condición abierta por regla; pruebas de carrera \\
+HU-06 & Configurar umbrales por dispositivo para generar un evento al cruzarlos & 4 & Hecho (11/11): motor de umbrales, con histéresis y retardo, y su pantalla por dispositivo \\
+HU-07 & Historial de un dispositivo por rango de fechas & 4 & Hecho (16/11): rango a medida en la ficha, probado en dos navegadores y en ancho de teléfono \\
+HU-08 & Exportar los datos en CSV, XLSX y JSON & 4 & Hecho: el sitio entero en los tres formatos, según el rol \\
+HU-10 & Inventario con estado y vía de envío & 5 & Hecho: vía y formato en la API y en el panel \\
+HU-11 & Registrar un dispositivo desde la plataforma & 5 & Hecho: alta, baja y rotación por API, todo o nada con el broker \\
+HU-12 & Agrupar dispositivos por sitio y zona & 3 & Hecho (24/11): sitios y zonas se crean, renombran y retiran desde el panel (§101) \\
+HU-14 & Detectar que un dispositivo dejó de reportar & 7 & Hecho: supervisor con intervalo por dispositivo, medido \\
+HU-15 & Calidad del enlace de cada dispositivo & 4 & Hecho (02/12): intensidad de señal y relación señal a ruido en cada trama de los dos nodos del campus (§113) \\
+HU-16 & Indicador de salud del sitio & 4 & Hecho (15/11): indicador en el tablero, con sus conteos comprobados contra la base \\
+HU-18 & Sesión y roles & 3 & Hecho (08/11): inicio de sesión y, desde el 11/11, cinco perfiles por sitio (§58, §63) \\
+HU-19 & Panel de salud con semáforo & 9 & Hecho: conteos, estado en cuatro valores (cinco desde el 18/11/2026) y en vivo; 24 h con el sensor físico; teléfono sin desplazamiento horizontal \\
+HU-20 & Inventario filtrable por sitio, zona, estado y vía & 7 & Hecho: filtros por estado, sitio, zona, vía y búsqueda; probado con varios sitios \\
+HU-21 & Ficha del dispositivo: condiciones, historial y serie & 7 & Hecho: ficha con gráfico y \% calibrado, probada en navegador real; el rango a medida es HU-07 \\
+HU-32 & Vista pública de solo lectura por enlace & 12 & Hecho (17/11): con vencimiento y revocación, recorrida en navegador real \\
+TT-01 & Componer el entorno con contenedores: TimescaleDB y Mosquitto orquestados (ChirpStack, solo si se activa la ruta A), con un único comando de arranque & 6 & Hecho: docker-compose con TimescaleDB y Mosquitto; ChirpStack diseñado, opcional (ruta A) \\
 TT-02 & Inicializar el proyecto TypeScript + NestJS con estructura de módulos correspondiente a M1–M8 & 4 & Hecho: backend NestJS con módulos M1, M2, M4, M5, M6 \\
 TT-03 & Configurar verificación automática: tipos, formato y ejecución de pruebas & 3 & Hecho: comprobación de tipos, ESLint con reglas tipadas y pruebas unitarias de las funciones puras del pipeline; guardianes de concordancia \\
 TT-04 & Documentar el procedimiento de puesta en marcha en el repositorio & 1 & Hecho: READMEs de plataforma y backend \\
@@ -24,50 +43,35 @@ TT-07 & Modelo de datos entidad-relación con al menos ocho entidades & 6 & Hech
 TT-08 & Diagrama de flujo de recepción, desde la recepción hasta la persistencia, para las tres vías & 4 & Hecho: secuencia del pipeline (figura~\ref{fig:sec-pipeline}) \\
 TT-09 & Diagrama de secuencia del aprovisionamiento de un dispositivo nuevo & 3 & Hecho: secuencia de aprovisionamiento (figura~\ref{fig:sec-alta}) \\
 TT-10 & Registro de decisiones de diseño con su justificación & 2 & Hecho: tablas de decisiones en el cap. 4 y bitácora \\
-TT-11 & Esquema del modelo interno y contrato del tópico MQTT (nombres, unidades, identidad) & 3 & Hecho: docs/08, docs/10 §1; tópico sitio/·/dispositivo/·/magnitud \\
-TT-12 & Catálogo de tipos de sensor y unidades aceptadas, con umbrales de disparo y restauración & 6 & Hecho (23/11/2026, Hito~4): catálogo editable de magnitudes, umbrales sugeridos, alias y recetas de decodificación \\
+TT-11 & Esquema del modelo interno y contrato del tópico MQTT (nombres, unidades, identidad) & 3 & Hecho: documentos del modelo de datos y de la arquitectura; tópico sitio/·/dispositivo/·/magnitud \\
+TT-12 & Catálogo de tipos de sensor y unidades aceptadas, con umbrales de disparo y restauración & 6 & Hecho (23/11): catálogo editable de magnitudes, umbrales sugeridos, alias y recetas de decodificación \\
 TT-13 & Especificación del contrato de la API en OpenAPI, generada desde el código & 3 & Hecho: generado desde los decoradores; servido en \texttt{/docs} solo en desarrollo y versionado (\texttt{openapi.json}) \\
 TT-14 & Política de QoS, reintento y cuarentena & 2 & Hecho: QoS 1 con sesión persistente, inserción idempotente, cuarentena con motivo \\
-TT-15 & Procedimiento de asignación de identidad y gestión de claves AES por sitio & 2 & Parcial: gestión de credenciales documentada (docs/11 §7); claves LoRaWAN las guarda el servidor de red (la pasarela en la ruta B, ChirpStack en la A) \\
-HU-01 & Publicar una trama SenML por MQTT o HTTP desde un sensor sin infraestructura intermedia & 6 & Parcial: MQTT sí; HTTP en el Hito 3 si queda tiempo, si no en el 4 \\
+TT-15 & Procedimiento de asignación de identidad y gestión de claves AES por sitio & 2 & Parcial: gestión de credenciales documentada; las claves LoRaWAN las guarda el servidor de red (la pasarela en la ruta B, ChirpStack en la A) \\
 TT-16 & Validador de esquema SenML y analizador de tramas & 3 & Hecho: adaptador SenML \\
+TT-17 & Pipeline de seis filtros con cuarentena & 6 & Hecho: seis filtros verificados \\
+TT-18 & Marcas de tiempo de nodos sin reloj confiable & 2 & Hecho: marca del emisor solo si es plausible \\
 TT-19 & Esquema de base de datos y migraciones versionadas & 5 & Hecho: 31 migraciones (01 es el esquema base) \\
+TT-20 & Autenticación de la recepción mediante credencial por sitio & 4 & Hecho: credencial por dispositivo y lista de control de acceso en el broker \\
+TT-21 & Aislamiento de datos entre sitios & 5 & Hecho (08/11): otro sitio responde 404, igual que un recurso inexistente, también en la exportación y en el canal en vivo (§58) \\
+TT-22 & Cifrado: TLS para HTTP y MQTT & 4 & Parcial: TLS probado en el banco (§9) y analizado en la pila local (§112); en el servidor de prueba, verificado en las dos vías con una autoridad certificadora propia (cuadro~\ref{tab:servidor-verificacion}); faltan el certificado público y llevar al servidor la restricción de cifrados \\
 TT-24 & Comparar al menos tres alternativas de alojamiento con criterios ponderados & 4 & Hecho: cinco alternativas, seis criterios (cuadro~\ref{tab:alojamiento}) \\
 TT-25 & Cuantificar el costo mensual y anual de operación en CLP y USD & 3 & Hecho: precios fechados, convertidos con dólar observado \\
 TT-26 & Redactar la recomendación de despliegue justificada & 1 & Hecho: VPS de 2 vCPU/4 GB; nacional si se exigen datos en Chile \\
-TT-35 & Documento de diseño del Hito 2, con todos los diagramas & 6 & Hecho: el informe del Hito 2 (30 págs.), con la retroalimentación incorporada (sección~\ref{sec:retro}) \\
-HU-03 & Publicar eventos en MQTT desde dispositivos que ya usan ese protocolo & 4 & \textbf{Adelantado} (plan.\ Hito~3), hecho: publicado y probado con mosquitto\_pub \\
-HU-04 & Adaptador para un formato no SenML (extensibilidad de la recepción) & 7 & \textbf{Adelantado} (plan.\ Hito~4), parcial: adaptador plano; se cierra con la trama real \\
-TT-17 & Pipeline de normalización al modelo interno (seis filtros) con cuarentena & 6 & \textbf{Adelantado} (plan.\ Hito~3), hecho: seis filtros verificados \\
-HU-06 & Configurar umbrales por dispositivo para generar un evento al cruzarlos & 4 & \textbf{Adelantado} (plan.\ Hito~4), parcial: motor listo; falta interfaz \\
-TT-18 & Normalización de marcas temporales, tolerando nodos sin reloj confiable & 2 & \textbf{Adelantado} (plan.\ Hito~3), hecho: tiempoPlausible \\
-TT-20 & Autenticación de la recepción mediante credencial por sitio & 4 & \textbf{Adelantado} (plan.\ Hito~4), hecho: credencial por dispositivo + ACL \\
-\end{longtable}
-
-
-\begin{longtable}{@{}L{1.2cm}L{4.6cm}C{0.6cm}L{5.4cm}@{}}
-\caption{Elementos del Hito 3 al 28 de octubre (tras el corte del 8/10 y los adelantos del 12/10). HU-01, pendiente del Hito 2, se cerró el 16/10 con la recepción por HTTP.}\label{tab:seguimiento3}\\
-\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado al 28/10} \\ \midrule \endfirsthead
-\filaencab \encab{Ítem} & \encab{Tarea} & \encab{h} & \encab{Estado al 28/10} \\ \midrule \endhead
-\multicolumn{4}{r}{\footnotesize\itshape continúa en la página siguiente} \\ \endfoot
-\endlastfoot
-HU-02 & Eventos LoRaWAN en la plataforma & 6 & Parcial: ruta B probada en terreno el 20/10 (pasarela Milesight, dos nodos, 813 mediciones); adaptador de ChirpStack (ruta C), tópico de pasarela y pasarelas por API probados en el banco con el JSON oficial; faltan la ruta C en terreno, y el reporte HTTPS de la pasarela (variante prevista de la vía 2); RSSI y SNR se guardan desde el 25/11/2026 (HU-15, construida sin radio real) \\
-HU-03 & Publicar eventos en MQTT & 4 & Hecho: publicado y probado por MQTT \\
-TT-17 & Pipeline de seis filtros con cuarentena & 6 & Hecho: seis filtros verificados \\
-HU-05 & Condiciones abiertas por dispositivo & 7 & Hecho: una condición abierta por regla; pruebas de carrera \\
-TT-18 & Marcas de tiempo de nodos sin reloj confiable & 2 & Hecho: marca del emisor solo si es plausible \\
-HU-10 & Inventario con estado y vía de envío & 5 & Hecho: vía y formato en la API y en el panel \\
-HU-11 & Registrar un dispositivo desde la plataforma & 5 & Hecho: alta, baja y rotación por API, todo o nada con el broker \\
-HU-14 & Detectar que un dispositivo dejó de reportar & 7 & Hecho: supervisor con intervalo por dispositivo, medido \\
-TT-39 & Canal de tiempo real (SSE) & 4 & Parcial: canal en vivo hecho; falta la sesión (Hito 4) \\
-HU-19 & Panel de salud con semáforo & 9 & Hecho: conteos, estado en cuatro valores (cinco desde el 18/11/2026) y en vivo; 24 h con el sensor físico; teléfono sin desplazamiento horizontal \\
-HU-20 & Inventario filtrable por sitio, zona, estado y vía & 7 & Hecho (adelantada): filtros por estado, sitio, zona, vía y búsqueda; probado con varios sitios \\
-HU-08 & Exportar los datos en CSV, XLSX y JSON & 4 & Hecho: el sitio entero en los tres formatos, según el rol \\
-HU-21 & Ficha del dispositivo: condiciones, historial y serie & 7 & Hecho (adelantada): ficha con gráfico y \% calibrado, probada en navegador real; el rango a medida es HU-07 (cerrada el 16/11) \\
+TT-27 & Pruebas automatizadas del contrato de trama & 5 & Hecho (15/11): matriz de reglas del contrato con verificación de cobertura \\
 TT-28 & Emulador de nodos & 5 & Hecho: emulador de nodos para carga y pruebas \\
+TT-29 & Prueba de carga (RNF-01) & 4 & Hecho: 59,7 tramas/s sin pérdida (§1--8) \\
+TT-30 & Prueba de recuperación (RNF-05, RNF-06) & 4 & Hecho (04/12): caídas del backend, de la base, del proxy y del servidor completo sin pérdida observada (§11, §114) y broker reiniciado con persistencia (§110); la muerte brusca del broker con cola acumulada sí pierde lo encolado (§114), y ahí RNF-05 no se cumple \\
 TT-32 & Sensor físico de extremo a extremo & 3 & Hecho: el nodo propio publicó 24~h por Wi-Fi con TLS hasta el panel, 1\,440 de 1\,440 tramas (23--24/10) \\
-TT-36 & Informe de pruebas y validación preliminar & 5 & Parcial: capítulo~\ref{cap:pruebas} y documentación de pruebas \\
+TT-33 & Entrevistas a partes interesadas & 4 & Hecho: dos, el 5/10 y el 25/10 (sección~\ref{sec:levantamiento}) \\
+TT-34 & Documento de la primera entrega & 5 & Hecho: entregado el 4/09 \\
+TT-35 & Documento de diseño, con todos los diagramas & 6 & Hecho: informe de la segunda entrega (30 págs.), con la retroalimentación incorporada \\
+TT-36 & Informe de pruebas y validación preliminar & 5 & Hecho: capítulo~\ref{cap:pruebas} y anexo~\ref{anx:pruebas}, en la versión entregada \\
+TT-38 & Bitácora de reuniones y de retroalimentación & 2 & Parcial: continua hasta la entrega final \\
+TT-39 & Canal de tiempo real (SSE) & 4 & Hecho: canal en vivo (§14) que desde el 8/11 exige la sesión del panel, filtra por los sitios de la persona y limita los flujos por usuario \\
 TT-41 & Diseño del despliegue en Kubernetes & 2 & Hecho: equivalencias Compose--k3s, estado por pieza y qué escala, en la documentación de despliegue \\
+TT-46 & Respaldos cifrados, guardia y papelera de dispositivos & 8 & Parcial: respaldo cifrado con restauración comprobada y guardia de 26~h (§77--78); falta la papelera \\
+TT-47 & Backend en ES modules & 4 & Hecho (11/11): migrado, con la verificación completa antes y después \\
 \end{longtable}
 
 \section*{Cumplimiento por objetivo específico}
@@ -81,7 +85,7 @@ TT-41 & Diseño del despliegue en Kubernetes & 2 & Hecho: equivalencias Compose-
 \midrule
 OE1 & 82 requerimientos con fuente; dos entrevistas, seis decisiones corregidas; magnitud (cuadro~\ref{tab:magnitud}) con los dos casos, sin inventario & Cumplido con límite \\
 OE2 & (a) Cinco mecanismos y cuatro formatos comparados. (b) Siete diagramas en tres notaciones, 28 entidades, cinco alojamientos (cap.~\ref{cap:diseno}). (c) Nodo real de extremo a extremo; MQTT, HTTPS y LoRaWAN (cuadro~\ref{tab:rutas}); 33 de 35 elementos, 94\,\% del núcleo en horas; criterios: 60 de 73 cumplidos & (a) y (b) cumplidos; (c) parcial \\
-OE3 & 34 de 35 casos con criterio aprobados (97\,\%, anexo~\ref{anx:pruebas}); RNF-01 a RNF-03 en banco; RNF-05 (muerte brusca del broker, solo con la cola casi vacía); RNF-17 y RNF-18 cumplen en el servidor (secciones~\ref{sec:rnf} y~\ref{sec:ventana}); controles probados con lo que deben rechazar, análisis externo: TLS; prueba de uso: programada para después de la entrega & Parcial \\
+OE3 & 36 de 38 casos con criterio aprobados (95\,\%, anexo~\ref{anx:pruebas}); RNF-01 a RNF-03 en banco; RNF-05 (no en la muerte brusca del broker con cola acumulada); RNF-17 y RNF-18 cumplen en el servidor (secciones~\ref{sec:rnf} y~\ref{sec:ventana}); controles probados con lo que deben rechazar, análisis externo: TLS; prueba de uso: programada para después de la entrega & Parcial \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
@@ -91,76 +95,19 @@ OE3 & 34 de 35 casos con criterio aprobados (97\,\%, anexo~\ref{anx:pruebas}); R
 
 \section*{Retroalimentación del profesor guía}
 
-\begin{table}[H]
-\centering\footnotesize
-\begin{tablaseg}
-\begin{tabular}{@{}L{4.1cm}L{6.0cm}L{2.5cm}@{}}
-\toprule
-\textbf{Observación} & \textbf{Cambio realizado} & \textbf{Dónde} \\
-\midrule
-Diagnóstico directo con la organización destinataria pendiente; sin percepción de las partes interesadas &
-Contacto obtenido por el profesor guía el 29/09: un Académico/Investigador en Ingeniería Civil Geológica que incorporará dispositivos IoT. Entrevista enviada por correo ese mismo día (diez preguntas: magnitudes, cantidad, uso de los datos, tiempo real, alertas, exportación), respondida el 5/10: habilita la fuente [ENT] (sección~\ref{sec:retro}) &
-OE1; §\ref{sec:levantamiento}; R2 \\
-Se alterna entre organizaciones de La Araucanía y la UCT como destinatario &
-El problema se centra solo en la UCT, con el campus como caso de validación; ninguna otra organización ha manifestado interés y la generalización queda fuera del alcance &
-§\ref{sec:problema}; resumen \\
-Causas respaldadas solo con la oferta comercial &
-Párrafo de evidencia con literatura sobre interoperabilidad y dependencia de proveedor (C1 a C3); la carga técnica de las alternativas (C4) pasa al estado del arte y los costos al anexo~\ref{anx:evaluacion}; la evidencia directa se asigna al levantamiento &
-§\ref{sec:problema}; §\ref{sec:estado-arte} \\
-OE1 fija el levantamiento al 4 de septiembre pero se declara pendiente &
-OE1 con plazo al 30 de octubre; la evidencia recogida antes del 4 de septiembre (indicaciones del profesor guía, mercado, base teórica) queda explicitada en §\ref{sec:levantamiento} y el catálogo se valida con las entrevistas &
-§\ref{sec:objetivos} \\
-Alcance funcional comprometido demasiado amplio &
-Criterio de demostración en dos niveles (§\ref{sec:backlog}): el núcleo mínimo demostrable primero, el resto contra holgura; OE4 reescrito en ese orden &
-OE4; §\ref{sec:backlog} \\
-OE5 sin umbrales de validación &
-OE5 con umbrales explícitos —casos de prueba, carga, latencia, detección de caída, recuperación, disponibilidad, memoria— tomados de los requerimientos no funcionales &
-OE5 \\
-\bottomrule
-\end{tabular}
-\end{tablaseg}
-\caption{Observaciones del profesor guía sobre el Hito 1 y cambios derivados en el Hito 2. Los OE de este cuadro y del siguiente usan la numeración anterior al 1 de diciembre de 2026: los cinco objetivos de entonces se agruparon en tres (sección~\ref{sec:objetivos}).}
-\label{tab:retro}
-\end{table}
-
-\begin{table}[H]
-\centering\footnotesize
-\begin{tablaseg}
-\begin{tabular}{@{}L{4.1cm}L{6.0cm}L{2.5cm}@{}}
-\toprule
-\textbf{Observación (29/09)} & \textbf{Cambio realizado} & \textbf{Dónde} \\
-\midrule
-«Plataforma web» se lee como una página; es un sistema integrado &
-Título: \emph{Sistema integrado para el registro, gestión y monitoreo de dispositivos IoT} &
-Portada \\
-Objetivo general largo y con detalle técnico (TCP/IP) &
-Reescrito sin detalle técnico y con el para quién (investigación de la Facultad); 82 a 47 palabras (30/09) &
-§\ref{sec:objetivos} \\
-Objetivos específicos extensos y dispersos &
-Los cinco conservan número y trazabilidad, 23\,\% más cortos; OE4 suma el registro de dispositivos y OE5 mantiene sus umbrales &
-§\ref{sec:objetivos} \\
-El problema debe entenderse desde el primer párrafo &
-La sección abre con el problema y un caso verificado; sin detalle de hardware ni protocolos; alcance desde el registro hasta el dashboard &
-§\ref{sec:problema} \\
-Estado del arte poco claro; no se identifican los competidores &
-Tres grupos con afirmaciones citadas de fuentes oficiales, y la ubicación de este trabajo frente a ellos &
-§\ref{sec:estado-arte} \\
-Resumen extenso y poco claro &
-Reescrito en dos párrafos: problema, propuesta, método, resultado y siguiente hito; 344 a 263 palabras (30/09) &
-Resumen \\
-\bottomrule
-\end{tabular}
-\end{tablaseg}
-\caption{Observaciones del profesor guía en la reunión del 29 de septiembre y cambios derivados.}
-\label{tab:retro2}
-\end{table}
+Las observaciones sobre la primera entrega y las de la reunión del 29 de septiembre ya están incorporadas al texto y se resumen así: el problema se centró en la Facultad,
+con el campus como caso de validación; sus causas se respaldaron con literatura además de la oferta comercial; se entrevistó a quienes
+usan u operan sensores (5 y 25 de octubre); el alcance comprometido se redujo a un núcleo mínimo; la evaluación recibió umbrales
+medibles; el título pasó de «plataforma web» a «sistema integrado», y el objetivo general, el estado del arte y el resumen se
+reescribieron para leerse sin contexto. Los dos cuadros siguientes detallan las observaciones más recientes, sobre la tercera entrega y
+sobre el borrador final, y dónde responde este informe a cada una.
 
 \begin{table}[H]
 \centering\footnotesize
 \begin{tablaseg}
 \begin{tabular}{@{}L{4.3cm}L{6.4cm}L{1.9cm}@{}}
 \toprule
-\textbf{Observación (Hito 3)} & \textbf{Respuesta} & \textbf{Dónde} \\
+\textbf{Observación (tercera entrega)} & \textbf{Respuesta} & \textbf{Dónde} \\
 \midrule
 1. Problema formulado como ausencia de una solución; sin caracterización cuantitativa; afirmación demasiado categórica &
 Enunciado con causas y efectos, sin nombrar la solución; magnitud con lo que se sabe y lo no levantado declarado; la frase categórica se retiró &
@@ -201,7 +148,7 @@ Resumen; cap.~\ref{cap:conclusiones} \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
-\caption{Observaciones del profesor guía sobre el Hito~3 y dónde responde este informe a cada una.}
+\caption{Observaciones del profesor guía sobre la tercera entrega y dónde responde este informe a cada una.}
 \label{tab:retro3}
 \end{table}
 
@@ -252,7 +199,7 @@ La evaluación se apoya además en el banco de carga y en 72~h con diez equipos 
 \centering\small
 \begin{tabular}{@{}L{6.6cm}C{2.8cm}C{3.0cm}@{}}
 \toprule
-\textbf{Hito} & \textbf{Sprint} & \textbf{Fecha} \\
+\textbf{Entrega} & \textbf{Periodo} & \textbf{Fecha} \\
 \midrule
 1 --- Problema, objetivos, requerimientos & 17 ago -- 4 sep & \textbf{4 de septiembre} \\
 2 --- Diseño e implementación inicial & 7 sep -- 2 oct & 2 de octubre \\
@@ -275,9 +222,9 @@ $\sim$240 horas.}
  & \textbf{Riesgo} & \textbf{Estado} & \textbf{Mitigación} \\
 \midrule
 R1 & Hardware de sensores no disponible & \textbf{Cerrado} & Plan B activado el 7/10: nodo Wi-Fi propio, piezas recibidas el 13/10; publicó 24~h sin pérdidas el 23 y 24/10 (TT-32), y la red LoRaWAN del campus entró el 20/10 \\
-R2 & Sin acceso a partes interesadas & \textbf{Cerrado} & Entrevistas del 5/10 y del 25/10 (sección~\ref{sec:retro}); meta de OE1 cumplida \\
+R2 & Sin acceso a partes interesadas & \textbf{Cerrado} & Entrevistas del 5/10 y del 25/10 (sección~\ref{sec:levantamiento}); meta de OE1 cumplida \\
 R3 & Ambigüedad de fechas & \textbf{Cerrado} & Calendario oficial publicado el 24/08 \\
-R4 & Alcance excesivo & \textbf{Confirmado y controlado} & Núcleo comprometido vs.\ alcance condicional; revisión de holgura por hito \\
+R4 & Alcance excesivo & \textbf{Confirmado y controlado} & Núcleo comprometido vs.\ alcance condicional; revisión de holgura en cada entrega \\
 R5 & Protocolo inadecuado al patrón de uso & \textbf{Cerrado} & Se materializó y resolvió: Contact ID descartado el 02/09; la vía principal es MQTT y el formato SenML (sección~\ref{sec:transporte}) \\
 R6 & Recepción LoRaWAN en terreno sin una pasarela que alcance el servidor & \textbf{Cerrado} & Banco de pruebas con el JSON oficial; prueba en la misma red local que la pasarela del campus; servidor de prueba alcanzable desde el campus desde el 03/11; la pasarela del campus publica al servidor desde el 24/11 (§113) \\
 \bottomrule

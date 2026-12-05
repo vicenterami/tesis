@@ -16,13 +16,13 @@ datos y plataformas de gestión propios. Esto dificulta reunir la información e
 dispositivos y reutilizar los datos en investigación, y crea dependencia del proveedor.
 \end{quote}
 
-\textbf{Lo observado.} En los dos casos levantados por entrevista (5 y 25 de octubre): (i) los datos quedan donde
+\textbf{Lo observado.} Los dos casos levantados por entrevista (5 y 25 de octubre) muestran tres hechos. Primero, los datos quedan donde
 los deja cada fabricante u operador: la red del campus combina nodos y pasarela de fabricantes distintos y su operador los
 lleva a un servidor propio, mientras la nube de Milesight, fabricante de esa pasarela, acepta solo productos de su
 marca, por sus pasarelas y sin API hacia otros sistemas \parencite{milesightfaq}, por lo que esos nodos no podrían
-registrarse en ella; (ii) el investigador de Geología planifica equipos científicos de otros fabricantes y advierte
+registrarse en ella. Segundo, el investigador de Geología planifica equipos científicos de otros fabricantes y advierte
 que las plataformas de los sensores sirven para una visualización rápida, pero que su análisis exige exportar los
-datos crudos; y (iii) el alta y la supervisión son manuales: el operador considera «inviable» ingresar 50 nodos uno
+datos crudos. Tercero, el alta y la supervisión son manuales: el operador considera «inviable» ingresar 50 nodos uno
 por uno y, en su sistema, al perder el enlace la pasarela, «el flujo simplemente se detenía en silencio». El
 cuadro~\ref{tab:magnitud} dimensiona lo conocido: [A] marca lo dicho por el investigador de Geología y [R], por el
 operador de la red. No se levantó un inventario de sensores de la Facultad: es un límite del estudio.
@@ -64,8 +64,8 @@ las mediciones: la falta de interoperabilidad restringe la reutilización de dat
 \parencite[preprint]{bajaj2017ontologias} y, con la dependencia del proveedor, frena la adopción del IoT \parencite{noura2019}.
 
 \textbf{Alcance.} La Universidad Católica de Temuco es la dueña del problema, y el Campus Dr.\ Luis Rivas del
-Canto, el caso de validación. El trabajo abarca el sistema desde que un dispositivo se registra hasta que sus datos
-se muestran en el panel, incluido el diseño de la red hasta el servidor. Quedan fuera los dispositivos, su radio y su fabricación, y la
+Canto, el caso de validación. El trabajo abarca el sistema desde el registro de un dispositivo hasta sus datos
+en el panel, incluido el diseño de la red hasta el servidor. Quedan fuera los dispositivos, su radio, su fabricación y la
 analítica predictiva.
 
 \section{Estado del arte}
@@ -109,7 +109,7 @@ igualmente decodificadores, supervisión y configuración del campus sobre un c�
 cambian fuera del control de la Facultad. No se afirma que desarrollar cueste menos que adaptar: no se encontró
 evidencia arbitrada sobre ese costo.
 
-\textbf{Brecha.} Las plataformas abiertas revisadas cubren la recepción, pero ninguna declara SenML y, como en OpenRemote, avisar que un dispositivo calló puede quedar por configurar. Este prototipo busca que personal no técnico registre equipos de diferentes fabricantes y sepa cuándo uno calla, con exportación completa en formato abierto.
+\textbf{Brecha.} Las plataformas abiertas revisadas sí cubren la recepción, pero ThingsBoard y OpenRemote documentan formatos propios y no un estándar de trama como SenML. Este prototipo recibe tramas por distintas entradas (MQTT, HTTP o LoRaWAN) y busca que personal no técnico registre equipos de diferentes fabricantes y sepa cuándo uno deja de reportar, con exportación completa en formato abierto.
 
 \section{Objetivos}
 \label{sec:objetivos}

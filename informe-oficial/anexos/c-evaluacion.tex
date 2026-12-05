@@ -140,7 +140,7 @@ Persistencia & TimescaleDB & Un solo motor relacional y de series; InfluxDB obli
 Backend & TypeScript + NestJS & Tipos de la trama definidos una sola vez para backend y panel; módulos que ubican M1--M8 en el código; OpenAPI automático \\
 Rama LoRa & Servidor de red de la pasarela; ChirpStack, opcional & Rutas B y C: la pasarela o el servidor de red del campus publican en MQTT sin contenedor ni puerto extra. Ruta A: ChirpStack, autoalojable, publica en MQTT. Todas convergen a la vía principal \\
 Despliegue & Contenedores Docker & Reproducible con un comando; reinicio automático; operó 72~h en un servidor de prueba (sección~\ref{sec:ventana}) \\
-Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM}, coherente con la meta de RNF-17; gráficos de series de tiempo de pocos kilobytes; se confirmó en el Hito 2 (cuadro~\ref{tab:frontend}) \\
+Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM}, coherente con la meta de RNF-17; gráficos de series de tiempo de pocos kilobytes; se confirmó en la segunda entrega (cuadro~\ref{tab:frontend}) \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
@@ -153,7 +153,7 @@ Interfaz (frontend) & Svelte + uPlot & Artefacto liviano sin \emph{virtual DOM},
 Seis alternativas sobre siete criterios. El peso mayor es la experiencia previa del desarrollador
 (25\,\%), porque en un proyecto individual con plazos cerrados el tiempo de aprendizaje se descuenta
 del de construcción; le siguen la correspondencia entre la estructura del código y la arquitectura
-documentable (15\,\%, el Hito 2 asigna 55\,\% al diseño), la generación automática de la
+documentable (15\,\%, la segunda entrega asigna 55\,\% al diseño), la generación automática de la
 especificación de la API (15\,\%), la unificación de lenguaje con la interfaz (15\,\%), la madurez de
 bibliotecas MQTT/PostgreSQL (15\,\%), el tipado estático (10\,\%) y el rendimiento (5\,\%: todas las
 alternativas superan con holgura las 50 tramas por segundo requeridas).
@@ -183,13 +183,13 @@ Se selecciona \textbf{NestJS}: su estructura de módulos permite ubicar en el c�
 análisis (la correspondencia, que no es de uno a uno, está en la documentación de arquitectura), y con TypeScript en backend e
 interfaz los tipos de la trama se definen una sola vez para todo el sistema. La diferencia con
 Fastify (0,15) no es decisiva y migrar sería una desviación aceptable si la curva de NestJS
-resultara costosa. \textbf{La interfaz (frontend)} se decidió en el Hito 2, con el diseño de vistas
+resultara costosa. \textbf{La interfaz (frontend)} se decidió en la segunda entrega, con el diseño de vistas
 en mano y tres restricciones ya fijadas: TypeScript, componentes de código abierto y uso en
 navegador móvil; se evaluaron React, Vue y Svelte con una matriz análoga.
 
 \section{Evaluación de la tecnología de interfaz (frontend)}
 
-El panel es el único módulo que el usuario final ve, pero al decidirlo, en el Hito~2, se suponía que \textbf{la
+El panel es el único módulo que el usuario final ve, pero al decidirlo, en la segunda entrega, se suponía que \textbf{la
 restricción dominante era la memoria}: el sistema debía operar en hardware modesto (RNF-17). Medido después, la
 plataforma usó a lo más 173,9~MiB en 72~h y 402~MiB de pico en desarrollo, y la memoria no la distingue del referente
 (secciones~\ref{sec:rnf} y~\ref{sec:comparacion}). Con ese supuesto, el
@@ -220,7 +220,7 @@ Se recomienda \textbf{Svelte con uPlot}. Svelte compila a JavaScript mínimo sin
 lo que produce artefactos más livianos que React o Angular —coherente con la meta de RNF-17—; uPlot es una biblioteca de
 gráficos especializada en series de tiempo de unos pocos kilobytes, apropiada para paneles de
 telemetría en navegador móvil. Se mantiene TypeScript, con lo que los tipos del modelo interno se
-comparten entre backend e interfaz. La decisión se confirmó en el Hito 2 con el diseño de las
+comparten entre backend e interfaz. La decisión se confirmó en la segunda entrega con el diseño de las
 vistas en mano; React queda como alternativa si se prioriza el ecosistema de componentes sobre la
 ligereza.
 
@@ -297,7 +297,7 @@ Nube gratuita (ARM) & 2 OCPU · 12 GB, sin garantía de capacidad & CLP 0 & 3,05
 
 {\scriptsize\setlength{\tabcolsep}{3pt}
 \begin{longtable}{@{}L{1.9cm}L{1.9cm}L{1.9cm}L{1.9cm}L{1.9cm}L{1.9cm}@{}}
-\caption{Cuatro referentes y este sistema en siete criterios, con la documentación oficial de cada uno leída el 22 de octubre de 2026 (una fila por afirmación con cita literal, URL y fecha, y la lista de páginas revisadas, en \texttt{docs/01} del repositorio; ThingsBoard CE: guías de la v4.3.1.7, última publicada v4.4.0.1; OpenRemote: documentación 1.32.0). «No declarado»: no aparece en las páginas revisadas, no que no exista. Las negaciones sobre Milesight IoT Cloud citan su FAQ oficial: «can only work with all Milesight LoRaWAN products», «provide API to connect to other platform or database? Not support now».}\label{tab:referentes-datos}\\
+\caption{Cuatro referentes y este sistema en siete criterios, con la documentación oficial de cada uno leída el 22 de octubre de 2026 (una fila por afirmación con cita literal, URL y fecha, y la lista de páginas revisadas, en el documento de problema y objetivos del repositorio; ThingsBoard CE: guías de la v4.3.1.7, última publicada v4.4.0.1; OpenRemote: documentación 1.32.0). «No declarado»: no aparece en las páginas revisadas, no que no exista. Las negaciones sobre Milesight IoT Cloud citan su FAQ oficial: «can only work with all Milesight LoRaWAN products», «provide API to connect to other platform or database? Not support now».}\label{tab:referentes-datos}\\
 \filaencab \encab{Criterio} & \encab{ThingsBoard CE} & \encab{OpenRemote} & \encab{Magistrala} & \encab{Milesight IoT Cloud} & \encab{Este sistema} \\ \midrule \endfirsthead
 \filaencab \encab{Criterio} & \encab{ThingsBoard CE} & \encab{OpenRemote} & \encab{Magistrala} & \encab{Milesight IoT Cloud} & \encab{Este sistema} \\ \midrule \endhead
 \scriptsize RAM mínima declarada & \scriptsize 4 GB (PoC) y 8 GB (producción pequeña), guía v4.3.1.7; 4.4: no declarado & \scriptsize Instancia central: no declarado; pasarela de borde: 2 o 4 GB & \scriptsize No declarado & \scriptsize No declarado (servicio en la nube) & \scriptsize $\leq$ 2 GB (RNF-17); medido en el banco: 174 MiB sostenido sin el proxy, 324 MiB en pico con él \\
@@ -319,7 +319,7 @@ Adaptadores por formato en el filtro de análisis & RF-01, RF-02, RF-04 \\
 Cuarentena separada de las series, con motivo y trama cruda & RF-05, RF-07 \\
 Supervisor periódico de «sin comunicación» & RF-24, RF-25, RF-26 \\
 Credencial de un solo vistazo y ACL por dispositivo & RF-40, RNF-08 \\
-Histórico agregado con \texttt{time\_bucket} en la zona del sitio; canal de tiempo real (Hito~3) & RF-33, RNF-04 \\
+Histórico agregado con \texttt{time\_bucket} en la zona del sitio; canal de tiempo real & RF-33, RNF-04 \\
 Límites de recursos por contenedor; entorno de referencia del banco de pruebas & RNF-17, OE3 \\
 \end{tabular}
 \end{tablaseg}

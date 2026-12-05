@@ -7,10 +7,9 @@
 
 \section{Qué quedó construido}
 
-Con «§» se cita la sección del registro de pruebas (\texttt{docs/16}), con las cifras completas y el comando que lo repite
-(anexo~\ref{anx:pruebas}). Medido en horas estimadas, el núcleo mínimo está hecho en un 94\,\% (sección~\ref{sec:seguimiento}).
+Con «§» se cita la sección del registro de pruebas del repositorio del proyecto; el anexo~\ref{anx:pruebas} resume las principales. Medido en horas estimadas, el núcleo mínimo está hecho en un 94\,\% (sección~\ref{sec:seguimiento}).
 La calidad del enlace de radio se vio con las tramas reales de los dos nodos del campus (§113); no están construidos el aviso de batería
-baja ni el aviso por correo u otro canal saliente (cuadros~\ref{tab:implementado} y~\ref{tab:rutas}). La prueba en terreno fue en la red local de la pasarela; la del servidor de prueba, en §113. De los 35 casos funcionales con criterio previo se aprobaron 34, y las 1151 pruebas unitarias del backend y las 780 del panel corren en cada verificación (anexo~\ref{anx:pruebas}).
+baja ni el aviso por correo u otro canal saliente. Lo construido está en los cuadros~\ref{tab:implementado} y~\ref{tab:rutas}. De los 38 casos funcionales con criterio previo se aprobaron 36, y las 1151 pruebas unitarias del backend y las 780 del panel corren en cada verificación (anexo~\ref{anx:pruebas}).
 
 \begin{table}[tb]
 \centering\footnotesize\renewcommand{\arraystretch}{1.0}
@@ -63,8 +62,7 @@ lectura perdida y un percentil~95 de 3~ms entre envío y recepción (§3). La me
 procesó unas 490 tramas/s, y al sumar a un pico de 400 nodos unas 10\,000 peticiones HTTPS la base llegó al 95\,\% de su
 núcleo: \textbf{el primer límite es la CPU de la base}. Con 800 nodos, la cola del broker (entonces de 1\,000 mensajes) se llenó en unos 2~s y el broker
 descartó 10\,169 tramas que ya había confirmado al emisor. De ahí salieron los topes de cola con alarma (§22) y el límite
-de tasa del proxy (§47). En la comparación (sección~\ref{sec:comparacion}), cuatro
-corridas de 15~min a 50 mensajes/s por TLS guardaron 90\,000 de 90\,000 puntos cada una; una carga de horas no se midió.
+de tasa del proxy (§47). Una carga sostenida de horas no se midió.
 
 \textbf{Recuperación (RNF-05, RNF-06).} El servicio de recepción confirma al broker solo después de guardar: si cae él o la
 base, el mensaje sigue en la cola del broker y se reenvía. Entre el acuse de QoS~1 al equipo y el almacenamiento, en cambio,
@@ -82,7 +80,8 @@ Base congelada 15~s & Sin confirmar al broker hasta guardar & Todo (0 perdidas) 
 Broker reiniciado sin persistencia & Memoria del broker & 84 lecturas perdidas & 11 \\
 Saturación, 815 tramas/s & Cola llena: el broker descarta & 20\,296 lecturas no guardadas & 10 \\
 Servidor, 72~h: backend y broker detenidos unos 90~s & Cola del broker; el equipo reenvía lo no confirmado & 43\,200 de 43\,200 confirmados & 104 \\
-Broker con persistencia, cierre y muerte brusca, con el backend al día (cola casi vacía) & Archivo del broker & 1\,154 enviadas, confirmadas y guardadas ($\times$6); sin persistencia, 41 y 42 perdidas & 110 \\
+Broker con persistencia, servidor completo o proxy muertos de golpe, sin cola acumulada & Archivo y cola del broker; el equipo reenvía & Sin pérdida observada & 110, 114 \\
+Broker muerto de golpe con la recepción detenida 20 y 10~s (cola acumulada) & Archivo del broker, de guardado periódico & 388 y 196 tramas perdidas; con cierre ordenado, 0 & 114 \\
 \bottomrule
 \end{tabular}
 \end{tablaseg}
@@ -90,8 +89,8 @@ Broker con persistencia, cierre y muerte brusca, con el backend al día (cola ca
 \label{tab:recuperacion}
 \end{table}
 
-La recepción se reanudó sola siempre (RNF-06). RNF-05 se cumple en las caídas del cuadro con la persistencia de producción, no en saturación, donde el tope de la cola descarta lo confirmado y lo delata una alarma (§22);
-la muerte brusca del broker con cola acumulada, que perdería lo encolado desde el último guardado (cada 300~s), no se midió.
+La recepción se reanudó sola siempre (RNF-06). Con la persistencia de producción no se perdió nada confirmado en las caídas del cuadro (RNF-05), salvo en la saturación, donde el tope de la cola descarta lo confirmado y lo delata una alarma (§22),
+y en la muerte brusca del broker con cola acumulada, una falla doble: \textbf{RNF-05 cumple salvo en esos dos casos}.
 
 \textbf{Detección de silencio (RNF-03).} El emulador programa y registra caídas en uno de cada diez nodos; una alarma es
 correcta si se abre durante una caída y falsa en otro momento de la emisión. En diez semillas (120 nodos, 90~s, 1\,\% de
@@ -135,8 +134,8 @@ RNF-18 exige un 99\,\% de disponibilidad en 72~h continuas: a lo más 43~minutos
 emisor publica como diez equipos cada 60~s por TLS a través del proxy y anota cada confirmación, y una sonda revisa cada
 minuto la salud, los contenedores y la frescura del último dato. Un minuto es disponible solo si responden la salud, el broker
 y la base, los equipos del emisor están conectados y confirmados y el último dato tiene a lo más 8~minutos; y ningún
-confirmado puede faltar en la base. En un ensayo local, solo la confirmación o solo la salud ocultaban una
-caída: 12 y 15 minutos disponibles de 16, frente a 11 con la regla completa.
+confirmado puede faltar en la base. En un ensayo local, medir solo la confirmación o solo la salud
+no detectaba una caída que la regla completa sí.
 
 \textbf{Resultado: cumple.} Del 27 al 30 de noviembre, sin ningún despliegue durante la medición, hubo 4\,316 de 4\,320
 minutos disponibles (99,90\,\%). Los 4 no disponibles son las dos caídas provocadas a propósito, del backend y del broker, vistas
@@ -147,8 +146,8 @@ real: no es una disponibilidad anual ni incluye la red del campus.
 \section{Comparación con un referente abierto}
 \label{sec:comparacion}
 
-Se midió ThingsBoard CE v4.3.1.8 (Apache~2.0) frente a este sistema con un protocolo congelado antes de medir, con
-sus amenazas a la validez (\texttt{docs/23}): máquinas virtuales idénticas de 2~vCPU y 2 o 4~GB, el Compose oficial de cada una, 20~min de reposo
+Se midió ThingsBoard CE v4.3.1.8 (Apache~2.0) frente a este sistema con un protocolo congelado antes de medir, que declara
+sus amenazas a la validez: máquinas virtuales idénticas de 2~vCPU y 2 o 4~GB, el Compose oficial de cada una, 20~min de reposo
 con 10 dispositivos y 15~min con 100 a 50 mensajes/s. Las nueve corridas aprobaron (listas en 23 a 29~s, sin muertes por memoria ni reinicios y con 90\,000 de 90\,000 puntos confirmados guardados): cada plataforma, 3 de 3 en 2~GB y 1 de 1 en 4~GB, y ThingsBoard CE, además, 1 de 1 con la memoria de su guía; en 2~GB corrió con su configuración por omisión, bajo los 4~GB que esa guía declara para pruebas.
-El alta de 101 dispositivos (una ejecución) pidió aquí 101 llamadas y en ThingsBoard 202, pero este sistema tardó 18,5~s y ThingsBoard, 7,0~s. OpenRemote no se midió en el plazo. La memoria no distingue a estas plataformas en estas cargas. La justificación de esta plataforma descansa en la
-operación por personal no técnico, el formato abierto, la licencia y el alcance, no en la memoria.
+El alta de 101 dispositivos (una ejecución) pidió aquí 101 llamadas y en ThingsBoard 202, pero este sistema tardó 18,5~s y ThingsBoard, 7,0~s. OpenRemote no se midió en el plazo. La memoria no distingue a estas plataformas en estas cargas: la justificación de esta descansa en la
+operación por personal no técnico, el formato abierto, la licencia y el alcance.

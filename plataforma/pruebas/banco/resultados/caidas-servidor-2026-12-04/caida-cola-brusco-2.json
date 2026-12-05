@@ -1,0 +1,22 @@
+{
+  "corrida": "caida-cola-brusco-2",
+  "caso": "cola-brusco",
+  "repeticion": 2,
+  "estado": "valida",
+  "motivo_si_fallida": "",
+  "autosave_interval_s": 300,
+  "tramas": {
+    "enviadas": 1154,
+    "confirmadas_puback": 1154,
+    "guardadas": 958,
+    "confirmadas_sin_guardar": 196,
+    "sin_puback_pero_guardadas": 0,
+    "sin_puback_y_sin_guardar": 0
+  },
+  "falla": {
+    "edad_ultimo_guardado_del_broker_s": "118",
+    "codigos_de_salida": "broker=137",
+    "segundos_hasta_todos_sanos": "5",
+    "segundos_con_el_backend_detenido_antes_de_la_falla": 10
+  }
+}

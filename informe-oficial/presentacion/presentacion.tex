@@ -104,7 +104,7 @@
       de forma centralizada: (a) mecanismos de comunicación y formatos, (b) arquitectura, modelo de datos y despliegue,
       (c) núcleo con registro, alertas y panel & (a) y (b) \hecho; (c) \textcolor{curso}{\textbf{Parcial}}: núcleo 33 de 35 \\
     \textbf{OE3} Evaluar el prototipo frente a los requerimientos, con pruebas funcionales, de rendimiento, de seguridad y de
-      uso con personas & \textcolor{curso}{\textbf{Parcial}}: 34 de 35 casos con criterio aprobados; prueba de uso programada para después de la entrega \\
+      uso con personas & \textcolor{curso}{\textbf{Parcial}}: 36 de 38 casos con criterio aprobados; prueba de uso programada para después de la entrega \\
     \bottomrule
   \end{tabular}
   \fuente{informe, cuadro de cumplimiento (anexo de seguimiento) y capítulo 1}
@@ -122,7 +122,7 @@
     \begin{column}{0.31\textwidth}{\scriptsize Contrato \textbf{SenML}; lo rechazado va
       a \textbf{cuarentena con su motivo}.\par}\end{column}
   \end{columns}
-  \fuente{docs/10 §1 (vista resumida y vista de contenedores)}
+  \fuente{informe, capítulo de diseño (vista de contenedores)}
 \end{frame}
 
 \begin{frame}{Cómo llega una trama: vías y rutas LoRaWAN}
@@ -158,7 +158,7 @@
   \end{columns}
   \footnotesize La 2 la envía el propio equipo, con su token y en SenML, o la pasarela en nombre de sus nodos, con su JSON (prevista).\\
 Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
-  \fuente{docs/10 §1 (vías dibujadas y rutas); docs/16 §45, §49 y §53}
+  \fuente{informe, capítulo de diseño (vías y rutas); registro de pruebas, §45, §49 y §53 (anexo de pruebas)}
 \end{frame}
 
 \begin{frame}{Cómo se trabajó}
@@ -175,10 +175,10 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \begin{column}{0.33\textwidth}
       \cifra{1151}{pruebas automáticas del backend}
       \cifra{780}{pruebas del panel}
-      \cifra{63}{pasos del guardián}
+      \cifra{64}{pasos del guardián}
     \end{column}
   \end{columns}
-  \fuente{plataforma/pruebas/verificar-todo.sh; docs/18 §1}
+  \fuente{verificador de concordancia del repositorio; informe, capítulo de metodología}
 \end{frame}
 
 \begin{frame}{Prueba de campo: red LoRaWAN del campus (20/10)}
@@ -199,7 +199,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       alta masiva por archivo.
     \end{column}
   \end{columns}
-  \fuente{docs/16 §45 y §46; bitácoras del 20/10 (prueba de campo) y del 25/10 (entrevista)}
+  \fuente{registro de pruebas, §45 y §46 (anexo de pruebas); bitácoras del 20/10 (prueba de campo) y del 25/10 (entrevista)}
 \end{frame}
 
 \begin{frame}{El nodo propio: ESP32 con tres sensores}
@@ -217,7 +217,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       \includegraphics[width=\linewidth,height=0.86\textheight,keepaspectratio]{cableado-esp32.pdf}
     \end{column}
   \end{columns}
-  \fuente{docs/17 §4.4; plataforma/firmware/cableado-fase-1.drawio (pines verificados contra el firmware)}
+  \fuente{informe, anexo de figuras (cableado, con los pines verificados contra el firmware)}
 \end{frame}
 
 \begin{frame}{Corrida de 24 h con el nodo propio (23--24/10)}
@@ -233,7 +233,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item La humedad de 100 \%, falsa pero dentro de lo posible, sí entró: es la lección de la lámina siguiente.
     \item Una prueba larga con hardware real destapa lo que ningún banco destapa.
   \end{itemize}
-  \fuente{docs/16 §53}
+  \fuente{registro de pruebas, §53 (anexo de pruebas)}
 \end{frame}
 
 \begin{frame}{Lo que la corrida enseñó y ya está corregido}
@@ -243,7 +243,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{Plataforma:} vio esos dos cuelgues sola, sin saber nada del firmware: funciona con dispositivos que no
       controlamos.
   \end{itemize}
-  \fuente{docs/16 §53 y §54; docs/17}
+  \fuente{registro de pruebas, §53 y §54 (anexo de pruebas); guía del nodo en el repositorio}
 \end{frame}
 
 \begin{frame}{Servidor de la institución: 72 h operando (27--30/11)}
@@ -261,7 +261,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item El 2/12, los dos nodos del campus con radio real: 5\,248 tramas de uno en 24~h, cada una con su señal
       (medianas de $-54$~dBm y 13,5~dB), ninguna en cuarentena, y el silencio del otro, detectado.
   \end{itemize}
-  \fuente{informe, sección de la ventana de 72 h (cap.~de pruebas) y anexo de despliegue; docs/16 §113}
+  \fuente{informe, sección de la ventana de 72 h (cap.~de pruebas) y anexo de despliegue; registro de pruebas, §113}
 \end{frame}
 
 \begin{frame}[standout]
@@ -282,7 +282,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item El límite medido es la CPU de la base, no la memoria (402 MiB de pico frente a 2 GB). Con 800 nodos el pipeline procesó unas 490 tramas/s.
     \item Mil nodos de 6 canales cada minuto usan $\approx$ 12 \% de lo medido; lo que manda es el disco.
   \end{itemize}
-  \fuente{informe, cap. de pruebas (carga y memoria) y anexo de despliegue; docs/16 §10; docs/14 §2.1}
+  \fuente{informe, cap. de pruebas (carga y memoria) y anexo de despliegue; registro de pruebas, §10}
 \end{frame}
 
 \begin{frame}{Comparación, alarmas de silencio y persistencia del broker}
@@ -297,7 +297,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{Broker con persistencia} (cierre y muerte brusca, backend al día): 0 confirmados perdidos en 6 corridas; sin
       persistencia se perdieron 41 y 42.
   \end{itemize}
-  \fuente{informe, cap. de pruebas (comparación, RNF-03 y recuperación); docs/16 §109 y §110; docs/23 §7.3}
+  \fuente{informe, cap. de pruebas (comparación, RNF-03 y recuperación); registro de pruebas, §109 y §110}
 \end{frame}
 
 \begin{frame}{Costo de operación}
@@ -315,13 +315,13 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
       \end{itemize}
     \end{column}
   \end{columns}
-  \fuente{docs/14 §2.1, §3 y §5}
+  \fuente{informe, capítulo de diseño (despliegue) y anexo de evaluación (alojamiento y costos)}
 \end{frame}
 
 \begin{frame}{Avance: núcleo y backlog}
   \begin{columns}[T,onlytextwidth]
     \begin{column}{0.31\textwidth}\cifra{núcleo 33 de 35}{elementos hechos; 94 \% en horas (170 de 180 h)}\end{column}
-    \begin{column}{0.31\textwidth}\cifra{47 de 80}{elementos del backlog; 59 \% en horas}\end{column}
+    \begin{column}{0.31\textwidth}\cifra{52 de 80}{elementos del backlog; 65 \% en horas}\end{column}
     \begin{column}{0.31\textwidth}\cifra{2}{parciales del núcleo (10 h)}\end{column}
   \end{columns}
   \smallskip\footnotesize
@@ -331,7 +331,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{TT-22 Cifrado del transporte:} falta el certificado público para el broker de producción.
   \end{itemize}
   De los 73 criterios de aceptación de 16 elementos del núcleo se cumplen 60, 12 en parte y 1 no.
-  \fuente{informe, cap. de metodología (medición del avance) y anexo del backlog; docs/18 §1 y §5}
+  \fuente{informe, cap. de metodología (medición del avance) y anexos del backlog y de seguimiento}
 \end{frame}
 
 \begin{frame}{Límites}
@@ -340,7 +340,7 @@ Las rutas B y C entran igual por la vía 1; solo cambia el adaptador.
     \item \textbf{Magnitud del problema:} caracterizada con dos casos, sin inventario de la Facultad.
     \item \textbf{Pruebas con nodos emulados} y pérdida independiente del 1 \%: miden el supervisor, no un medio real; la carga
       se midió en corridas de hasta 15 min y sin red real.
-    \item \textbf{Muerte brusca del broker con cola acumulada:} no se midió (RNF-05 se cumple con la cola casi vacía).
+    \item \textbf{Muerte brusca del broker con cola acumulada:} se perdieron 388 y 196 tramas confirmadas (falla doble; ahí RNF-05 no se cumple).
     \item \textbf{Dos elementos del núcleo parciales} (HU-02, TT-22).
   \end{itemize}
   \fuente{informe, conclusiones (límites), capítulo de pruebas y cuadro de cumplimiento}

@@ -1,13 +1,13 @@
 \chapter[Metodología y planificación]{Metodología y planificación}
 \label{cap:metodologia}
 
-% La frase que empieza «En el tercer hito,» la compara el verificador (paso 2w2) con las filas del backlog: no cambiar su forma.
+% La frase que empieza «En el núcleo,» la compara el verificador (paso 2w2) con las filas del backlog: no cambiar su forma.
 \providecommand{\pendiente}[1]{\textcolor{ambar}{\textbf{[Pendiente: #1]}}}
 
 \section{PPDIOO para la red y un proceso incremental para el software}
 
-\textbf{PPDIOO} (Cisco) ordena el ciclo de vida de una infraestructura de red: preparar, planificar, diseñar,
-implementar, operar y optimizar. Rige lo que es red ---pasarela LoRaWAN, puertos, cifrado, el servidor que se opera--- y sus fases se reparten en los cuatro hitos del plan de trabajo. PPDIOO no dice cómo construir
+El ciclo de vida de red de Cisco \parencite{ciscolifecycle}, conocido como \textbf{PPDIOO}, ordena una infraestructura de red en seis fases: preparar, planificar, diseñar,
+implementar, operar y optimizar. Rige lo que es red ---pasarela LoRaWAN, puertos, cifrado, el servidor que se opera--- y sus fases se reparten en las cuatro entregas del curso. PPDIOO no dice cómo construir
 software: para eso, dentro de implementar y operar, se usó un \textbf{desarrollo incremental}, en el que la definición
 de requisitos, el diseño, la implementación y las pruebas se solapan de forma iterativa y no secuencial
 \parencite[p.~10-6]{swebok}. Cada incremento es un bloque que se diseña por escrito, se revisa, se construye, se prueba
@@ -32,18 +32,17 @@ excedía el presupuesto ($\sim$240~h; cuadro~\ref{tab:calendario}), \textbf{el c
 tramas por MQTT, normalizarlas, detectar que un dispositivo dejó de reportar y consultar sus mediciones.
 
 El avance es la suma de las \textbf{horas estimadas} de los elementos hechos sobre las del conjunto: no son horas
-trabajadas, y un parcial cuenta cero. Un elemento se marca hecho cuando su evidencia queda registrada. En el tercer hito, 14 de 17 elementos están hechos (73 de 88~h) y 3 parciales
-(15~h). En el núcleo, 33 de 35 (170 de 180~h, 94\,\%) y 2 parciales (10~h); en el backlog entero, 47 de 80 elementos
-(59\,\%), al 2 de diciembre (cuadros~\ref{tab:seguimiento3} y~\ref{tab:seguimiento}). Por eso el porcentaje puede bajar
-sin deshacer nada: al cerrar el tercer hito el núcleo iba en 75\,\%, y el 16 de noviembre, al sumarle la vista pública
+trabajadas, y un parcial cuenta cero. Un elemento se marca hecho cuando su evidencia queda registrada. En el núcleo, 33 de 35 (170 de 180~h, 94\,\%) y 2 parciales (10~h); en el backlog entero, 52 de 80 elementos
+(65\,\%), al 4 de diciembre (cuadro~\ref{tab:seguimiento}). El avance fue progresivo, y por esa regla el porcentaje puede bajar
+sin deshacer nada: el 5 de noviembre el núcleo iba en 75\,\%, y el 16, al sumarle la vista pública
 (12~h), pasó de 86 a 80\,\%. De los 73 criterios de aceptación de 16 elementos del núcleo se cumplen 60, 12 en parte y 1 no (cuadro~\ref{tab:criterios-nucleo}).
 
 \section{Retroalimentación, riesgos y entorno de prueba}
 \label{sec:retro}
 \label{sec:despliegue-prueba}
 
-Las observaciones del profesor guía durante el desarrollo y sobre el borrador final, y dónde se respondió cada una, están en los
-cuadros~\ref{tab:retro}, \ref{tab:retro2}, \ref{tab:retro3} y~\ref{tab:retro4} (anexo~\ref{anx:seguimiento}); las seis decisiones que corrigieron las
-entrevistas (sección~\ref{sec:levantamiento}), con su fecha y su motivo, en la bitácora y la documentación del repositorio.
+Las últimas observaciones del profesor guía, y dónde se respondió cada una, están en los
+cuadros~\ref{tab:retro3} y~\ref{tab:retro4}, tras un resumen de las anteriores (anexo~\ref{anx:seguimiento}); las seis decisiones que corrigieron las
+entrevistas (sección~\ref{sec:levantamiento}), con su fecha y su motivo, en la bitácora del repositorio.
 De los seis riesgos (cuadro~\ref{tab:riesgos}), cinco están cerrados y uno controlado; el último en cerrarse fue la recepción LoRaWAN en el servidor (cuadro~\ref{tab:rutas}). Desde el 3 de noviembre
 la pila corre en un equipo compartido del campus, con permiso de su responsable (anexo~\ref{anx:despliegue}).

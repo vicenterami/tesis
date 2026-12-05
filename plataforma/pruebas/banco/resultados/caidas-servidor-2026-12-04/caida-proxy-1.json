@@ -1,0 +1,22 @@
+{
+  "corrida": "caida-proxy-1",
+  "caso": "proxy",
+  "repeticion": 1,
+  "estado": "valida",
+  "motivo_si_fallida": "",
+  "autosave_interval_s": 300,
+  "tramas": {
+    "enviadas": 1153,
+    "confirmadas_puback": 1153,
+    "guardadas": 1153,
+    "confirmadas_sin_guardar": 0,
+    "sin_puback_pero_guardadas": 0,
+    "sin_puback_y_sin_guardar": 0
+  },
+  "falla": {
+    "edad_ultimo_guardado_del_broker_s": "383",
+    "codigos_de_salida": "proxy=137",
+    "segundos_hasta_todos_sanos": "1",
+    "segundos_con_el_backend_detenido_antes_de_la_falla": null
+  }
+}

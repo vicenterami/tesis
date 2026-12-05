@@ -46,10 +46,10 @@ fabricante o al servicio** — Milesight IoT Cloud (solo equipos Milesight), Ene
 comercial** — Ubidots, TagoIO. Apuesta de este trabajo: fácil de operar para personal no técnico y datos
 listos para investigación, exportables en formato abierto.
 
-## Estado (al 1 de diciembre de 2026; entrega final: viernes 4 de diciembre)
+## Estado (al 4 de diciembre de 2026; entrega final: viernes 4 de diciembre)
 
 Tres objetivos específicos (`docs/01 §2.3`): caracterizar (OE1), implementar (OE2) y evaluar (OE3). Núcleo mínimo:
-33 de 35 elementos hechos (94 %, en horas estimadas) y todo el backlog, 47 de 80 (59 %); fuente: `docs/18`, fila «50 % de la
+33 de 35 elementos hechos (94 %, en horas estimadas) y todo el backlog, 52 de 80 (65 %); fuente: `docs/18`, fila «50 % de la
 implementación». Hechas las dos entrevistas (5/10 y 25/10). Guías: `docs/03` (guion), `docs/15` (demostración).
 
 ## Dónde está cada cosa

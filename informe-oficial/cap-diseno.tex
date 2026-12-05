@@ -3,16 +3,14 @@
 
 Este capítulo describe \emph{cómo} el sistema cumple los requerimientos del capítulo anterior. Siguiendo la
 recomendación de describir un sistema desde varias vistas \parencite{iso42010}, se presentan los contenedores,
-los datos, la red y la seguridad, el comportamiento y el despliegue, con notaciones reconocidas: el modelo C4
-\parencite{c4brown}, diagramas entidad-relación \parencite{chen1976} y diagramas de secuencia UML
-\parencite{uml251}. Las figuras se generan desde la documentación versionada (dos las dibuja el autor y se
-contrastan con ella) y el modelo de datos, desde el esquema real de la base.
+los datos, la red y la seguridad, el comportamiento y el despliegue, con notaciones reconocidas: el modelo C4 \parencite{c4brown}, que llama «contenedores» a las piezas de un sistema
+que se ejecutan por separado; diagramas entidad-relación \parencite{chen1976} y diagramas de secuencia UML
+\parencite{uml251}. El diagrama del modelo de datos se genera desde el esquema real de la base.
 
 \section{Vista de contenedores y frontera del trabajo}
 
-La figura~\ref{fig:contenedores} muestra las piezas ejecutables y cómo se comunican; el punto donde
-empieza este trabajo ---el tópico MQTT--- se definió en la sección~\ref{sec:frontera}; las vías 1 a 3 de la figura se
-definen en el glosario.
+En la figura~\ref{fig:contenedores}, una \emph{vía} es por dónde entra una trama y una \emph{ruta}, dónde corre el
+servidor de red LoRaWAN (sección~\ref{sec:frontera}; glosario).
 
 \input{figuras/contenedores}
 
@@ -31,7 +29,8 @@ responde a la causa C2 (hardware atado a la plataforma del fabricante).
 El modelo (figura~\ref{fig:modelo-datos}) tiene 28 entidades en cinco dominios (cuentas y sesión, sitios y
 dispositivos, recepción y mediciones, alertas y actividad, y vista pública), y una idea rectora: \textbf{el modelo
 interno es único}. Llegue en el formato que llegue, una trama que supera el pipeline se guarda con la misma forma:
-esa es la respuesta a la causa C1 (formatos dispares). Una medición pertenece a un \emph{canal}
+esa es la respuesta a la causa C1 (formatos dispares). Es un modelo entidad-relación; como 28 entidades con sus columnas no se leen en una
+sola página, la figura muestra entidades y relaciones por dominio, y el anexo~\ref{anx:modelo-datos}, las columnas. Una medición pertenece a un \emph{canal}
 ---dispositivo más magnitud--- y no al dispositivo: un nodo que mide temperatura y humedad produce dos series.
 
 \input{figuras/modelo-datos}
@@ -44,8 +43,7 @@ que cambiar un catálogo no reinterprete el pasado. Cinco entidades son \emph{hy
 diagrama no muestra también está diseñado y verificado contra la base: restricciones con nombre, un índice por
 clave foránea, baja lógica en vez de borrado y dominios cerrados como \texttt{CHECK}. El esquema evoluciona por
 \textbf{31 migraciones numeradas}: una instalación nueva las ejecuta todas en orden y una base existente aplica
-solo las nuevas. Las columnas por dominio están en el
-anexo~\ref{anx:modelo-datos}, y las decisiones del modelo con su justificación, en el
+solo las nuevas. Las decisiones del modelo, con su justificación, están en el
 cuadro~\ref{tab:decisiones-datos}.
 
 \section{Topología de red y seguridad en capas}

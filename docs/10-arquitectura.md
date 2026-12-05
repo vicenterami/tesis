@@ -263,7 +263,7 @@ sequenceDiagram
     participant Dev as Dispositivo
 
     Admin->>FE: Asistente "nuevo dispositivo"<br/>(vía, formato y, si es LoRaWAN, su pasarela)
-    FE->>API: POST /dispositivos (Etapa 3)<br/>{zona, id_fisico, via, formato? (solo directo), pasarela?, canales[]}
+    FE->>API: POST /dispositivos<br/>{zona, id_fisico, via, formato? (solo directo), pasarela?, canales[]}
     API->>DB: INSERT dispositivo, canal×N
     alt vía mqtt
         API->>API: genera credencial (secreto aleatorio)
@@ -276,7 +276,7 @@ sequenceDiagram
     end
     API->>DB: INSERT evento «alta» y COMMIT<br/>(todo o nada: si la base no confirma,<br/>deleteClient en el broker)
     API-->>FE: 201 {id, datos de conexión}<br/>— la credencial se muestra UNA vez
-    alt equipo con el firmware del proyecto, por USB (docs/19 §4, Z)
+    alt equipo con el firmware del proyecto, por USB
         Admin->>FE: «Cargar en el equipo» (red Wi-Fi y servidor)
         FE->>Dev: Web Serial: hola, configurar<br/>(red, servidor, sitio, id, credencial)
         Dev->>Dev: guarda en su memoria no volátil<br/>y se reinicia (otro «arranque»)

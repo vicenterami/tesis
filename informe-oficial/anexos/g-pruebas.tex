@@ -3,10 +3,10 @@
 \small
 \setlength{\tabcolsep}{4pt}
 
-Cada fila resume una sección de la documentación de pruebas del repositorio (\texttt{docs/16}; la columna «§» da su
+Cada fila resume una o más secciones del registro de pruebas del proyecto, público en su repositorio (la columna «§» da su
 número), con su resultado y el comando que la repite. Una fila marcada «(medición)» mide sin un criterio de aprobación previo; las demás
-fijan su criterio, y se cuentan como casos del OE3: 35, de los que 34 lo cumplen al cierre; el que no, §11, es el broker del banco
-sin persistencia, que §110 midió con la configuración de producción. Los guiones viven en \texttt{plataforma/pruebas/}; las 1151 pruebas unitarias del backend y las 780 del panel corren con \texttt{pnpm verificar} y el verificador de concordancia con \texttt{verificar-todo.sh}.
+fijan su criterio, y se cuentan como casos del OE3: 38, de los que 36 lo cumplen al cierre; los dos marcados «(no cumple)» son §11, el broker del banco
+sin persistencia, que §110 midió con la configuración de producción, y §114, por uno de sus cuatro casos. Los guiones están en el repositorio del proyecto (carpeta \texttt{plataforma/pruebas/}); las 1151 pruebas unitarias del backend y las 780 del panel corren con \texttt{pnpm verificar} y el verificador de concordancia con \texttt{verificar-todo.sh}.
 
 \begin{longtable}{@{}L{0.8cm}L{3.2cm}L{4.2cm}L{3.8cm}@{}}
 \caption{Pruebas: qué se probó, qué resultó y cómo se repite.}\label{tab:pruebas-detalle}\\
@@ -17,7 +17,7 @@ sin persistencia, que §110 midió con la configuración de producción. Los gui
 1--8 & Carga con el emulador (120 nodos, 90~s) y carreras (07/10) & 59,7 tramas/s sin pérdida, p95 de 3~ms; la misma lectura 20 veces deja una fila y una trama; cinco sobre el umbral, una condición & {\footnotesize \texttt{banco.sh correr}, \texttt{banco.sh carrera}} \\
 9 & TLS de punta a punta con el proxy (07/10) & HTTPS llega al backend y MQTT sobre TLS hasta la base; sin la CA o sin TLS, rechazado & {\footnotesize \texttt{banco.sh proxy}} \\
 10 & Capacidad, picos y saturación (08/10) (medición) & Sin pérdida hasta 409 tramas/s; el límite es la CPU de la base; más arriba, descartes que solo delata el contador del broker & {\footnotesize \texttt{capacidad.sh}} \\
-11 & Caídas con carga en curso (08/10) & Backend detenido 20~s y base congelada 15~s: 0 lecturas perdidas; broker sin persistencia: 84 & {\footnotesize \texttt{caidas.sh}} \\
+11 & Caídas con carga en curso (08/10) (no cumple) & Backend detenido 20~s y base congelada 15~s: 0 lecturas perdidas; broker sin persistencia: 84 & {\footnotesize \texttt{caidas.sh}} \\
 12 & Dependencias e imágenes (08/10) & De 16 avisos a 2, sin corrección publicada y solo de desarrollo; imágenes sin vulnerabilidades corregibles fuera de residuos documentados & {\footnotesize \texttt{pnpm audit}, \texttt{escanear-imagenes.sh}} \\
 13 & Migración de vía, pasarela y sitio (08/10) & Base existente, base nueva y repetición: sin pérdida ni duplicados & a mano, en bases desechables \\
 14 & Canal en vivo (SSE) (09/10) & Cada flujo recibe solo lo suyo; un aviso al abrir y otro al cerrar cada condición & {\footnotesize \texttt{eventos.spec.ts}, \texttt{api-smoke.sh}} \\
@@ -46,6 +46,7 @@ sin persistencia, que §110 midió con la configuración de producción. Los gui
 53 & Corrida de 24~h del nodo propio (23--24/10) & 1\,440 de 1\,440 tramas por Wi-Fi con TLS; 0 huecos de comunicación, 0 alarmas de silencio, 0 reinicios; 210 tramas a cuarentena por una falla del sensor de aire, que el nodo ahora omite cuando el sensor no responde (visto en la placa) y el panel marca como canal callado & \texttt{corrida-larga.sh} \\
 54 & Panel: canal callado y el inventario en un teléfono (24/10) & 5 pruebas nuevas del panel (4 plantadas); el inventario se desplazaba hasta 117~px a 320~px de ancho, y tras la corrección 0 en 20 casos; navegador 35 de 35 en Firefox y en Chromium & \texttt{banco.sh navegador} \\
 58 & Sesión de personas, usuarios y roles por sitio (08/11) & Guion de sesión 111 de 111: cookie de sesión; tras 5 claves malas, la sexta, aun correcta, se bloquea; otro sitio responde 404, igual que un recurso inexistente & {\footnotesize \texttt{sesion-smoke.sh}} \\
+59 & Memoria con dos inicios de sesión simultáneos (08/11) (medición) & Plataforma completa: máximo de 402~MiB en cinco corridas; el backend, de 312 a 320~MiB en esas corridas, bajo un techo de 512 & {\footnotesize \texttt{sesion-smoke.sh}} \\
 63 & Cinco perfiles, cuenta propia, términos y actividad (11/11) & Guion de sesión 371 de 371: cada ruta nueva con cada perfil, términos pendientes y su 403, baja con motivo & {\footnotesize \texttt{sesion-smoke.sh}} \\
 77--78 & Respaldo y restauración; respaldo cifrado con la clave fuera del servidor (16--17/11) & Restaurado con huella idéntica (22 tablas, 5 hipertablas) en 4~s; cifrado con \texttt{age}: sin la clave privada el simulacro se niega; 1\,520\,010 filas respaldadas en 5~s & {\footnotesize verificador, paso 4e} \\
 89 & Exportación de un sitio en CSV, XLSX y JSON (19/11) & Ida y vuelta contra la base: 0 diferencias en los tres formatos; nada del otro sitio; navegador 76 de 76 & {\footnotesize \texttt{exportar-sitio\allowbreak.spec.ts}, \texttt{panel-exportar-e2e.sh}} \\
@@ -53,6 +54,7 @@ sin persistencia, que §110 midió con la configuración de producción. Los gui
 104 & Ventana de 72~h en el servidor de prueba (27--30/11) & 4\,316 de 4\,320 minutos disponibles (99,90\,\%; los 4 restantes, dos caídas provocadas); 43\,200 de 43\,200 confirmados guardados; memoria máxima 173,9~MiB; 0 reinicios & {\footnotesize \texttt{ventana/resumen.sh}} \\
 109 & Alarmas de silencio con caídas registradas, diez semillas (01/12) & Dos periodos: 36 correctas, 0 falsas y 0 omisiones en 12 caídas exigibles; un periodo: 86, 2 y 0 en 41; corrige las cifras de §3 & {\footnotesize \texttt{semillas.sh}} \\
 110 & Broker reiniciado con persistencia: cierre y muerte brusca (01/12) & Con el backend al día (cola casi vacía): 1\,154 enviadas, confirmadas y guardadas en 6 de 6 corridas; sin persistencia, 41 y 42 confirmadas sin guardar & {\footnotesize \texttt{broker-\allowbreak persistencia.sh}} \\
-112 & Análisis externo de TLS en los dos puertos del proxy (02/12) & Sin SSLv2, SSLv3, TLS~1.0 ni 1.1; 18 de 19 vulnerabilidades conocidas sin hallazgo; LUCKY13 por 14 cifrados CBC en TLS~1.2, corregido en la plantilla y vuelto a medir (quedan 3, con AEAD); nota~B por la cadena de la CA propia & {\footnotesize \texttt{testssl.sh}} \\
+112 & Análisis externo de TLS en los dos puertos del proxy (02/12) & Sin SSLv2, SSLv3, TLS~1.0 ni 1.1; 18 de 19 vulnerabilidades conocidas sin hallazgo; LUCKY13 por 14 cifrados CBC en TLS~1.2, corregido en la plantilla y vuelto a medir en la pila local (quedan 3, con AEAD); el servidor de prueba conserva la plantilla anterior; nota~B por la cadena de la CA propia & {\footnotesize \texttt{testssl.sh}} \\
 113 & Los dos nodos del campus en el servidor de prueba, con radio real (02/12) & En 24~h: 5\,248 tramas de un nodo y 192 del otro, cada una con su intensidad de señal (medianas de $-54$ y $-65$~dBm) y su relación señal/ruido (13,5~dB); ninguna en cuarentena; el silencio de cada nodo, detectado & {\footnotesize \texttt{nodos-lorawan.sql}} \\
+114 & Caídas que faltaban: broker con cola acumulada, servidor completo y proxy (04/12) (no cumple) & Servidor completo y proxy muertos de golpe bajo carga, con la recepción al día: 0 tramas confirmadas sin guardar, 2 de 2 corridas cada uno; broker con cola acumulada: 0 con cierre ordenado y 388 y 196 perdidas con muerte brusca (recepción detenida 20 y 10~s) & {\footnotesize \texttt{caidas-\allowbreak servidor.sh}} \\
 \end{longtable}

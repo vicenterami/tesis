@@ -41,8 +41,9 @@ IMG_BROKER=$(grep -oE 'eclipse-mosquitto:[^ ]+@sha256:[0-9a-f]{64}' docker-compo
 [ -n "$IMG_BROKER" ] || { echo "FALLA no encontré la imagen fijada del broker en docker-compose.yml"; exit 1; }
 # BANCO_COMPOSE_EXTRA (opcional, ruta relativa a plataforma/): un archivo compose más, para variantes de una sola prueba
 # (p. ej. pruebas/banco/compose.persistencia.yml en broker-persistencia.sh). Vacío = el banco de siempre.
-dc() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} --env-file "$ENV" "$@"; }
-dcp() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} -f proxy/compose.proxy.yml --env-file "$ENV" "$@"; }
+# BANCO_COMPOSE_EXTRA2 (opcional): un segundo archivo, para sumar otra variante a la primera (caidas-servidor.sh: la base en un volumen).
+dc() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} ${BANCO_COMPOSE_EXTRA2:+-f "$BANCO_COMPOSE_EXTRA2"} --env-file "$ENV" "$@"; }
+dcp() { docker compose -p banco -f docker-compose.yml -f pruebas/banco/compose.banco.yml ${BANCO_COMPOSE_EXTRA:+-f "$BANCO_COMPOSE_EXTRA"} ${BANCO_COMPOSE_EXTRA2:+-f "$BANCO_COMPOSE_EXTRA2"} -f proxy/compose.proxy.yml --env-file "$ENV" "$@"; }
 psql_() { dc exec -T timescaledb psql -U plataforma -d plataforma -v ON_ERROR_STOP=1 "$@"; }
 # Plugin de seguridad del broker del banco: las mismas funciones que usa el operador con la pila real (pruebas/lib-dynsec.sh).
 . "$(dirname "$YO")/../lib-dynsec.sh"; DYN_DC=dc

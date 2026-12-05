@@ -9,24 +9,23 @@
 recibe sus datos por MQTT, HTTPS y LoRaWAN, los normaliza a un modelo único, supervisa su silencio y los reúne y exporta
 desde un solo lugar. Eso demuestra la viabilidad técnica de centralizar y normalizar los datos; que facilite su aprovechamiento a quien investiga se medirá con la prueba de uso con personas, después de la entrega de este informe.
 
-Por objetivo (cuadro~\ref{tab:cumplimiento}, anexo~\ref{anx:seguimiento}): OE1, cumplido con límite; OE2, selección y
-diseño cumplidos y prototipo parcial, con el 94\,\% del núcleo; OE3, parcial: 34 de 35 casos aprobados y metas de carga, memoria y disponibilidad cumplidas; falta la prueba de uso.
+Por objetivo (cuadro~\ref{tab:cumplimiento}, anexo~\ref{anx:seguimiento}): \textbf{OE1}, cumplido con límite. \textbf{OE2}, parcial: selección y
+diseño cumplidos y 94\,\% del núcleo; faltan la ruta~C de LoRaWAN en terreno y el certificado público. \textbf{OE3}, parcial: 36 de 38 casos aprobados; carga, memoria y disponibilidad cumplen, RNF-05 no en una falla doble, y falta la prueba de uso.
 
 \section{Síntesis de resultados}
 \begin{itemize}\setlength{\itemsep}{1pt}
 \item \textbf{Capacidad y disponibilidad.} Recibió 59,7 tramas por segundo sin pérdida, frente a las 50 exigidas; el
 primer límite es la CPU de la base de datos. En el servidor de prueba, con diez equipos emulados durante 72~h, tuvo un
 99,90\,\% de disponibilidad y usó a lo más 173,9~MiB, frente a 2~GB (secciones~\ref{sec:rnf} y~\ref{sec:ventana}).
-\item \textbf{Confirmado no es guardado.} En saturación el broker descartó 10\,169 tramas ya confirmadas: QoS~1
+\item \textbf{Confirmado no es guardado.} En saturación el broker descartó 10\,169 tramas ya confirmadas y, con la recepción detenida, su muerte brusca perdió 388 y 196: QoS~1
 cubre un salto y el tramo abierto es la cola del broker (cuadro~\ref{tab:recuperacion}).
 \item \textbf{La memoria no distingue al sistema.} ThingsBoard CE también funcionó en 2~GB: el desarrollo propio se
 justifica por la operación sin personal técnico, el formato abierto, la licencia y el alcance (sección~\ref{sec:comparacion}).
-\item \textbf{Revisar el diseño encontró lo que las pruebas no buscaban.} Con la credencial de un equipo se tomaba
-la sesión del servicio de recepción; se cerró y quedó una prueba de regresión (cuadro~\ref{tab:seguridad}).
+\item \textbf{Revisar el diseño halló lo que las pruebas no buscaban:} un equipo podía tomar la sesión de recepción (cuadro~\ref{tab:seguridad}).
 \end{itemize}
 
 \section{Efecto sobre el problema}
-Frente a lo observado al inicio (cuadro~\ref{tab:magnitud}), lo medido muestra el cambio en tres puntos:
+Frente a lo observado al inicio (cuadro~\ref{tab:magnitud}), se comparan tres puntos:
 \begin{itemize}\setlength{\itemsep}{1pt}
 \item \textbf{Fallas no notadas.} Antes no había aviso; con el sistema, la pasarela del campus calló 27~min y la
 alarma se abrió en el panel a los 6~min en sus dos nodos (§45); el aviso por correo no está construido.
@@ -46,13 +45,12 @@ fabricante es agregar un adaptador, sin tocar los filtros.
 \section{Límites y trabajo futuro}
 \begin{itemize}\setlength{\itemsep}{1pt}
 \item El problema se caracterizó con dos entrevistas y los casos observados, no con un inventario de la Facultad.
-\item La prueba de uso con personas se aplica después de la entrega de este informe: hasta entonces queda sin medir el tiempo ahorrado y que personal no técnico complete las tareas sin ayuda.
-\item La carga se midió en corridas de hasta 15~min y sin red real; la disponibilidad, en 72~h.
+\item Sin la prueba de uso con personas queda sin medir el tiempo ahorrado y que personal no técnico complete las tareas sin ayuda.
+\item La carga se midió hasta 15~min y sin red real; la disponibilidad, 72~h.
 \end{itemize}
 
-Como trabajo futuro, por prioridad: (1)~aprovisionamiento por reclamo para equipos de terceros (la carga por USB sirve solo al firmware
-del proyecto); (2)~aviso por correo, que pidió el caso de Geología y no está construido; (3)~muerte brusca del
-broker con cola acumulada y carga sostenida de horas; (4)~acordar con la Facultad quién opera y mantiene el sistema.
+Como trabajo futuro, por prioridad: (1)~la prueba de uso; (2)~aprovisionamiento por reclamo para equipos de terceros (la carga por USB sirve solo al firmware
+del proyecto); (3)~aviso por correo, que pidió el caso de Geología y no está construido; (4)~cerrar esa pérdida del broker y medir una carga sostenida de horas; (5)~acordar con la Facultad quién lo opera.
 
 \section{Reflexión personal}
 Si empezara hoy, elegiría desde el inicio herramientas que prioricen un menor consumo de recursos, aunque no las

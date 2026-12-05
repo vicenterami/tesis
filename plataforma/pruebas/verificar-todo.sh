@@ -1151,12 +1151,17 @@ tex = re.sub(r'\s+', ' ', open('informe-oficial/cap4.tex', encoding='utf-8').rea
 # 05/11: la frase se reescribió para un lector sin contexto («En la Etapa~3, 13 de 17 elementos están hechos (69 de 88~h) y 4 parciales
 # (19~h). En el núcleo, 25 de 34 (126 de 168~h, 75 %) y 4 parciales (20~h); en el backlog entero, 37 de 66 elementos (56 %)»): los
 # pendientes de la etapa se escriben solo si los hay («, y N pendientes (H~h)»), y el backlog entero también se compara con las filas.
-m = re.search(r'En (?:la Etapa~3|el tercer hito), (\d+) de (\d+) elementos están hechos \((\d+) de (\d+)~h\) y (\d+) parciales \((\d+)~h\)(?:, y (\d+) pendientes? \((\d+)~h\))?\. En el núcleo, (\d+) de (\d+) \((\d+) de (\d+)~h, (\d+)\\,\\%\) y (\d+) parciales \((\d+)~h\); en el backlog entero, (\d+) de (\d+) elementos \((\d+)\\,\\%\)', tex)
-if not m: malos.append('informe (cap4.tex): no encontré la frase del seguimiento de la Etapa 3 (¿cambió la redacción?)')
+# 04/12/2026: el informe final ya no cuenta el avance por etapa: la frase de la Etapa 3 es optativa (si está, se compara) y lo que se
+# exige es la del núcleo y el backlog entero.
+m = re.search(r'(?:En (?:la Etapa~3|el tercer hito), (\d+) de (\d+) elementos están hechos \((\d+) de (\d+)~h\) y (\d+) parciales \((\d+)~h\)(?:, y (\d+) pendientes? \((\d+)~h\))?\. )?En el núcleo, (\d+) de (\d+) \((\d+) de (\d+)~h, (\d+)\\,\\%\) y (\d+) parciales \((\d+)~h\); en el backlog entero, (\d+) de (\d+) elementos \((\d+)\\,\\%\)', tex)
+if not m: malos.append('informe (cap4.tex): no encontré la frase «En el núcleo, N de N (…); en el backlog entero, …» (¿cambió la redacción?)')
 else:
     n, b = cuenta(True), cuenta(False)
     real = (e3['✅'][0], len(f18), e3['✅'][1], sum(h for h, _ in f18.values()), *e3['🟡'], *e3['⬜'], n[0], n[1], n[2], n[3], n[4], n[5], n[6], b[0], b[1], b[4])
     dicho = tuple(int(x) if x is not None else 0 for x in m.groups())  # sin «pendientes» en la frase = 0 elementos y 0 h
+    if m.group(1) is None:  # sin la frase de la Etapa 3: solo núcleo y backlog entero
+        dicho, real = dicho[8:], real[8:]
+        if re.search(r'(?:Etapa~3|tercer hito), \d+ de \d+ elementos', tex): malos.append('informe (cap4.tex): hay una frase de la Etapa 3 que no precede a «En el núcleo,» y queda sin comparar')
     if dicho != real: malos.append(f'informe (cap4.tex): dice {dicho}; las filas dan {real} (Etapa 3: hechos, total, h hechas, h totales, parciales, h, pendientes, h; núcleo: hechos, total, h, h, %, parciales, h; backlog: hechos, total, %)')
 # 24/10: cap-pruebas.tex repetía el porcentaje del núcleo (65 %) y nadie lo comparaba; quedó viejo al cerrar HU-19.
 cp = re.sub(r'\s+', ' ', open('informe-oficial/cap-pruebas.tex', encoding='utf-8').read())
@@ -1169,16 +1174,20 @@ for f in ('informe-oficial/conclusion.tex', 'informe-oficial/resumen.tex'):
     for v in re.findall(r'(\d+)\\,\\% del núcleo', tx):
         if int(v) != cuenta(True)[4]: malos.append(f'informe ({f.split("/")[-1]}): dice {v} % del núcleo; las filas dan {cuenta(True)[4]} %')
 es = open('informe-oficial/anexos/e-seguimiento.tex', encoding='utf-8').read()
-if '\\label{tab:seguimiento3}' not in es: malos.append('informe: no encontré el cuadro tab:seguimiento3 en el anexo de seguimiento')
+# 04/12/2026: el anexo tiene un solo cuadro con el estado final de todo elemento hecho o parcial (antes, dos cuadros fechados por
+# etapa, y solo se comparaba el de la Etapa 3): cada fila debe traer las horas de docs/04 y el estado del registro, sin faltar ni sobrar.
+if '\\label{tab:seguimiento}' not in es: malos.append('informe: no encontré el cuadro tab:seguimiento en el anexo de seguimiento')
 else:
-    bloque = es.split('\\label{tab:seguimiento3}', 1)[1].split('\\end{longtable}', 1)[0]
+    bloque = es.split('\\label{tab:seguimiento}', 1)[1].split('\\end{longtable}', 1)[0]
     pal = {'Hecho': '✅', 'Parcial': '🟡', 'Pendiente': '⬜'}
     ftex = dict((k, (int(h), pal[e])) for k, h, e in re.findall(r'^((?:HU|TT)-\d+) & [^&]* & (\d+) & (Hecho|Parcial|Pendiente)', bloque, re.M))
-    if ftex != f18:
-        dif = sorted(set(ftex.items()) ^ set(f18.items()))
-        malos.append(f'informe: el cuadro de la Etapa 3 del anexo difiere de docs/18 §2 en {dif}')
+    fest = {k: (h, est[k]) for k, (_, h) in md.items() if est.get(k) in ('✅', '🟡')}
+    if len(ftex) < 30: malos.append(f'informe: leí solo {len(ftex)} filas del cuadro de seguimiento (¿cambió su forma?)')
+    elif ftex != fest:
+        dif = sorted(set(ftex.items()) ^ set(fest.items()))
+        malos.append(f'informe: el cuadro de seguimiento del anexo difiere del registro (docs/12 §3 y docs/18 §2) en {dif}')
 for m in malos: print('FALLA', m)
-if not malos: print(f'OK    docs/18 §1 e informe: núcleo {cuenta(True)[0]} hechos y {cuenta(True)[5]} parciales; backlog {cuenta(False)[0]} y {cuenta(False)[5]}; Etapa 3 y su cuadro del anexo, desde las filas')
+if not malos: print(f'OK    docs/18 §1 e informe: núcleo {cuenta(True)[0]} hechos y {cuenta(True)[5]} parciales; backlog {cuenta(False)[0]} y {cuenta(False)[5]}; el cuadro de seguimiento del anexo, desde las filas')
 sys.exit(1 if malos else 0)
 PY
 
@@ -1197,6 +1206,39 @@ elif ! grep -q "$nl de $nl desde" docs/16-informe-de-pruebas.md; then echo "FALL
 elif viejas=$(grep -noE '[0-9]+ de [0-9]+ (comprobaciones|del banco LoRaWAN)' informe-oficial/cap-pruebas.tex informe-oficial/anexos/g-pruebas.tex | grep -vE ":$nl de $nl (comprobaciones|del banco LoRaWAN)"); [ -n "$viejas" ]; then echo "FALLA el informe cita otro conteo del banco LoRaWAN (son $nl): $viejas"; fallos=$((fallos+1))
 elif ! grep -qE "$nl de $nl (comprobaciones|del banco LoRaWAN)" informe-oficial/cap-pruebas.tex; then echo "FALLA el capítulo de pruebas no cita «$nl de $nl comprobaciones» ni «$nl de $nl del banco LoRaWAN» (¿cambió la redacción?)"; fallos=$((fallos+1))
 else echo "OK    banco.sh lorawan tiene $nl comprobaciones; docs/16 y el informe citan «$nl de $nl»"; fi
+
+paso "2w3b. Casos con criterio: el total que cita el informe es el de filas sin «(medición)» del anexo de pruebas"
+# 04/12/2026: el informe decía «35 casos, 34 aprobados» con 37 filas con criterio en el anexo. El total sale de las filas, y toda fila del
+# cuadro debe leerse (una primera celda como «27--34\newline y 36» no calzaba con el primer patrón y quedaba fuera sin aviso). Los
+# aprobados son el total menos las filas marcadas «(no cumple)» en su primera columna de texto, como «(medición)».
+python3 -I - <<'PY' || fallos=$((fallos+1))
+import re, sys
+lee = lambda f: re.sub(r'\s+', ' ', open(f, encoding='utf-8').read())
+g = open('informe-oficial/anexos/g-pruebas.tex', encoding='utf-8').read()
+cuadro = g.split('\\endlastfoot', 1)[-1].split('\\end{longtable}', 1)[0]
+lineas = [l for l in cuadro.splitlines() if l.strip()]
+filas = re.findall(r'^\d[^&]* & ([^&]*) &', cuadro, re.M)
+n = sum(1 for f in filas if '(medición)' not in f)
+if len(filas) < 30 or len(filas) != len(lineas): print(f'FALLA leí {len(filas)} filas del anexo de pruebas y el cuadro tiene {len(lineas)} líneas (¿cambió su forma?)'); sys.exit(1)
+sin_cumplir = sum(1 for f in filas if '(no cumple)' in f)
+if any('(no cumple)' in f and '(medición)' in f for f in filas): print('FALLA una fila del anexo de pruebas está marcada «(medición)» y «(no cumple)» a la vez'); sys.exit(1)
+citas = []
+for f, rx in (('informe-oficial/anexos/g-pruebas.tex', r'casos del OE3: (\d+), de los que (\d+) lo cumplen'),
+              ('informe-oficial/cap-pruebas.tex', r'De los (\d+) casos funcionales con criterio previo se aprobaron (\d+)'),
+              ('informe-oficial/conclusion.tex', r'(\d+) de (\d+) casos aprobados'),
+              ('informe-oficial/anexos/e-seguimiento.tex', r'(\d+) de (\d+) casos con criterio aprobados'),
+              ('informe-oficial/presentacion/presentacion.tex', r'(\d+) de (\d+) casos con criterio aprobados')):
+    m = re.search(rx, lee(f))
+    if not m: citas.append((f, None, None)); continue
+    a, b = int(m.group(1)), int(m.group(2))
+    citas.append((f, max(a, b), min(a, b)))
+malos = [f'{f}: no encontré la cita de los casos con criterio (¿cambió la redacción?)' for f, t, _ in citas if t is None]
+malos += [f'{f}: dice {t} casos y el anexo de pruebas tiene {n} filas con criterio' for f, t, _ in citas if t is not None and t != n]
+malos += [f'{f}: dice {a} aprobados de {t}; con {sin_cumplir} fila(s) «(no cumple)» son {n - sin_cumplir}' for f, t, a in citas if t == n and a != n - sin_cumplir]
+for m in malos: print('FALLA', m)
+if not malos: print(f'OK    {n} casos con criterio en el anexo de pruebas ({len(filas)} filas); {sin_cumplir} «(no cumple)»; las {len(citas)} citas dicen {n - sin_cumplir} de {n}')
+sys.exit(1 if malos else 0)
+PY
 
 paso "2w4. Cifras del método en el informe y los documentos: pasos del verificador, pruebas del panel y anexos citados por nombre"
 # 15/10, tercera revisión: el informe decía «más de 150 comprobaciones» sin fuente y contaba las pruebas del backend sin las del

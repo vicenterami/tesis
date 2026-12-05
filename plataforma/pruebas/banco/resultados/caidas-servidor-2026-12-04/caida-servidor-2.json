@@ -1,0 +1,22 @@
+{
+  "corrida": "caida-servidor-2",
+  "caso": "servidor",
+  "repeticion": 2,
+  "estado": "valida",
+  "motivo_si_fallida": "",
+  "autosave_interval_s": 300,
+  "tramas": {
+    "enviadas": 1154,
+    "confirmadas_puback": 1154,
+    "guardadas": 1154,
+    "confirmadas_sin_guardar": 0,
+    "sin_puback_pero_guardadas": 0,
+    "sin_puback_y_sin_guardar": 0
+  },
+  "falla": {
+    "edad_ultimo_guardado_del_broker_s": "204",
+    "codigos_de_salida": "broker=137 backend=137 base=137",
+    "segundos_hasta_todos_sanos": "16",
+    "segundos_con_el_backend_detenido_antes_de_la_falla": null
+  }
+}
