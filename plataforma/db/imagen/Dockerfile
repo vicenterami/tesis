@@ -23,7 +23,7 @@
 # Queda, documentado: gosu (el arranque lo usa para bajar privilegios) y el servidor compilado en /usr/local, que el escáner de
 # paquetes no ve: escanear-imagenes.sh compara su versión con la publicada (docs/11 §4). Cuando la imagen oficial se reconstruya con
 # los parches, este archivo vuelve a ser casi solo el FROM.
-FROM timescale/timescaledb:2.32.1-pg16-oss@sha256:eec164a9ff39c609612338eea30c707433227385dde35d271b1b21a9f46c20aa
+FROM timescale/timescaledb:2.32.2-pg16-oss@sha256:2fda76e293940177ef206bbd442037a1394fba0ed8d8502d33d4c23032a2545b
 RUN apk del --no-cache postgresql16-plpython3 \
     && apk upgrade --no-cache zlib musl musl-utils krb5-libs libxslt libxml2 \
     && rm -f /usr/local/bin/timescaledb-parallel-copy /usr/local/bin/timescaledb-tune \
